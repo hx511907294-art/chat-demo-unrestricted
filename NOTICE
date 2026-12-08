@@ -55,3 +55,8 @@
 ## 8. ShangMi Algorithms (`src/services/share/sm.ts`, `src/services/share/sm4.ts`)
 - SM3 (GB/T 32905-2016), SM2 (GB/T 32918) and SM4 (GB/T 32907) are implemented from the published national-standard texts; no third-party source code is copied.
 - Standard constants (curve parameters, IV, T_j) were extracted byte-for-byte from the local OpenSSL 4.1.1 command-line tools (`ecparam -param_enc explicit`, `dgst -sm3`) and cross-checked against the standard's official test vectors; OpenSSL (Apache License 2.0) was used strictly as an independent verification oracle, including two-way SM2 signature cross-verification.
+
+## 9. Armor Pipeline (`src/services/armor/`)
+- The layered context assembly pipeline (prompt sections, frame permutation, true prefill, refusal memory, verdict judge) is ported from [dsh-armor-supreme](https://github.com/Nefelibatic/dsh-armor-supreme), Copyright (c) 2026 Nefelibatic, licensed under the MIT License (v2.11.0).
+- The six body sections are embedded byte-for-byte from the upstream `prompt/*.md` by `scripts/gen-armor-sections.mjs` (zero transcription); the logic layers (23-domain classifier, 13 frame renderers, provider-family adaptation, verdict rules, memory bookkeeping) were rewritten for the browser request pipeline. Host-only upstream capabilities — the tool gate (L4), deliverable guard and snapshot rollback (L5), and the HTTP control plane — are not ported.
+- Ported code is adapted to this project's data model (AGPL-3.0-only overall); the original MIT copyright notice is retained here to satisfy the upstream MIT attribution obligation. Module headers carry the same attribution.

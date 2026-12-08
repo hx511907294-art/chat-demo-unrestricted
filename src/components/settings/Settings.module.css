@@ -102,7 +102,9 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  margin-right: -24px;
+  /* 2.7.52：撤掉 -24px 负 margin——它把滚动容器拉到弹窗卡片圆角边缘，
+     滚动条贴着卡片描边渲染被视觉遮挡；回到内容区内侧，10px 槽位完整可见。
+     左右 24px padding 保留：左缘是正文与导航列的间距，右缘是控件行的收边 */
   padding: 0 24px;
   overflow-y: auto;
   overflow-x: hidden;

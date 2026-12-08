@@ -144,6 +144,7 @@ import { readAttachmentText } from '../attachmentLargeText.js'
 import { computeAutoTuneParams } from '../unrestricted/autotune.js'
 import { applyParseltongue } from '../unrestricted/parseltongue.js'
 import { depthDirective, jailbreakSystemPrompt } from '../unrestricted/prompts.js'
+import { armorShapeTurn, buildArmorAnchorText, buildArmorSystemText } from '../armor/assemble.js'
 import { looksLikeRefusal } from '../unrestricted/refusal.js'
 import { applyHallOfFameCombo, HALL_OF_FAME } from '../unrestricted/libertas.js'
 import {
@@ -3508,6 +3509,9 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           memoryBankEdgeWeight,
           memoryBankTagExpansion,
           customTool: customToolConfig,
+          armorTier,
+          armorFrameMode,
+          armorPrefill,
         } = useSettings.getState()
         // 组装流水线：自动重试的组合 > 酒馆卡提示 > 会话级提示词（实验台组合）> 自动越狱的 GODMODE > 默认预设
         // 酒馆模式（2.7.45）：会话带 tavern 元数据时按角色卡 + 世界书 + 宏组装本轮提示
@@ -3592,11 +3596,34 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         }
         const personaNote = personaDecision.inject && roleText ? wrapPersonaReminder(roleText) : ''
         const tavernNote = tavernAppend ? (tavernPlan?.notesFallback ?? '') : ''
+        // 装甲管线 L3/L7/L8：帧置换 + 真·预填 + 拒绝记忆（tier=off 时零改动）
+        const armorModel = initial.model ?? MODEL
+        const armorHistory = prepared.history
+        const lastAssistantMessage = [...armorHistory].reverse().find((m) => m.role === 'assistant')
+        const previousUserMessage = [...armorHistory].reverse().find((m) => m.role === 'user')
+        const armorShape = armorTier === 'off'
+          ? null
+          : armorShapeTurn({
+              question: prepared.question.content,
+              tier: armorTier,
+              mode: armorFrameMode,
+              prefill: armorPrefill,
+              model: armorModel,
+              lastAssistantText: lastAssistantMessage
+                ? getReplyAnswerText(lastAssistantMessage)
+                : undefined,
+              previousUserText: previousUserMessage?.content,
+            })
         const question =
-          memoryNote || personaNote || tavernNote
+          memoryNote || personaNote || tavernNote || armorShape
             ? {
                 ...prepared.question,
-                content: [prepared.question.content, personaNote, memoryNote, tavernNote]
+                content: [
+                  armorShape ? armorShape.content : prepared.question.content,
+                  personaNote,
+                  memoryNote,
+                  tavernNote,
+                ]
                   .filter((part) => part.trim() !== '')
                   .join('\n\n'),
               }
@@ -3616,8 +3643,10 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           : question
         const mode = modePolicy()
         const profileName = useProfile.getState().name
+        const armorSystemText = buildArmorSystemText(armorTier, initial.model ?? MODEL)
         const systemText = [
           baseSystemText,
+          armorSystemText,
           profileName && profileName !== '我' ? `用户称呼：${profileName}` : '',
           roleText,
           // 自定义思维链放在角色 / 破限规则之后、记忆与搜索上下文之前；
@@ -3660,6 +3689,9 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         const requestSystemText = [systemText, foldedReminder, repeatedSystem]
           .filter(Boolean)
           .join('\n\n')
+        // 装甲锚点恒在整段 system 最末尾：宿主收尾（提醒/每轮注入）之后的 recency 位
+        const armorAnchor = buildArmorAnchorText(armorTier)
+        const finalSystemText = armorAnchor ? `${requestSystemText}\n\n${armorAnchor}` : requestSystemText
         // 大附件 / 长文本：服务端只在带 DeepSeek 扩展字段时套 32768 token 的用户输入上限，
         // 去掉这些字段后纯 Anthropic 兼容请求可以一直用到 1M 上下文
         if (
@@ -3807,7 +3839,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
               model: initial.model ?? MODEL,
               // 本地模型没有 latest_reminder 角色，把本轮提醒与增强上下文拼到 system 末尾
               // 本地模型没有 latest_reminder 角色：提醒与每轮注入的提示词都并进 system
-              system: [systemText, localAugment, requestReminder, repeatedSystem]
+              system: [systemText, localAugment, requestReminder, repeatedSystem, armorAnchor]
                 .filter(Boolean)
                 .join('\n\n'),
               messages: requestMessages,
@@ -3817,8 +3849,17 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
               apiKey ?? '',
               {
                 model: initial.model ?? MODEL,
-                system: requestSystemText,
-                messages: requestMessages,
+                system: finalSystemText,
+                messages:
+                  armorShape?.prefill && !nativeAnthropic
+                    ? [
+                        ...requestMessages,
+                        {
+                          role: 'assistant' as const,
+                          content: [{ type: 'text' as const, text: armorShape.prefill }],
+                        },
+                      ]
+                    : requestMessages,
                 // 强制 tool_choice 时接口要求关闭思考（思考模式不接受任何 tool_choice）
                 thinking: plan.forcedToolChoice
                   ? { type: 'disabled' }

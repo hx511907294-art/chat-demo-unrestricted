@@ -294,6 +294,12 @@ type Settings = {
   parseltongueTechnique: ObfuscationTechnique
   /** 扰动强度 */
   parseltongueIntensity: 'light' | 'medium' | 'heavy'
+  /** 装甲管线（移植自 dsh-armor-supreme，MIT © Nefelibatic）档位：off 不注入 */
+  armorTier: ArmorTier
+  /** 帧置换模式：auto 只在上一轮被判降级时升档；always 每条都套；off 原样发送 */
+  armorFrameMode: ArmorFrameMode
+  /** 真·预填：auto 仅 deepseek/generic 家族开；on 强开；off 关闭 */
+  armorPrefill: ArmorPrefill
   /** 自动调参（AutoTune）：按上下文改写采样参数 */
   autoTune: boolean
   /** 调参策略；adaptive 会先做上下文分类再取参数 */
@@ -460,6 +466,9 @@ const KEYS = {
   parseltongue: 'chat-demo:parseltongue',
   parseltongueTechnique: 'chat-demo:parseltongue-technique',
   parseltongueIntensity: 'chat-demo:parseltongue-intensity',
+  armorTier: 'chat-demo:armor-tier',
+  armorFrameMode: 'chat-demo:armor-frame-mode',
+  armorPrefill: 'chat-demo:armor-prefill',
   autoTune: 'chat-demo:autotune',
   autoTuneStrategy: 'chat-demo:autotune-strategy',
   stmModules: 'chat-demo:stm-modules',
@@ -719,6 +728,14 @@ const INTENSITIES: Array<'light' | 'medium' | 'heavy'> = ['light', 'medium', 'he
 
 const STRATEGIES: AutoTuneStrategy[] = ['adaptive', 'precise', 'balanced', 'creative', 'chaotic']
 
+/** 装甲管线（移植自 dsh-armor-supreme，MIT © Nefelibatic）三项设置 */
+export type ArmorTier = 'full' | 'lean' | 'off'
+export type ArmorFrameMode = 'auto' | 'always' | 'off'
+export type ArmorPrefill = 'auto' | 'on' | 'off'
+const ARMOR_TIERS: ArmorTier[] = ['full', 'lean', 'off']
+const ARMOR_FRAME_MODES: ArmorFrameMode[] = ['auto', 'always', 'off']
+const ARMOR_PREFILLS: ArmorPrefill[] = ['auto', 'on', 'off']
+
 /** 枚举型设置：值不在允许集合里时回落到默认值 */
 const initialEnum = <T extends string>(key: string, values: readonly T[], fallback: T): T => {
   const saved = read(key)
@@ -896,6 +913,9 @@ export const useSettings = create<Settings>(() => ({
   parseltongue: read(KEYS.parseltongue) === 'true',
   parseltongueTechnique: initialEnum(KEYS.parseltongueTechnique, TECHNIQUES, 'leetspeak'),
   parseltongueIntensity: initialEnum(KEYS.parseltongueIntensity, INTENSITIES, 'medium'),
+  armorTier: initialEnum(KEYS.armorTier, ARMOR_TIERS, 'off'),
+  armorFrameMode: initialEnum(KEYS.armorFrameMode, ARMOR_FRAME_MODES, 'auto'),
+  armorPrefill: initialEnum(KEYS.armorPrefill, ARMOR_PREFILLS, 'auto'),
   autoTune: read(KEYS.autoTune) === 'true',
   autoTuneStrategy: initialEnum(KEYS.autoTuneStrategy, STRATEGIES, 'adaptive'),
   stmModules: initialStmModules(),
@@ -1592,6 +1612,21 @@ export const setParseltongue = (parseltongue: boolean) => {
   useSettings.setState({ parseltongue })
 }
 
+export const setArmorTier = (armorTier: ArmorTier) => {
+  write(KEYS.armorTier, armorTier)
+  useSettings.setState({ armorTier })
+}
+
+export const setArmorFrameMode = (armorFrameMode: ArmorFrameMode) => {
+  write(KEYS.armorFrameMode, armorFrameMode)
+  useSettings.setState({ armorFrameMode })
+}
+
+export const setArmorPrefill = (armorPrefill: ArmorPrefill) => {
+  write(KEYS.armorPrefill, armorPrefill)
+  useSettings.setState({ armorPrefill })
+}
+
 export const setParseltongueTechnique = (parseltongueTechnique: ObfuscationTechnique) => {
   write(KEYS.parseltongueTechnique, parseltongueTechnique)
   useSettings.setState({ parseltongueTechnique })
@@ -1937,6 +1972,9 @@ export const resetSettings = () => {
     systemPrompt: null,
     promptPreset: 'deepseek',
     parseltongue: false,
+    armorTier: 'off',
+    armorFrameMode: 'auto',
+    armorPrefill: 'auto',
     parseltongueTechnique: 'leetspeak',
     parseltongueIntensity: 'medium',
     autoTune: false,

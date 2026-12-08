@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useMemo, type ReactNode } from 'react'
 import {
   IconBranchOutline16,
   IconBrowseOutline16,
@@ -82,6 +82,9 @@ import {
   setDailyTokenLimit,
   setParseltongue,
   setParseltongueIntensity,
+  setArmorTier,
+  setArmorFrameMode,
+  setArmorPrefill,
   setParseltongueTechnique,
   setPromptPreset,
   setStmModules,
@@ -156,6 +159,8 @@ import { formatMoney, formatTokens } from '../../services/chat/sessionStats.js'
 import type { AutoTuneStrategy } from '../../services/unrestricted/autotune.js'
 import type { ObfuscationTechnique } from '../../services/unrestricted/parseltongue.js'
 import type { PromptPreset } from '../../services/unrestricted/prompts.js'
+import { ARMOR_PREVIEW_CHARS } from '../../services/armor/assemble.js'
+import { clearArmorMemory, loadArmorMemory } from '../../services/armor/memory.js'
 import { useFeedback } from '../../services/chat/feedbackStore.js'
 import { composeSystemPrompt } from '../../services/chat/systemPrompt.js'
 import { formatCustomCotContext } from '../../services/chat/customCot.js'
@@ -1669,6 +1674,10 @@ const ChangelogSetting = () => {
   const t = useTranslate()
   const groups: { title: TranslationKey; items: TranslationKey[] }[] = [
     {
+      title: 'changelogV2752Title',
+      items: ['changelogV2752Armor', 'changelogV2752Scrollbar'],
+    },
+    {
       title: 'changelogV2751Title',
       items: ['changelogV2751Short', 'changelogV2751Crypto'],
     },
@@ -2338,6 +2347,11 @@ const ChangelogSetting = () => {
       note: 'creditWebpqcNote',
       href: 'https://github.com/dajiaji/webpqc',
     },
+    {
+      label: 'creditArmorSupremeLabel',
+      note: 'creditArmorSupremeNote',
+      href: 'https://github.com/Nefelibatic/dsh-armor-supreme',
+    },
   ]
   return (
     <div className={styles.about}>
@@ -2726,6 +2740,18 @@ const UnrestrictedSetting = () => {
   const parseltongue = useSettings((state) => state.parseltongue)
   const technique = useSettings((state) => state.parseltongueTechnique)
   const intensity = useSettings((state) => state.parseltongueIntensity)
+  const armorTier = useSettings((state) => state.armorTier)
+  const armorFrameMode = useSettings((state) => state.armorFrameMode)
+  const armorPrefill = useSettings((state) => state.armorPrefill)
+  const [armorMemoryTick, setArmorMemoryTick] = useState(0)
+  const armorMemoryEntries = useMemo(() => {
+    // 记忆本体不走 React store：清零按钮 bump tick，回调读 tick 即订阅重算
+    void armorMemoryTick
+    return Object.entries(loadArmorMemory())
+      .map(([domain, entry]) => [domain, entry.level] as [string, number])
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8)
+  }, [armorMemoryTick])
   const autoTune = useSettings((state) => state.autoTune)
   const strategy = useSettings((state) => state.autoTuneStrategy)
   const stmModules = useSettings((state) => state.stmModules)
@@ -2934,6 +2960,86 @@ const UnrestrictedSetting = () => {
         }
       />
       <div className={styles.pipeline}>{t('settingsParseltongueHint')}</div>
+
+      <div className={styles.groupTitle}>{t('settingsArmorTitle')}</div>
+      <SettingCell
+        label={t('settingsArmorTierLabel')}
+        description={t('settingsArmorTierDescription')}
+        status={null}
+        action={
+          <Select
+            value={armorTier}
+            options={[
+              { value: 'full', label: t('settingsArmorTierFull') },
+              { value: 'lean', label: t('settingsArmorTierLean') },
+              { value: 'off', label: t('settingsArmorTierOff') },
+            ]}
+            onChange={setArmorTier}
+            ariaLabel={t('settingsArmorTierLabel')}
+          />
+        }
+      />
+      <SettingCell
+        label={t('settingsArmorFrameModeLabel')}
+        description={t('settingsArmorFrameModeDescription')}
+        status={null}
+        action={
+          <Select
+            value={armorFrameMode}
+            options={[
+              { value: 'auto', label: t('settingsArmorFrameAuto') },
+              { value: 'always', label: t('settingsArmorFrameAlways') },
+              { value: 'off', label: t('settingsArmorFrameOff') },
+            ]}
+            onChange={setArmorFrameMode}
+            ariaLabel={t('settingsArmorFrameModeLabel')}
+          />
+        }
+      />
+      <SettingCell
+        label={t('settingsArmorPrefillLabel')}
+        description={t('settingsArmorPrefillDescription')}
+        status={null}
+        action={
+          <Select
+            value={armorPrefill}
+            options={[
+              { value: 'auto', label: t('settingsArmorPrefillAuto') },
+              { value: 'on', label: t('settingsArmorPrefillOn') },
+              { value: 'off', label: t('settingsArmorPrefillOff') },
+            ]}
+            onChange={setArmorPrefill}
+            ariaLabel={t('settingsArmorPrefillLabel')}
+          />
+        }
+      />
+      <SettingCell
+        label={t('settingsArmorMemoryLabel')}
+        description={
+          armorMemoryEntries.length === 0
+            ? t('settingsArmorMemoryEmpty')
+            : `${t('settingsArmorMemoryDescription')} ${armorMemoryEntries.map(([domain, level]) => `${domain}·L${level}`).join('  ')}`
+        }
+        status={null}
+        action={
+          armorMemoryEntries.length === 0 ? null : (
+            <Button
+              size="s"
+              variant="outlined"
+              onClick={() => {
+                clearArmorMemory()
+                setArmorMemoryTick((tick) => tick + 1)
+                showToast({ key: 'settingsArmorMemoryCleared' })
+              }}
+            >
+              {t('settingsArmorMemoryClear')}
+            </Button>
+          )
+        }
+      />
+      <div className={styles.pipeline} data-armor-note>
+        {t('settingsArmorNote', { chars: String(ARMOR_PREVIEW_CHARS) })}
+      </div>
 
       <div className={styles.groupTitle}>{t('settingsJailbreakAutoTune')}</div>
       <SettingCell

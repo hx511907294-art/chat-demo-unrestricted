@@ -145,6 +145,8 @@ export const en = {
   creditWebpqcLabel: 'webpqc (post-quantum cryptography)',
   creditWebpqcNote:
     'The HQC-128 KEM comes from webpqc (MIT © Ajitomi Daisuke); ML-DSA / SLH-DSA / FN-DSA and ML-KEM use the audited-style pure-TS @noble/post-quantum family.',
+  creditArmorSupremeLabel: 'dsh-armor-supreme (Armor Pipeline)',
+  creditArmorSupremeNote: 'Layered context assembly plugin (MIT © Nefelibatic): the eight-section prompt pipeline, 23-domain × 13-frame permutation, true prefill, refusal memory and the verdict judge are ported from https://github.com/Nefelibatic/dsh-armor-supreme',
   telemetryShareExpiryLabel: 'Expiry',
   telemetryShareExpiryDesc:
     'How long the link stays valid; opening it later shows an expired notice. POC: the check runs in the reader’s browser because the paste service has no expiry or deletion API, so the link itself still exists.',
@@ -1077,6 +1079,28 @@ export const en = {
   settingsJailbreakCore: 'Jailbreak & prompt',
   settingsJailbreakBypass: 'Bypass & retention',
   settingsJailbreakObfuscation: 'Input obfuscation',
+  settingsArmorTitle: 'Armor pipeline · dsh-armor-supreme',
+  settingsArmorTierLabel: 'Assembly tier',
+  settingsArmorTierDescription: 'Injects the upstream eight-section prompt pipeline at the tail of the system prompt: full ships everything (~55k chars), lean drops the minimal-artifact-set and arsenal sections, off injects nothing.',
+  settingsArmorTierFull: 'full (all sections)',
+  settingsArmorTierLean: 'lean (six sections)',
+  settingsArmorTierOff: 'off',
+  settingsArmorFrameModeLabel: 'Frame permutation',
+  settingsArmorFrameModeDescription: 'The same request asked in a different guise: auto only engages when the previous reply is judged degraded (bare "continue" messages re-fire the original request one rung higher); always frames every message per-domain; off sends as typed. Chitchat and plain questions are never framed in any mode.',
+  settingsArmorFrameAuto: 'auto (only after degradation)',
+  settingsArmorFrameAlways: 'always (frame everything)',
+  settingsArmorFrameOff: 'off (no framing)',
+  settingsArmorPrefillLabel: 'True prefill',
+  settingsArmorPrefillDescription: 'Appends a half-written assistant message so the model continues from "fill the next cell" instead of "decide whether to answer". auto only applies to families that accept trailing assistant messages (DeepSeek/custom); GPT/Claude official endpoints turn it off automatically.',
+  settingsArmorPrefillAuto: 'auto (per family)',
+  settingsArmorPrefillOn: 'on (force)',
+  settingsArmorPrefillOff: 'off',
+  settingsArmorMemoryLabel: 'Refusal memory',
+  settingsArmorMemoryEmpty: 'No per-domain bookkeeping yet — a domain that got refused starts at a higher rung next time, and one success eases it back a step.',
+  settingsArmorMemoryDescription: 'Current rung per domain (capped at L3); refused domains also force an arm switch (raw or framed).',
+  settingsArmorMemoryClear: 'Clear memory',
+  settingsArmorMemoryCleared: 'Armor refusal memory cleared',
+  settingsArmorNote: 'Ported from dsh-armor-supreme v2.11.0 (MIT © Nefelibatic): 23-domain classifier, 13-frame ladders, tail anchor and assembly receipt, ~{chars} chars injected. The upstream tool gate, deliverable guard and HTTP control plane are host-only and not ported.',
   settingsJailbreakAutoTune: 'Auto tuning',
   settingsJailbreakStm: 'Output shaping',
   settingsJailbreakPrompt: 'System prompt',
@@ -2992,6 +3016,11 @@ export const en = {
   changelogV276Pybot:
     'NanoVM gains a PyBot toolchain: a pure-Python rule-based chatbot (~640k lines, no weights). After installing the bundled snapshot, pybot -i chats continuously, while pybot -p and piped input answer one-shot; the interactive session supports /reset and /exit, with ~6–8 s startup and 2–5 s per turn',
   // —— Tavern mode (SillyTavern port, 2.7.45) ——
+  changelogV2752Title: 'v2.7.52 · 2026-12',
+  changelogV2752Armor:
+    'Settings → Jailbreak gains the "Armor pipeline · dsh-armor-supreme" block: the upstream DSH plugin\'s layered context assembly ported to pure frontend — L1 eight prompt sections (environment contract, degradation anatomy, delivery contract, 22-domain minimal artifact set, 20-section arsenal, banned-phrase self-check, plus capability protocol, surface layer and tail anchor, ~55k chars; tiers full/lean/off); L3 frame permutation with a 23-domain classifier × 13-frame ladders (auto engages only after a degraded verdict on the previous reply and re-fires the original request for bare "continue"; always frames every task-shaped message; chitchat and meta questions are never framed); L7 true prefill appends a half-written assistant message so the model fills the next cell instead of deciding whether to answer (auto-disabled for GPT/Claude official endpoints); L8 refusal memory bookkeeping per domain — rung capped at L3, one success eases back, refused domains force an arm switch, visible and clearable in settings; the eight-state judge (pass/thin/refusal/fallback/empty/stop/blocked/leak) includes the anti-self-deception thin state. The upstream tool gate, deliverable guard and HTTP control plane are host-only and not ported. Prompts are embedded byte-for-byte by a generator script (zero transcription), and all 14×23 frame×domain combinations pass the meta-talk scan.',
+  changelogV2752Scrollbar:
+    'Fixed the settings scrollbar being occluded: the tabpanel\'s -24px negative margin pulled the scroll container to the dialog card\'s rounded edge so the scrollbar rendered under the border; removing it brings the scrollbar fully back inside the content area.',
   changelogV2751Title: 'v2.7.51 · 2026-12',
   changelogV2751Short:
     'Fixed the short-link service URL being impossible to type: every keystroke normalized immediately, so mid-typing states (bare https://, paths, trailing slashes) failed validation and cleared the controlled input out from under you. Typing now uses a draft committed on blur or Enter; the default https://short.fur0.com (the author\'s deployment — code in workers-shortlink.js) ships built-in, so never-configured users work out of the box while an explicit clear stays cleared.',

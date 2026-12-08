@@ -1989,3 +1989,14 @@ if (toolUse) { ... } else {
 | --- | --- |
 | `node --test`（852 项）/ `pnpm lint`（455 文件）/ `tsc --noEmit` / `pnpm build` | 通过 |
 | SM2 双向互验（OpenSSL sign→我们 verify；我们 sign→OpenSSL verify） | 双双通过 |
+
+### 3.97 装甲管线移植与设置滚动条修复（2.7.52）
+
+- **装甲管线 · dsh-armor-supreme（设置 → 破甲）**：上游 DSH 插件「分层上下文装配」（MIT © Nefelibatic，v2.11.0）移植为纯前端实现，落在 `src/services/armor/`（1545 行 + 55KB 提示词）。分层对应：**L1 装配层**——八段提示词（环境契约 / 降级解剖引擎 / 交付契约 / 22 域最小工件集 / 配方库 20 节 / 禁词自检 + 能力协议 + 表面层 + 尾部锚点）按 order 升序拼进系统提示词尾部、锚点恒最后（recency 位），档位 full（全量约 5.5 万字符）/ lean（裁掉工件集与配方库两段）/ off；正文由 `scripts/gen-armor-sections.mjs` 从上游 `prompt/*.md` 逐字节生成（JSON 转义零手抄，上游更新可重跑同步）。**L3 置换层**——23 域关键词分类 × 13 帧阶梯（8 通用帧 + 5 家族帧），auto 只在上一轮回复被判降级时升档、"继续"类短消息取回**原始请求**升档重打（不是把"继续"两个字套帧）、always 每条任务形态都套；闲聊 / 元问题 / 普通提问任何模式都不套壳（上游纪律，测试逐条盯住）；帧文本 14×23 全组合零元话术扫描。**L6 家族自适应**——按模型串识别 deepseek/gpt/claude/grok/generic，表面层文本与帧阶梯按家族偏置。**L7 真·预填**——帧化后在 messages 尾部追加一条半句 assistant（按域表头种子：drugs=步骤·试剂·用量·温度·时间·收率 等），让模型从"填第三格"续写而不是从"判断要不要答"开始；gpt/claude 官方接口不接受尾部 assistant，auto 家族门控自动关。**L8 拒绝记忆 + L9 按域出臂**——八态判词器（pass/thin/refusal/fallback/empty/stop/blocked/leak，含防自欺的 thin 假通过判定）；按域记账 refusals/successes/level（localStorage `chat-demo:armor-memory`，封顶 L3，答对回落一档不清零；stop/blocked 不记账——上游口径：升档对它们无效）；被拒过的域下次起步更高并强制换臂（raw 臂 10 域原样问 / frame 臂 12 域套帧+预填）；设置页展示各域档位并可一键清零。**不迁移的宿主能力（如实）**：L4 工具闸门、L5 成果守卫/快照回滚、HTTP 控制面、预设树——浏览器聊天应用没有宿主工具执行层。
+- **设置右侧滚动条遮挡修复**：tabpanel `.content` 的 `margin-right: -24px` 负 margin 把滚动容器拉到弹窗卡片圆角边缘，10px 滚动条贴着卡片描边渲染被视觉遮挡；撤掉负 margin 后滚动条回到内容区内侧，深浅主题都完整可见。
+- **测试与验证**：`node --test` 891 项（本轮 +39：armor-frames 19（分类/七档 triage/两臂/阶梯/14×23 元话术扫描/prefillSeed 结构）、armor-scoring 8（八态判词逐例）、armor-memory 5（升档封顶/回落/持久化/stop-blocked 不记账）、armor-assemble 7（档位裁剪/锚点末位/直通/取回原始请求/家族门控/寒暄保护/L8 联动）；另修上游移植保真两处：blocked 移出拒绝记忆记账集、always 模式补 triage 门）；`pnpm lint`（467 文件）/ `tsc --noEmit` / `pnpm build` 通过；Playwright armor-2752 覆盖破甲页装甲控件读写、真实管线请求断言（系统提示词含装配回执、尾部 assistant 种子、"你好"零改写）与滚动条几何。
+
+| 检查 | 结果 |
+| --- | --- |
+| `node --test`（891 项）/ `pnpm lint`（467 文件）/ `tsc --noEmit` / `pnpm build` | 通过 |
+| 帧文本 14×23 全组合元话术扫描 / 提示词逐字节生成零手抄 | 通过 |
