@@ -415,7 +415,13 @@
 
   .content {
     padding-top: 24px;
-    padding-left: 0;
+    /* 2.7.53：一级列表「偏左」的几何账——移动端只覆盖了 padding-left:0，右缘仍是
+       基础规则 24px + scrollbar-gutter 槽位，卡片中心比视口中线左坠 ~12px。
+       both-edges 把槽位两侧对称预留（Chromium 129+；旧内核声明无效退化为单侧，
+       误差也比修复前小），padding-left 补回与右侧相等的 24px——两侧留白恒等
+       16+24+g，中线与设备滚动条宽度无关 */
+    padding-left: 24px;
+    scrollbar-gutter: stable both-edges;
     padding-bottom: env(safe-area-inset-bottom);
   }
 
@@ -1318,6 +1324,10 @@
 .settingsHome {
   display: flex;
   flex-direction: column;
+  /* 2.7.53：一级列表「偏左」的修法见下方移动端 .content——both-edges 槽位 +
+     左右对称 24px padding 让卡片落回视口中线；这里不再叠加左内边距
+     （transform 动画的容器会吞掉子元素 margin:auto 的块居中，只能走 padding）。
+     行间留白对称化在 .settingsCard>.navRow 里补 6px。 */
   padding-bottom: 24px;
 }
 
@@ -1341,9 +1351,26 @@
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
+  width: 100%;
+  /* 宽屏（≥768px）下 .content 左右各 24px 对称、无 gutter，可用区本就几何居中；
+     限宽卡片 auto margin 落回中线。窄屏不用 auto margin——transform 动画的容器会
+     吞掉 margin 块居中，由上面的 padding 兜底 */
+  max-width: 640px;
+  margin-inline: auto;
+
+  @media not all and (min-width: 768px) {
+    margin-inline: 0;
+  }
+
   padding: 2px 16px;
   border-radius: 18px;
   background: var(--dsw-alias-bg-base);
+
+  /* 行间留白对称化：文字起点 50→56px，chevron 右缘收进 22px */
+  & > .navRow {
+    padding-right: 6px;
+    padding-left: 6px;
+  }
 }
 
 .navRow {
@@ -1398,6 +1425,8 @@
 .navRowChevron {
   display: flex;
   flex-shrink: 0;
+  /* 2.7.53：抵消行内新增的右 padding，箭头尖端保持在原收边位 */
+  margin-right: -6px;
   color: var(--dsw-alias-label-caption);
 }
 

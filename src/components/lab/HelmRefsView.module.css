@@ -3,9 +3,31 @@
   flex-direction: column;
   gap: 10px;
   padding: 12px;
+  /* 2.7.53 移动端适配：容器查询宿主。真机 APK WebView 的 CSS 视口可能远宽于可视区域，
+     @media 断点不可靠；以 .view 自身的 inline 宽度判定窄态（tavern-editor 同款口径）。 */
+  container-type: inline-size;
+  container-name: helm-refs;
 }
 
-.toolbar {
+/* 2.7.53 移动端：窄态阅读页顶部「返回列表」条 */
+.mobileBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mobileTitle {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.view .toolbar {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -132,6 +154,8 @@
 .itemTitle {
   font-size: 13px;
   color: var(--dsw-alias-label-primary);
+  /* 2.7.53：长标题按容器宽度换行，不撑破列表行 */
+  overflow-wrap: anywhere;
 }
 
 .itemMeta {
@@ -206,4 +230,58 @@
 
 .error {
   color: #e5484d;
+}
+
+/* 2.7.53 移动端适配：窄容器（<640px，含 APK WebView 视口被撑宽的场景）下
+   双栏改纵向堆叠、列表退化为可点选的行表，阅读区占满余下高度。
+   必须放文件末尾：@container 与裸规则特异度相同，靠前会被后面的源码顺序反超。 */
+@container helm-refs (max-width: 640px) {
+  .body {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .list {
+    flex: 0 0 auto;
+    max-height: 38vh;
+  }
+
+  .reader {
+    min-height: 40vh;
+  }
+
+  .readerBody {
+    max-height: none;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* 工具条一行排不下：计数换行到第二行左对齐，档位选择器保持紧凑 */
+  .toolbar {
+    row-gap: 6px;
+  }
+
+  .count {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  /* 路由 chip 条在窄屏按实际宽度横滚（滚动条隐藏，触摸滑动），避免 12 个信号挤成多行吞掉首屏 */
+  .routes {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .routes::-webkit-scrollbar {
+    display: none;
+  }
+
+  .routesTitle {
+    flex-shrink: 0;
+  }
+
+  .routeChip {
+    flex-shrink: 0;
+  }
 }

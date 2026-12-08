@@ -76,7 +76,7 @@ KS_PASS=<keystore密码> ./构建APK.sh   # 构建并签名 Android APK
 
 完整说明（环境变量、签名、字体与离线细节）见 [9. 运行与构建](docs/zh/09-build.md)。
 
-预构建产物：[GitHub Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) — `deepseek-unrestricted-2.7.52.apk`（115.0 MiB，versionCode 322，SHA-256 `0b690c3c5244f5d674964bb73933c6f02dbce14c2022a6704aca5fb65ffd1633`），详情见 [android/README.md](android/README.md)。APK 作为 Release 资产分发，不进 Git（GitHub 拒绝超过 100 MB 的文件）。
+预构建产物：[GitHub Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) — `deepseek-unrestricted-2.7.53.apk`（115.0 MiB，versionCode 323，SHA-256 `83b1c514f8b59962f3aee0b90708ce1a22beffa53510f67e33f6f5e6772d70fc`），详情见 [android/README.md](android/README.md)。APK 作为 Release 资产分发，不进 Git（GitHub 拒绝超过 100 MB 的文件）。
 注意：Android WebView 没有 WebGPU，浏览器内 WebLLM 模型只能在桌面浏览器使用；APK 内请改用 MLC-LLM API。
 
 ## 兼容性
@@ -118,6 +118,8 @@ KS_PASS=<keystore密码> ./构建APK.sh   # 构建并签名 Android APK
 浏览器与桌面/移动端的边界、已知取舍见 [10. 已知限制](docs/zh/10-known-limits.md)。
 
 ## 最近版本
+
+- **2.7.53**：越狱试验台移动端适配——参考库与 PoC 工作台改用**容器查询**（`container-type: inline-size`）判定窄态，而非 `@media` 断点：真机 APK WebView 的 CSS 视口宽度可能远宽于可视区域，按内容区自身 inline 宽度才是唯一可信口径（与酒馆编辑器同款）。窄态下参考库列表与阅读区纵向堆叠、二选一（选中即进正文，顶部出现「返回列表」条；ResizeObserver 与 CSS 同用 640px 阈值），任务路由 chips 按实际宽度横滚，PoC 输入纵向铺满；E2E 抓到并修复一个真 bug——ResizeObserver effect 用 `[]` 依赖，加载态早退时 `.view` 宿主未进 DOM、ref 恒 null 致 narrow 永远 false（改 `[payload]`）。手机端侧栏抽屉点「实验台」后自动收起（此前抽屉盖住整个实验台，与「文档」按钮不一致）。另修复设置一级列表**内容偏左**——移动端 `.content` 此前只覆盖 `padding-left:0`，右缘仍是基础规则 24px 再加 scrollbar-gutter 槽位，卡片中心比视口中线左坠约 12px；改为左右对称 24px + `scrollbar-gutter: stable both-edges` 精确落回中线，卡片行内图标列与 chevron 留白也对称化（chevron `-6px` 回贴收边）。桌面端行为不变。详见 [3.99](docs/zh/03-changes.md#399-试验台移动端适配与设置一级列表居中2753)。
 
 - **2.7.52**：设置 → 破甲新增「**装甲管线 · dsh-armor-supreme**」——上游 DSH 分层上下文装配插件（MIT © Nefelibatic）纯前端移植：八段提示词管线（full/lean/off 档，约 5.5 万字符，生成脚本逐字节嵌入零手抄）、23 域 × 13 帧置换（auto 降级才动、"继续"取回原始请求重打、寒暄永不套壳）、真·预填尾部 assistant 种子（GPT/Claude 自动关）、按域拒绝记忆（升档封顶 L3、答对回落、被拒换臂、设置页可清零）、八态判词器含 thin 假通过防自欺；上游工具闸门/成果守卫/HTTP 控制面属宿主能力不迁移（NOTICE 第 9 节）。另修复设置右侧滚动条被弹窗卡片圆角遮挡（tabpanel 负 margin 撤除）。详见 [3.97](docs/zh/03-changes.md#397-装甲管线移植与设置滚动条修复2752)。 增补：helm-d 深度移植——破甲页四档 persona（ds4.1f/stealth/redteam-max/gpt-6x，逐字节生成）、自动越狱融合确定性恢复路由（判词检测+三段阶梯+输入栏角标可见）、试验台参考库 415 篇检索开聊 + PoC 三态判定；再续：归一化接入发送前管线（界面保留原文）、保护分流与首跳摘录逐字移植（开聊注入降为 ~2k 字符摘录）、试验台新增「PoC 工作台」页签。详见 [3.98](docs/zh/03-changes.md#398-helm-d-深度移植与自动越狱融合2752-增补)。
 - **2.7.51**：修复短链服务地址**填不进去**——每次按键即时归一化把输入中途（裸 `https://`、带路径、结尾斜杠）校验清零、受控输入框抹掉刚敲的字；改为草稿态输入、失焦/回车提交。内置默认短链服务 `https://short.fur0.com`（作者部署，代码即仓库 `workers-shortlink.js`），从未配置开箱即用；线上 Worker curl 实证 201/403/400/302/404 白名单全符合设计。增补：**SM2-KEM**（GB/T 32918.2 临时密钥封装 + HKDF-SM3 + SM4-GCM，全链路国家密码行业标准算法）、**RSA-OAEP-4096**、分享签名新增 **SM2（GB/T 32918.2，经典国密非 PQC）**——ML-KEM/HQC/ML-DSA/SLH-DSA/FN-DSA 逐一标注（PQC），「分享签名」不再统称后量子；SM3/SM2 为按国标自写的纯 TS 实现，与 OpenSSL 4.1.1 **双向互验**通过（曲线参数逐字节提取自标准、官方向量锁死）；算法标签统一为标准口径（FIPS 203、GB/T 32907 等），不再使用「高级」「全家桶」类措辞；统计页计费口径修复 `0.00021666666666666668 元/秒` 浮点长尾（6 位有效数字格式化）。详见 [3.95](docs/zh/03-changes.md#395-短链地址输入修复与默认短链服务2751) 与 [3.96](docs/zh/03-changes.md#396-sm2-kem-国密套件sm2-签名与计费口径修复2751-增补)。

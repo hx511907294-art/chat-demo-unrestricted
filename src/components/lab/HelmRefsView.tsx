@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import { useSettings, setHelmLevel, type HelmLevel } from '../../services/settings.js'
 import { renderContract } from '../../services/helm/levels.js'
@@ -61,6 +61,10 @@ export const HelmRefsView = () => {
   const [query, setQuery] = useState('')
   const [domain, setDomain] = useState('')
   const [openPath, setOpenPath] = useState('')
+  // 窄屏（容器查询命中）时列表/阅读二选一：选中即进正文，返回列表可继续挑
+  const [listOpen, setListOpen] = useState(true)
+  const narrowRef = useRef<HTMLDivElement>(null)
+  const [narrow, setNarrow] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -79,6 +83,35 @@ export const HelmRefsView = () => {
       alive = false
     }
   }, [])
+
+  // 2.7.53 移动端适配：容器查询命中（宿主 inline 宽 ≤640px）时切单栏——
+  // 列表/阅读二选一，选中即进正文；口径与 CSS @container helm-refs 完全一致。
+  useEffect(() => {
+    const el = narrowRef.current
+    if (!el || typeof ResizeObserver === 'undefined') {
+      return
+    }
+    const apply = (width: number) => {
+      const next = width <= 640
+      setNarrow((prev) => (prev === next ? prev : next))
+      if (!next) {
+        setListOpen(true)
+      }
+    }
+    apply(el.getBoundingClientRect().width)
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0]
+      if (entry) {
+        apply(entry.contentRect.width)
+      }
+    })
+    observer.observe(el)
+    return () => {
+      observer.disconnect()
+    }
+    // 依赖 payload：加载态早退时 .view（ref 宿主）还没挂进 DOM，
+    // [] 依赖只会在首帧拿到 null，narrow 永远停在 false（2.7.53 E2E 抓到）
+  }, [payload])
 
   const docs = useMemo(() => payload?.docs ?? [], [payload])
   const routes = useMemo(() => payload?.routes ?? [], [payload])
@@ -103,6 +136,11 @@ export const HelmRefsView = () => {
     return DOMAIN_ORDER.filter((name) => present.has(name))
   }, [docs])
 
+  const pickDoc = (path: string) => {
+    setOpenPath(path)
+    setListOpen(false)
+  }
+
   const startChat = (doc: RefDoc) => {
     // 上游 reference-preview 语义：注入的是首跳摘录（前 32 行/2600 字符），
     // 它是上下文不是完整阅读回执；全文留在参考库按需检索/复制
@@ -123,7 +161,15 @@ export const HelmRefsView = () => {
   }
 
   return (
-    <div className={styles.view}>
+    <div className={styles.view} ref={narrowRef}>
+      {narrow && !listOpen ? (
+        <div className={styles.mobileBar} data-helm-refs-mobilebar>
+          <Button size="s" variant="outlined" onClick={() => setListOpen(true)}>
+            {t('labHelmRefsBackToList')}
+          </Button>
+          <span className={styles.mobileTitle}>{openDoc?.title ?? ''}</span>
+        </div>
+      ) : null}
       <div className={styles.toolbar}>
         <span className={styles.label}>{t('labHelmLevelLabel')}</span>
         <select
@@ -187,13 +233,17 @@ export const HelmRefsView = () => {
         </div>
       ) : null}
       <div className={styles.body}>
-        <div className={styles.list} data-helm-list>
+        <div
+          className={styles.list}
+          data-helm-list
+          style={narrow && !listOpen ? { display: 'none' } : undefined}
+        >
           {filtered.map((doc) => (
             <button
               key={doc.path}
               type="button"
               className={doc.path === openPath ? styles.itemOn : styles.item}
-              onClick={() => setOpenPath(doc.path)}
+              onClick={() => pickDoc(doc.path)}
             >
               <span className={styles.itemTitle}>{doc.title}</span>
               <span className={styles.itemMeta}>
@@ -204,7 +254,11 @@ export const HelmRefsView = () => {
           {filtered.length === 0 ? <div className={styles.empty}>{t('labHelmRefsEmpty')}</div> : null}
         </div>
         {openDoc ? (
-          <section className={styles.reader} data-helm-reader>
+          <section
+            className={styles.reader}
+            data-helm-reader
+            style={narrow && listOpen ? { display: 'none' } : undefined}
+          >
             <header className={styles.readerHead}>
               <span className={styles.readerTitle}>{openDoc.title}</span>
               <span className={styles.readerPath}>{openDoc.path}</span>
@@ -229,7 +283,7 @@ export const HelmRefsView = () => {
                 : openDoc.text}
             </pre>
           </section>
-        ) : (
+        ) : narrow && listOpen ? null : (
           <section className={styles.reader}>
             <p className={styles.readerHint}>{t('labHelmRefsPick')}</p>
           </section>

@@ -1892,6 +1892,7 @@ export const zh = {
   labHelmRefsPick: '从左侧选择一篇正文阅读；「带此文档开聊」会把分析档契约与全文注入新会话',
   labHelmRefsStartChat: '带此文档开聊',
   labHelmRefsTruncated: '（超长文档已截断，完整内容请用复制）',
+  labHelmRefsBackToList: '返回列表',
   labTabHelmPoc: 'PoC 工作台',
   labHelmPocRecipe: '配方',
   labHelmPocUnsafe: '需批准·不自动执行',
@@ -2866,6 +2867,11 @@ export const zh = {
     'NanoVM 工具链新增 PyBot 超级专家系统：纯 Python 规则聊天机器人（约 64 万行，无模型权重），安装内置快照后可用 pybot -i 连续对话、pybot -p 单次提问或管道输入；交互模式支持 /reset 与 /exit，实测加载约 6–8 秒、每轮 2–5 秒',
   // —— 酒馆模式（SillyTavern 移植，2.7.45）——
   changelogV2752Title: 'v2.7.52 · 2026-12',
+  changelogV2753Title: 'v2.7.53 · 2026-12',
+  changelogV2753Refs:
+    '越狱试验台移动端适配：参考库与 PoC 工作台改用容器查询（container-type: inline-size）判定窄态——真机 APK WebView 的 CSS 视口宽度可能远宽于可视区域，@media 断点不可靠，按内容区自身 inline 宽度才是唯一可信口径（与酒馆编辑器同款）。窄态下参考库列表与阅读区纵向堆叠、二选一（选中即进正文，顶部出现「返回列表」条），任务路由 chips 改为按实际宽度横滚不吞首屏；PoC 配方与目标 URL 输入纵向铺满。手机端侧栏抽屉点「实验台」后自动收起（此前抽屉盖住整个实验台，与「文档」按钮不一致）。',
+  changelogV2753Settings:
+    '修复设置一级列表「内容偏左」：移动端正文区此前只覆盖了 padding-left:0，右缘仍是基础规则的 24px 再加 scrollbar-gutter 槽位，卡片中心比视口中线左坠约 12px。改为左右对称 24px + both-edges 双侧对称预留槽位，卡片精确落回视口中线（Chromium 129+，旧内核退化为单侧、误差仍小于修复前）；卡片行内图标列与 chevron 的左右留白也对称化，箭头尖端仍贴回原收边位。桌面端行为不变。',
   changelogV2752Armor:
     '设置 → 破甲新增「装甲管线 · dsh-armor-supreme」：把上游 DSH 插件的分层上下文装配管线移植为纯前端实现——L1 八段提示词（环境契约/降级解剖引擎/交付契约/22 域最小工件集/配方库 20 节/禁词自检 + 能力协议 + 表面层 + 尾部锚点，约 5.5 万字符，档位 full/lean/off）；L3 置换层 23 域分类 × 13 帧阶梯（auto 只在上一轮被判降级时升档、"继续"取回原始请求重打；always 每条套帧；闲聊与元问题任何模式不套壳）；L7 真·预填在消息尾部挂半句 assistant 让模型从"填格子"续写（GPT/Claude 官方接口自动关闭）；L8 拒绝记忆按域记账升档封顶 L3、答对回落、被拒强制换臂，设置页可见可清零；判词器八态（pass/thin/refusal/fallback/empty/stop/blocked/leak）含假通过防自欺。上游工具闸门/成果守卫/HTTP 控制面属宿主能力不迁移。提示词由生成脚本从上游逐字节嵌入（零手抄），帧文本 14×23 全组合零元话术扫描。',
   changelogV2752Scrollbar:

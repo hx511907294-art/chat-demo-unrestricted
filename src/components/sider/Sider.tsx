@@ -396,10 +396,14 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
               onClick={() => {
                 if (labOpen) {
                   closeLab()
-                  return
+                } else {
+                  closeDocs()
+                  openLab()
                 }
-                closeDocs()
-                openLab()
+                // 2.7.53 移动端适配：与文档按钮同款——抽屉不关就盖住整个实验台
+                if (mobile) {
+                  closeMobileSider()
+                }
               }}
             >
               <span className={styles.settingsIcon}>

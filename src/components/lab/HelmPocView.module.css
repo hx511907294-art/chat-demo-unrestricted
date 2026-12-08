@@ -111,3 +111,40 @@
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* 2.7.53 移动端适配：与参考库同口径——APK WebView 视口宽度不可信，
+   按 .view 自身 inline 宽度判定窄态。宿主声明与末尾规则配套。 */
+.view {
+  container-type: inline-size;
+  container-name: helm-poc;
+}
+
+@container helm-poc (max-width: 640px) {
+  /* 配方下拉 + 目标 URL 输入改纵向堆叠，控件占满行宽 */
+  .grid {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .field,
+  .fieldWide {
+    width: 100%;
+  }
+
+  .select,
+  .input {
+    width: 100%;
+  }
+
+  /* curl 块等宽字体长行：限高内部滚动，避免整页被撑出横向余量 */
+  .curl {
+    max-height: 40vh;
+    overflow: auto;
+    scrollbar-gutter: stable;
+    scrollbar-color: rgb(150 150 160 / 60%) transparent;
+  }
+
+  .actions {
+    flex-wrap: wrap;
+  }
+}

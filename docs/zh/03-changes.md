@@ -2015,3 +2015,9 @@ if (toolUse) { ... } else {
 | --- | --- |
 | `node --test`（934 项）/ `pnpm lint` / `tsc --noEmit` / `pnpm build` | 通过 |
 | 参考库 365 文件 0 断链 / 配方表 7 条逐字 / 路由 276 行逐行 | 测试锁死 |
+
+### 3.99 试验台移动端适配与设置一级列表居中（2.7.53）
+
+- **越狱试验台移动端适配（参考库 + PoC 工作台）**：两页改用**容器查询**判定窄态（`container-type: inline-size` + `container-name: helm-refs / helm-poc`）——真机 APK WebView 的 CSS 视口宽度可能远宽于可视区域，`@media` 断点不可靠，按内容区自身 inline 宽度才是唯一可信口径（与 2.7.47 酒馆编辑器同款方案）。窄态下：参考库列表与阅读区纵向堆叠、二选一（选中即进正文，顶部出现「返回列表」条；ResizeObserver 与 CSS 断点同口径 640px），任务路由 chips 改 `nowrap` 按实际宽度横滚不吞首屏，PoC 配方与目标 URL 输入纵向铺满、curl 块限高内滚。**E2E 抓到并修复 1 个真 bug**：ResizeObserver effect 用 `[]` 依赖，加载态早退时 `.view` 宿主还没进 DOM、ref 永远为 null，narrow 恒 false——改 `[payload]` 依赖，正文加载后再观测。手机端侧栏抽屉点「实验台」后自动 `closeMobileSider()`（此前抽屉盖住整个实验台，与「文档」按钮行为不一致）。
+- **设置一级列表「内容偏左」修复**：几何账——移动端 `.content` 此前只覆盖 `padding-left:0`，右缘仍是基础规则的 24px 再加 `scrollbar-gutter` 槽位，卡片中心比视口中线左坠约 12px。改为**左右对称 24px + `scrollbar-gutter: stable both-edges`**（双侧对称预留槽位），卡片精确落回视口中线（Chromium 129+；旧内核声明无效退化为单侧，误差仍小于修复前）。卡片行内图标列与 chevron 的左右留白对称化（`navRow` 左右各 6px、chevron `-6px` 负 margin 回贴收边位）。桌面端行为不变（宽态双栏、无返回条、content 24px 未回归）。
+- **正确性证据**：`node --test` 961 项、`pnpm lint` / tsc / build 通过；E2E mobile-2753 以 390×844 手机视口 + 1280×900 桌面视口双跑 18 项（抽屉收起、容器堆叠、路由横滚、选中进正文、返回列表、PoC 纵向、settingsHome/content 几何、卡片中心=195 视口正中、桌面回归、零页面错误）；helm-2752（20 项）与 armor-2752（17 项）桌面回归全绿。
