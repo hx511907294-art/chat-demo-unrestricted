@@ -3,6 +3,9 @@
  * 只走白名单设计——Worker 侧校验 Origin 与长链前缀，这里只负责调用与结果校验。
  */
 
+/** 默认短链服务：作者部署的 https://short.fur0.com（代码见仓库 workers-shortlink.js） */
+export const DEFAULT_SHARE_SHORTLINK_ENDPOINT = 'https://short.fur0.com'
+
 /** 归一化短链服务地址：必须 https（本机调试放行 http://127.0.0.1|localhost）；非法返回 '' */
 export const normalizeShortlinkEndpoint = (value: unknown): string => {
   if (typeof value !== 'string') {

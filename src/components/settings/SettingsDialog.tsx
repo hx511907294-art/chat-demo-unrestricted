@@ -1242,6 +1242,12 @@ const TelemetrySettings = () => {
   const shareSignAlgorithm = useSettings((state) => state.shareSignAlgorithm)
   const shareSigningKey = useSettings((state) => state.shareSigningKey)
   const shareShortlinkEndpoint = useSettings((state) => state.shareShortlinkEndpoint)
+  // 草稿态：onChange 立即归一化会把输入中途（裸 https://、带路径、结尾斜杠）抹成空，
+  // 表现为"填不进去"；这里只在失焦/回车时提交归一化结果
+  const [shortlinkDraft, setShortlinkDraft] = useState(shareShortlinkEndpoint)
+  useEffect(() => {
+    setShortlinkDraft(shareShortlinkEndpoint)
+  }, [shareShortlinkEndpoint])
   const [signKeyBusy, setSignKeyBusy] = useState(false)
   const [signKeyFp, setSignKeyFp] = useState('')
   const currentSignKey = parseSigningKey(shareSigningKey)
@@ -1547,8 +1553,14 @@ const TelemetrySettings = () => {
             className={styles.telemetryInput}
             aria-label={t('telemetryShareShortlinkLabel')}
             placeholder={t('telemetryShareShortlinkPlaceholder')}
-            value={shareShortlinkEndpoint}
-            onChange={(event) => setShareShortlinkEndpoint(event.target.value)}
+            value={shortlinkDraft}
+            onChange={(event) => setShortlinkDraft(event.target.value)}
+            onBlur={() => setShareShortlinkEndpoint(shortlinkDraft)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                setShareShortlinkEndpoint(shortlinkDraft)
+              }
+            }}
           />
         </div>
       </div>
@@ -1654,6 +1666,10 @@ const TelemetrySettings = () => {
 const ChangelogSetting = () => {
   const t = useTranslate()
   const groups: { title: TranslationKey; items: TranslationKey[] }[] = [
+    {
+      title: 'changelogV2751Title',
+      items: ['changelogV2751Short'],
+    },
     {
       title: 'changelogV2750Title',
       items: [

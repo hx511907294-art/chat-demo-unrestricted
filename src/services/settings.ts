@@ -42,7 +42,19 @@ import {
 } from './share/paste.js'
 import type { ShareEncryptionChoice } from './share/crypto.js'
 import { SHARE_ENCRYPTION_ALGORITHMS } from './share/crypto.js'
-import { normalizeShortlinkEndpoint } from './share/shortlink.js'
+import { normalizeShortlinkEndpoint, DEFAULT_SHARE_SHORTLINK_ENDPOINT } from './share/shortlink.js'
+
+/** 短链服务地址：从未设置过用默认服务；显式清空（''）保持清空 */
+const initialShareShortlink = (): string => {
+  const stored = read(KEYS.shareShortlinkEndpoint)
+  if (stored === null) {
+    return DEFAULT_SHARE_SHORTLINK_ENDPOINT
+  }
+  if (stored === '') {
+    return ''
+  }
+  return normalizeShortlinkEndpoint(stored)
+}
 import { isShareExpiry, type ShareExpiry } from './share/expiry.js'
 
 export type Locale = 'zh-CN' | 'en-US'
@@ -866,7 +878,7 @@ export const useSettings = create<Settings>(() => ({
     read(KEYS.shareEnclosedEndpoint) ?? DEFAULT_ENCLOSED_ENDPOINT
   ),
   shareEncryption: initialShareEncryption(),
-  shareShortlinkEndpoint: normalizeShortlinkEndpoint(read(KEYS.shareShortlinkEndpoint)),
+  shareShortlinkEndpoint: initialShareShortlink(),
   shareBurnAfterRead: read(KEYS.shareBurnAfterRead) === 'true',
   shareIncludeSummary: read(KEYS.shareIncludeSummary) === 'true',
   shareIncludeThinking: read(KEYS.shareIncludeThinking) !== 'false',
@@ -1461,7 +1473,8 @@ export const setShareEncryption = (shareEncryption: ShareEncryptionChoice) => {
 }
 
 export const setShareShortlinkEndpoint = (shareShortlinkEndpoint: string) => {
-  const value = normalizeShortlinkEndpoint(shareShortlinkEndpoint)
+  const trimmed = shareShortlinkEndpoint.trim()
+  const value = trimmed === '' ? '' : normalizeShortlinkEndpoint(trimmed)
   write(KEYS.shareShortlinkEndpoint, value)
   useSettings.setState({ shareShortlinkEndpoint: value })
 }
@@ -1907,7 +1920,7 @@ export const resetSettings = () => {
     sharePasteEndpoint: DEFAULT_PASTE_ENDPOINT,
     shareGistToken: '',
     shareEncryption: 'none',
-    shareShortlinkEndpoint: '',
+    shareShortlinkEndpoint: DEFAULT_SHARE_SHORTLINK_ENDPOINT,
     shareBurnAfterRead: false,
     shareIncludeSummary: false,
     shareIncludeThinking: true,

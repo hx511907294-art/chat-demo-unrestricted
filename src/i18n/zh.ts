@@ -2801,6 +2801,9 @@ export const zh = {
   changelogV276Pybot:
     'NanoVM 工具链新增 PyBot 超级专家系统：纯 Python 规则聊天机器人（约 64 万行，无模型权重），安装内置快照后可用 pybot -i 连续对话、pybot -p 单次提问或管道输入；交互模式支持 /reset 与 /exit，实测加载约 6–8 秒、每轮 2–5 秒',
   // —— 酒馆模式（SillyTavern 移植，2.7.45）——
+  changelogV2751Title: 'v2.7.51 · 2026-12',
+  changelogV2751Short:
+    '修复短链服务地址「填不进去」：此前每次按键都即时归一化，输入中途（裸 https://、带路径、结尾斜杠）校验不过被清空，受控输入框把刚敲的字抹掉。现在改为草稿态输入、失焦/回车才提交归一化结果；默认地址内置为 https://short.fur0.com（作者部署的 Worker，代码见仓库 workers-shortlink.js），从未配置过直接可用，显式清空则保持清空。',
   changelogV2750Title: 'v2.7.50 · 2026-12',
   changelogV2750Persist:
     '修复加密分享设置刷新丢失：设置校验用的算法白名单是硬编码的旧清单，2.7.49 新增的 ML-KEM-1024 / XChaCha20-Poly1305 / SM4-GCM / HQC-128 选了之后一刷新就被静默退回「不加密」；现在白名单直接取自 share/crypto 算法表，并加回归测试锁死「8 种算法刷新后全部保留」。',

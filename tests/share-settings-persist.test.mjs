@@ -96,6 +96,22 @@ test('shortlink endpoint normalizes and persists across reload', async () => {
   )
 })
 
+test('shortlink endpoint defaults to the deployed service when never set', async () => {
+  storage.clear()
+  const fresh = await loadSettings()
+  assert.equal(fresh.useSettings.getState().shareShortlinkEndpoint, 'https://short.fur0.com')
+})
+
+test('explicitly cleared shortlink endpoint stays cleared across reload', async () => {
+  storage.clear()
+  const first = await loadSettings()
+  first.setShareShortlinkEndpoint('')
+  assert.equal(first.useSettings.getState().shareShortlinkEndpoint, '')
+  assert.equal(storage.get('chat-demo:share-shortlink-endpoint'), '')
+  const afterReload = await loadSettings()
+  assert.equal(afterReload.useSettings.getState().shareShortlinkEndpoint, '')
+})
+
 test('shortlink endpoint rejects non-http(s) origins', async () => {
   storage.clear()
   const first = await loadSettings()

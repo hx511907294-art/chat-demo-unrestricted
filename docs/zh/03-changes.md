@@ -1964,3 +1964,14 @@ if (toolUse) { ... } else {
 | --- | --- |
 | `node --test`（837 项）/ `pnpm lint`（451 文件）/ `tsc --noEmit` / `pnpm build` | 通过 |
 | Worker 白名单：Origin 403 / 路径 404 / 前缀 400 / 302 跳转 / 缺 KV 500 / 超长 413 | node --test 直测通过 |
+
+### 3.95 短链地址输入修复与默认短链服务（2.7.51）
+
+- **短链服务地址「填不进去」的根因与修复**：2.7.50 的 setter 在每次按键时即时归一化，输入中途（裸 `https://`、带路径、结尾斜杠、逐字敲域名）都通不过校验 → 归零 → 受控 input 把刚敲的字符抹掉，表现为无法填写。现在输入框走**草稿态**（本地 state，onChange 只更新草稿），失焦或回车时才提交归一化结果；非法地址提交后清空，显式清空（空串）与从未设置（无 key）语义分离。
+- **默认短链服务**：内置 `https://short.fur0.com`（作者部署的 Worker，代码即仓库根 `workers-shortlink.js`）。从未配置过的用户开箱即用——分享弹窗「生成链接」直接打默认端点；「恢复默认设置」也回到该地址。KV 绑定名 `LINKS`，跳转 `GET /s/<code>` 302 无 Origin 依赖，白名单三条（Origin/路径/长链前缀）线上 curl 实证 201/403/400/302/404 全部符合设计。
+- **测试与验证**：`node --test` 839 项（share-settings-persist +2：默认值、显式清空跨刷新保持）；Playwright shortlink-2751 9 项——逐字输入中途态、失焦落盘、刷新保留、非法清空、默认端点端到端生成短链且请求 URL 逐字断言。
+
+| 检查 | 结果 |
+| --- | --- |
+| `node --test`（839 项）/ `pnpm lint` / `tsc --noEmit` / `pnpm build` | 通过 |
+| 线上 Worker：201+code / 403 / 400 / 302+Location / 404 | curl 实证 |

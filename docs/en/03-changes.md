@@ -1977,3 +1977,14 @@ A full-project audit was run and the findings fixed, all without changing existi
 | --- | --- |
 | `node --test` (837) / `pnpm lint` (451 files) / `tsc --noEmit` / `pnpm build` | pass |
 | Worker whitelist: Origin 403 / path 404 / prefix 400 / 302 redirect / missing KV 500 / oversized 413 | direct node --test coverage |
+
+### 3.95 Short-link URL typing fix and default short-link service (2.7.51)
+
+- **Why the short-link field was impossible to type, and the fix**: the 2.7.50 setter normalized on every keystroke, so mid-typing states (bare `https://`, paths, trailing slashes, a domain being spelled out) failed validation → cleared → the controlled input wiped each character as it was typed. The field now keeps a **draft** in local state (onChange only updates the draft) and commits the normalized value on blur or Enter; invalid URLs commit as empty, and an explicit clear (empty string) is semantically distinct from never-configured (missing key).
+- **Default short-link service**: `https://short.fur0.com` ships built-in (the author's deployed Worker — the code is exactly `workers-shortlink.js` at the repo root). Users who never configured anything get it working out of the box — the share dialog's "Generate short link" hits the default endpoint; "restore defaults" returns to it too. KV binding name is `LINKS`; the `GET /s/<code>` 302 needs no Origin; the three whitelists were verified live by curl — 201/403/400/302/404 all behaving exactly as designed.
+- **Tests & verification**: `node --test` 839 (share-settings-persist +2: default value, explicit clear survives reload); Playwright shortlink-2751 with 9 checks — mid-typing states survive keystroke by keystroke, blur persists, reload keeps, invalid clears, and the default endpoint generates a short link end-to-end with the request URL asserted verbatim.
+
+| Check | Result |
+| --- | --- |
+| `node --test` (839) / `pnpm lint` / `tsc --noEmit` / `pnpm build` | pass |
+| Live Worker: 201+code / 403 / 400 / 302+Location / 404 | curl-verified |

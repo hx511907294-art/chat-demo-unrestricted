@@ -2989,6 +2989,9 @@ export const en = {
   changelogV276Pybot:
     'NanoVM gains a PyBot toolchain: a pure-Python rule-based chatbot (~640k lines, no weights). After installing the bundled snapshot, pybot -i chats continuously, while pybot -p and piped input answer one-shot; the interactive session supports /reset and /exit, with ~6–8 s startup and 2–5 s per turn',
   // —— Tavern mode (SillyTavern port, 2.7.45) ——
+  changelogV2751Title: 'v2.7.51 · 2026-12',
+  changelogV2751Short:
+    'Fixed the short-link service URL being impossible to type: every keystroke normalized immediately, so mid-typing states (bare https://, paths, trailing slashes) failed validation and cleared the controlled input out from under you. Typing now uses a draft committed on blur/Enter; the default https://short.fur0.com (the author\'s deployed Worker, code in workers-shortlink.js) ships built-in — never-configured users get it ready to go, while an explicit clear stays cleared.',
   changelogV2750Title: 'v2.7.50 · 2026-12',
   changelogV2750Persist:
     'Fixed encrypted-share settings lost on reload: the validation whitelist in settings was a stale hard-coded list, so ML-KEM-1024 / XChaCha20-Poly1305 / SM4-GCM / HQC-128 chosen in 2.7.49 silently fell back to "no encryption" after a refresh. The whitelist now derives from the share/crypto algorithm table, with regression tests pinning "all 8 algorithms survive a reload".',
