@@ -20,6 +20,14 @@ import {
   generateHqc3KeyPair,
 } from '@webpqc/hqc'
 import { fromBase64Url, toBase64Url } from './payload.js'
+import {
+  sm2GenerateKeyPair,
+  sm2PublicFromSecret,
+  sm2PublicKeyToPoint,
+  sm2ScalarFromSecret,
+  sm2Sign,
+  sm2Verify,
+} from './sm.js'
 
 export type ShareSignAlgorithm =
   | 'ml-dsa-44'
@@ -29,6 +37,7 @@ export type ShareSignAlgorithm =
   | 'slh-dsa-128f'
   | 'fn-dsa-512'
   | 'fn-dsa-1024'
+  | 'sm2'
 
 /** FIPS 206 未发布：FN-DSA 系列按实验性对待（输出可能随标准变化） */
 export const EXPERIMENTAL_SIGN_ALGORITHMS: readonly ShareSignAlgorithm[] = ['fn-dsa-512', 'fn-dsa-1024']
@@ -44,6 +53,7 @@ export const SHARE_SIGN_ALGORITHMS: readonly ShareSignAlgorithm[] = [
   'slh-dsa-128f',
   'fn-dsa-512',
   'fn-dsa-1024',
+  'sm2',
 ]
 
 export const isShareSignAlgorithm = (value: unknown): value is ShareSignAlgorithm =>
@@ -98,6 +108,17 @@ const suites: Record<ShareSignAlgorithm, SignSuite> = {
     generate: async () => falcon1024.keygen(),
     sign: async (message, secretKey) => falcon1024.sign(message, secretKey),
     verify: (signature, message, publicKey) => falcon1024.verify(signature, message, publicKey),
+  },
+  // SM2 国密签名（GB/T 32918，SM3withSM2）：纯 TS 实现见 sm.ts，与 OpenSSL 双向互验
+  sm2: {
+    generate: async () => {
+      const pair = sm2GenerateKeyPair()
+      return { publicKey: pair.public, secretKey: pair.secret }
+    },
+    sign: async (message, secretKey) =>
+      sm2Sign(message, sm2ScalarFromSecret(secretKey), sm2PublicFromSecret(secretKey)),
+    verify: (signature, message, publicKey) =>
+      sm2Verify(signature, message, sm2PublicKeyToPoint(publicKey)),
   },
 }
 

@@ -51,3 +51,7 @@
 - The HQC-128 KEM used by encrypted shares comes from [webpqc](https://github.com/dajiaji/webpqc), Copyright (c) 2023 Ajitomi Daisuke, licensed under the MIT License (`@webpqc/hqc`).
 - ML-KEM / ML-DSA / SLH-DSA / FN-DSA implementations come from the audited-style pure-TypeScript [@noble/post-quantum](https://github.com/paulmillr/noble-post-quantum) family (MIT License); the SM4 block cipher and GCM mode in `src/services/share/sm4.ts` are written from the GB/T 32907-2016 / RFC 8998 specifications.
 - Ported code is adapted to this project's data model (AGPL-3.0-only overall); the original MIT copyright notices are retained here to satisfy the upstream MIT attribution obligations. Module headers carry the same attribution.
+
+## 8. ShangMi Algorithms (`src/services/share/sm.ts`, `src/services/share/sm4.ts`)
+- SM3 (GB/T 32905-2016), SM2 (GB/T 32918) and SM4 (GB/T 32907) are implemented from the published national-standard texts; no third-party source code is copied.
+- Standard constants (curve parameters, IV, T_j) were extracted byte-for-byte from the local OpenSSL 4.1.1 command-line tools (`ecparam -param_enc explicit`, `dgst -sm3`) and cross-checked against the standard's official test vectors; OpenSSL (Apache License 2.0) was used strictly as an independent verification oracle, including two-way SM2 signature cross-verification.

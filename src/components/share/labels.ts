@@ -11,6 +11,8 @@ export const SHARE_ENCRYPTION_LABELS: Record<ShareEncryption, TranslationKey> = 
   'ml-kem-1024': 'telemetryShareEncryptMlKem1024',
   'xchacha20-poly1305': 'telemetryShareEncryptXChaCha',
   'sm4-gcm': 'telemetryShareEncryptSm4',
+  'sm2-kem': 'telemetryShareEncryptSm2Kem',
+  'rsa-oaep-4096': 'telemetryShareEncryptRsa4096',
   'hqc-128': 'telemetryShareEncryptHqc',
 }
 
@@ -23,4 +25,5 @@ export const SHARE_SIGN_LABELS: Record<ShareSignAlgorithm, TranslationKey> = {
   'slh-dsa-128f': 'telemetrySignSlh128f',
   'fn-dsa-512': 'telemetrySignFndsa512',
   'fn-dsa-1024': 'telemetrySignFndsa1024',
+  sm2: 'telemetrySignSm2',
 }

@@ -1524,6 +1524,8 @@ const TelemetrySettings = () => {
               { value: 'ml-kem-1024', label: t(SHARE_ENCRYPTION_LABELS['ml-kem-1024']) },
               { value: 'xchacha20-poly1305', label: t(SHARE_ENCRYPTION_LABELS['xchacha20-poly1305']) },
               { value: 'sm4-gcm', label: t(SHARE_ENCRYPTION_LABELS['sm4-gcm']) },
+              { value: 'sm2-kem', label: t(SHARE_ENCRYPTION_LABELS['sm2-kem']) },
+              { value: 'rsa-oaep-4096', label: t(SHARE_ENCRYPTION_LABELS['rsa-oaep-4096']) },
               { value: 'hqc-128', label: t(SHARE_ENCRYPTION_LABELS['hqc-128']) },
             ]}
             onChange={setShareEncryption}
@@ -1668,7 +1670,7 @@ const ChangelogSetting = () => {
   const groups: { title: TranslationKey; items: TranslationKey[] }[] = [
     {
       title: 'changelogV2751Title',
-      items: ['changelogV2751Short'],
+      items: ['changelogV2751Short', 'changelogV2751Crypto'],
     },
     {
       title: 'changelogV2750Title',

@@ -259,6 +259,23 @@ export const billingRates = () => ({
   asrPerSecond: ASR_PER_SECOND,
 })
 
+/**
+ * 单价展示格式化：0.78/3600 这类除法直接渲染会带出浮点长尾
+ * （0.00021666666666666668 元/秒），取 6 位有效数字并去掉尾零。
+ */
+export const formatRate = (value: number): string => {
+  if (!Number.isFinite(value) || value === 0) {
+    return '0'
+  }
+  const rounded = Number(value.toPrecision(6))
+  // 极小值避免科学计数法（0.000216667 而非 2.16667e-4）
+  if (Math.abs(rounded) < 0.001) {
+    const decimals = Math.max(0, -Math.floor(Math.log10(Math.abs(rounded))) + 5)
+    return rounded.toFixed(decimals).replace(/0+$/, '').replace(/\.$/, '')
+  }
+  return String(rounded)
+}
+
 /** 北京时间的工作日高峰时段：9:00–12:00、14:00–18:00；节假日整体按空闲价 */
 export const isPeakHour = (date: Date, holiday = false): boolean => {
   if (holiday) {

@@ -9,6 +9,7 @@ import {
 import { xchacha20poly1305 } from '@noble/ciphers/chacha.js'
 import { sm4gcm } from './sm4.js'
 import { fromBase64Url, toBase64Url } from './payload.js'
+import { sm2DeriveShared, sm2GenerateKeyPair, sm2PublicKeyToPoint } from './sm.js'
 
 /**
  * 加密分享（POC）：先用随机密钥把载荷加密，再把密钥材料放进链接的 # 片段。
@@ -29,6 +30,8 @@ export type ShareEncryption =
   | 'ml-kem-1024'
   | 'xchacha20-poly1305'
   | 'sm4-gcm'
+  | 'sm2-kem'
+  | 'rsa-oaep-4096'
   | 'hqc-128'
 
 /** 设置里可选的加密方式；'none' 表示沿用纯压缩载荷 */
@@ -42,6 +45,8 @@ export const SHARE_ENCRYPTION_ALGORITHMS: readonly ShareEncryption[] = [
   'ml-kem-1024',
   'xchacha20-poly1305',
   'sm4-gcm',
+  'sm2-kem',
+  'rsa-oaep-4096',
   'hqc-128',
 ]
 
@@ -140,7 +145,7 @@ const encryptBody = async (
   iv: Uint8Array,
   data: Uint8Array
 ): Promise<string> => {
-  if (algorithm === 'sm4-gcm') {
+  if (algorithm === 'sm4-gcm' || algorithm === 'sm2-kem') {
     return toBase64Url(sm4gcm(rawKey, iv, additionalData(algorithm)).encrypt(data))
   }
   if (algorithm === 'xchacha20-poly1305') {
@@ -155,7 +160,7 @@ const decryptBody = async (
   iv: Uint8Array,
   ciphertext: Uint8Array
 ): Promise<Uint8Array> => {
-  if (algorithm === 'sm4-gcm') {
+  if (algorithm === 'sm4-gcm' || algorithm === 'sm2-kem') {
     return sm4gcm(rawKey, iv, additionalData(algorithm)).decrypt(ciphertext)
   }
   if (algorithm === 'xchacha20-poly1305') {
@@ -313,6 +318,52 @@ export const encryptShare = async (
         secret: toBase64Url(raw),
       }
     }
+    case 'sm2-kem': {
+      // 国密全家桶：SM2（GB/T 32918）临时密钥对交换 → HKDF-SM3 派生 → SM4-GCM 内容加密；
+      // 与 ecdh-p256 同型：公钥进体、私钥标量进片段，SM3 同时做 KDF 与 GHASH 之外的完整性
+      const pair = sm2GenerateKeyPair()
+      const shared = sm2DeriveShared(pair.secret, pair.point)
+      const ct = await encryptBody(algorithm, shared.subarray(0, 16), iv, plaintext)
+      return {
+        body: JSON.stringify({
+          v: ENVELOPE_VERSION,
+          a: algorithm,
+          iv: toBase64Url(iv),
+          ct,
+          epk: toBase64Url(pair.public),
+        }),
+        secret: toBase64Url(pair.secret),
+      }
+    }
+    case 'rsa-oaep-4096': {
+      // RSA-OAEP 4096 位 + SHA-256：比默认 rsa-oaep（3072）高一档的模数余量
+      const pair = await crypto.subtle.generateKey(
+        {
+          name: 'RSA-OAEP',
+          modulusLength: 4096,
+          publicExponent: new Uint8Array([1, 0, 1]),
+          hash: 'SHA-256',
+        },
+        true,
+        ['encrypt', 'decrypt']
+      )
+      const raw = randomBytes(32)
+      const wrapped = new Uint8Array(
+        await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, pair.publicKey, buf(raw))
+      )
+      const ct = await encryptBody(algorithm, raw, iv, plaintext)
+      const pkcs8 = await crypto.subtle.exportKey('pkcs8', pair.privateKey)
+      return {
+        body: JSON.stringify({
+          v: ENVELOPE_VERSION,
+          a: algorithm,
+          iv: toBase64Url(iv),
+          ct,
+          wk: toBase64Url(wrapped),
+        }),
+        secret: toBase64Url(new Uint8Array(pkcs8)),
+      }
+    }
     case 'hqc-128': {
       // HQC-128（实验性，无 FIPS）：编码构造 KEM，纯 JS 实现来自 @webpqc/hqc（MIT）
       const { publicKey, secretKey } = await hqcGenerateKeyPair()
@@ -384,6 +435,24 @@ export const decryptShare = async (
         await crypto.subtle.decrypt({ name: 'RSA-OAEP' }, privateKey, buf(decodeField(body.wk)))
       )
       return decryptBody(algorithm, raw, iv, ciphertext)
+    }
+    case 'rsa-oaep-4096': {
+      const privateKey = await crypto.subtle.importKey(
+        'pkcs8',
+        buf(secret),
+        { name: 'RSA-OAEP', hash: 'SHA-256' },
+        false,
+        ['decrypt']
+      )
+      const raw = new Uint8Array(
+        await crypto.subtle.decrypt({ name: 'RSA-OAEP' }, privateKey, buf(decodeField(body.wk)))
+      )
+      return decryptBody(algorithm, raw, iv, ciphertext)
+    }
+    case 'sm2-kem': {
+      const point = sm2PublicKeyToPoint(decodeField(body.epk))
+      const shared = sm2DeriveShared(secret, point)
+      return decryptBody(algorithm, shared.subarray(0, 16), iv, ciphertext)
     }
     case 'ecdh-p256': {
       const privateKey = await crypto.subtle.importKey(

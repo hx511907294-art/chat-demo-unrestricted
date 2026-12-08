@@ -1988,3 +1988,17 @@ A full-project audit was run and the findings fixed, all without changing existi
 | --- | --- |
 | `node --test` (839) / `pnpm lint` / `tsc --noEmit` / `pnpm build` | pass |
 | Live Worker: 201+code / 403 / 400 / 302+Location / 404 | curl-verified |
+
+### 3.96 ShangMi crypto suite, SM2 signing and billing-rate display fix (2.7.51 addendum)
+
+- **SM2-KEM, the full ShangMi suite (Settings → Telemetry → share encryption)**: one chain uses all three national algorithms — SM2 (GB/T 32918) ephemeral key agreement (same shape as ecdh-p256: public key in the envelope, private scalar in the URL fragment) → HKDF-SM3 content-key derivation → SM4-GCM body encryption. The paste service only ever sees `{"v":1,"a":"sm2-kem","iv","ct","epk"}`.
+- **RSA-OAEP-4096**: one modulus tier above rsa-oaep's 3072 bits, SHA-256 OAEP, native WebCrypto (Chromium probed end-to-end: 512-byte wrapping).
+- **SM2 share signing (GB/T 32918.2 SM3withSM2)**: the signing picker gains SM2 alongside ML-DSA/SLH-DSA/FN-DSA; DER(r,s) encoding is OpenSSL-compatible, default signer ID "1234567812345678", Z computed per section 5.5.
+- **Correctness evidence for the pure-TS implementation**: WebCrypto has no SM support, so SM3 and SM2 are written from the standards (src/services/share/sm.ts). All six curve constants were extracted byte-for-byte from local OpenSSL 4.1.1 `ecparam -param_enc explicit`; SM3 is pinned by the GB/T 32905 official vectors ("abc", empty, 64×"abcd"); HMAC-SM3 matches a `dgst -sm3 -hmac` measurement; SM2 got **two-way cross-verification** — our code verifies a real OpenSSL `dgst -sm3 -sign` output, and OpenSSL `dgst -verify` returns Verified OK on ours (the process caught two write-from-memory constant errors — T = 79CC4519 and IV word E38DEE4D — plus one signing-formula fix from (1+k)⁻¹ to (1+d)⁻¹). Public keys are validated on-curve against invalid-curve attacks.
+- **Billing-rate display fix**: the stats page rendered `0.78/3600` raw, showing `0.00021666666666666668 元 / 秒`. A new `formatRate` (6 significant digits, trailing zeros stripped, no scientific notation for tiny values) now formats all four unit prices — it reads `0.000216667 元 / 秒`.
+- **Tests & verification**: `node --test` 852 (sm3-share 10: official vectors, OpenSSL cross-signature fixtures, envelope round-trips with tamper rejection, the SM2 signing suite, formatRate; share-settings-persist semantics updated); Playwright sm-gm-2751 with 10 checks — the 11/9-option pickers, SM2 keypair identity card, an end-to-end SM2-KEM + SM2-signed share (zero plaintext uploaded, viewer verifies with matching fingerprint and decrypts), and the billing assertion; crypto-2749 10/10 and crypto-2750 20/20 regressions pass with the option counts synced.
+
+| Check | Result |
+| --- | --- |
+| `node --test` (852) / `pnpm lint` (455 files) / `tsc --noEmit` / `pnpm build` | pass |
+| SM2 two-way cross-verification (OpenSSL sign → our verify; our sign → OpenSSL verify) | both pass |

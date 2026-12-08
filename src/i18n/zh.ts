@@ -80,6 +80,9 @@ export const zh = {
   telemetryShareEncryptXChaCha: 'XChaCha20-Poly1305',
   telemetryShareEncryptSm4: 'SM4-GCM（国密）',
   telemetryShareEncryptHqc: 'HQC-128（实验性）',
+  telemetryShareEncryptSm2Kem: 'SM2-KEM 国密全家桶（SM2+SM3+SM4）',
+  telemetryShareEncryptRsa4096: 'RSA-OAEP-4096（SHA-256）',
+  telemetrySignSm2: 'SM2（GB/T 32918 国密）',
   telemetryShareSignLabel: '分享签名（后量子）',
   telemetryShareSignNone: '不签名',
   telemetryShareSignKeyLabel: '签名密钥',
@@ -2804,6 +2807,8 @@ export const zh = {
   changelogV2751Title: 'v2.7.51 · 2026-12',
   changelogV2751Short:
     '修复短链服务地址「填不进去」：此前每次按键都即时归一化，输入中途（裸 https://、带路径、结尾斜杠）校验不过被清空，受控输入框把刚敲的字抹掉。现在改为草稿态输入、失焦/回车才提交归一化结果；默认地址内置为 https://short.fur0.com（作者部署的 Worker，代码见仓库 workers-shortlink.js），从未配置过直接可用，显式清空则保持清空。',
+  changelogV2751Crypto:
+    '密钥交换与加密国密化：新增 **SM2-KEM 国密全家桶**（SM2 GB/T 32918 临时密钥对交换 + HKDF-SM3 派生 + SM4-GCM 内容加密——SM2/SM3/SM4 三件套一条链路）与 **RSA-OAEP-4096**（SHA-256，比 rsa-oaep 的 3072 位高一档模数）；分享签名新增 **SM2（GB/T 32918 国密签名）**，与 ML-DSA/SLH-DSA/FN-DSA 并列可选。SM3 与 SM2 为按国标自写的纯 TS 实现（WebCrypto 无 SM 系列），正确性锁死在 GB/T 32905 官方向量、OpenSSL 4.1.1 的 HMAC-SM3 实测值与 `dgst -sm3 -sign` 真实签名的**双向互验**上（我们验 OpenSSL 的签、OpenSSL 验我们的签，双双通过）；曲线参数逐字节提取自 OpenSSL explicit 输出。另修复统计页计费口径「0.00021666666666666668 元/秒」的浮点长尾——单价统一 6 位有效数字格式化。',
   changelogV2750Title: 'v2.7.50 · 2026-12',
   changelogV2750Persist:
     '修复加密分享设置刷新丢失：设置校验用的算法白名单是硬编码的旧清单，2.7.49 新增的 ML-KEM-1024 / XChaCha20-Poly1305 / SM4-GCM / HQC-128 选了之后一刷新就被静默退回「不加密」；现在白名单直接取自 share/crypto 算法表，并加回归测试锁死「8 种算法刷新后全部保留」。',

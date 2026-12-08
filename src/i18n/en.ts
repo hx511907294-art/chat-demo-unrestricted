@@ -84,6 +84,9 @@ export const en = {
   telemetryShareEncryptXChaCha: 'XChaCha20-Poly1305',
   telemetryShareEncryptSm4: 'SM4-GCM (ShangMi)',
   telemetryShareEncryptHqc: 'HQC-128 (experimental)',
+  telemetryShareEncryptSm2Kem: 'SM2-KEM ShangMi suite (SM2+SM3+SM4)',
+  telemetryShareEncryptRsa4096: 'RSA-OAEP-4096 (SHA-256)',
+  telemetrySignSm2: 'SM2 (GB/T 32918 ShangMi)',
   telemetryShareSignLabel: 'Share signature (post-quantum)',
   telemetryShareSignNone: 'No signature',
   telemetryShareSignKeyLabel: 'Signing key',
@@ -2991,7 +2994,9 @@ export const en = {
   // —— Tavern mode (SillyTavern port, 2.7.45) ——
   changelogV2751Title: 'v2.7.51 · 2026-12',
   changelogV2751Short:
-    'Fixed the short-link service URL being impossible to type: every keystroke normalized immediately, so mid-typing states (bare https://, paths, trailing slashes) failed validation and cleared the controlled input out from under you. Typing now uses a draft committed on blur/Enter; the default https://short.fur0.com (the author\'s deployed Worker, code in workers-shortlink.js) ships built-in — never-configured users get it ready to go, while an explicit clear stays cleared.',
+    'Fixed the short-link service URL being impossible to type: every keystroke normalized immediately, so mid-typing states (bare https://, paths, trailing slashes) failed validation and cleared the controlled input out from under you. Typing now uses a draft committed on blur or Enter; the default https://short.fur0.com (the author\'s deployment — code in workers-shortlink.js) ships built-in, so never-configured users work out of the box while an explicit clear stays cleared.',
+  changelogV2751Crypto:
+    'ShangMi crypto for key exchange and encryption: **SM2-KEM, the full ShangMi suite** (SM2 GB/T 32918 ephemeral key agreement + HKDF-SM3 derivation + SM4-GCM content encryption — SM2/SM3/SM4 in one chain) and **RSA-OAEP-4096** (SHA-256, one modulus tier above rsa-oaep\'s 3072) join the share encryption picker; share signing gains **SM2 (GB/T 32918)** alongside ML-DSA/SLH-DSA/FN-DSA. SM3 and SM2 are pure-TS implementations written from the standards (WebCrypto has no SM support), pinned by the GB/T 32905 official vectors, an OpenSSL 4.1.1 HMAC-SM3 measurement, and **two-way cross-verification** with real `dgst -sm3 -sign` output (our code verifies OpenSSL\'s signature, OpenSSL verifies ours — both pass); curve constants were extracted byte-for-byte from OpenSSL\'s explicit parameters. Also fixes the stats billing rate showing "0.00021666666666666668 元/秒" — all unit prices now render with 6 significant digits.',
   changelogV2750Title: 'v2.7.50 · 2026-12',
   changelogV2750Persist:
     'Fixed encrypted-share settings lost on reload: the validation whitelist in settings was a stale hard-coded list, so ML-KEM-1024 / XChaCha20-Poly1305 / SM4-GCM / HQC-128 chosen in 2.7.49 silently fell back to "no encryption" after a refresh. The whitelist now derives from the share/crypto algorithm table, with regression tests pinning "all 8 algorithms survive a reload".',

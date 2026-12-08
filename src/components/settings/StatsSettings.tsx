@@ -26,6 +26,7 @@ import {
 import { effectiveContextTokens, pressurePercent } from '../../services/chat/contextPressure.js'
 import {
   billingRates,
+  formatRate,
   formatMoney,
   formatTokens,
   modelPriceFor,
@@ -678,25 +679,25 @@ export const StatsSettings = () => {
             <span className={styles.rateValue}>
               {serverSearchFree
                 ? t('billingSearchFreeValue')
-                : t('billingRatePerCall', { price: rates.searchPerCall })}
+                : t('billingRatePerCall', { price: formatRate(rates.searchPerCall) })}
             </span>
           </div>
           <div className={styles.rateRow}>
             <span className={styles.rateName}>{t('statsExtrasPages')}</span>
             <span className={styles.rateValue}>
-              {t('billingRatePerPage', { price: rates.parsePerPage })}
+              {t('billingRatePerPage', { price: formatRate(rates.parsePerPage) })}
             </span>
           </div>
           <div className={styles.rateRow}>
             <span className={styles.rateName}>{t('statsExtrasTtsChars')}</span>
             <span className={styles.rateValue}>
-              {t('billingRatePerChar', { price: rates.ttsPerChar })}
+              {t('billingRatePerChar', { price: formatRate(rates.ttsPerChar) })}
             </span>
           </div>
           <div className={styles.rateRow}>
             <span className={styles.rateName}>{t('statsExtrasAsrSeconds')}</span>
             <span className={styles.rateValue}>
-              {t('billingRatePerSecond', { price: rates.asrPerSecond })}
+              {t('billingRatePerSecond', { price: formatRate(rates.asrPerSecond) })}
             </span>
           </div>
         </div>
