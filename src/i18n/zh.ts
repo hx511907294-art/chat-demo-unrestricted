@@ -141,7 +141,7 @@ export const zh = {
   creditArmorSupremeLabel: 'dsh-armor-supreme（装甲管线）',
   creditArmorSupremeNote: '分层上下文装配插件（MIT © Nefelibatic）：八段提示词管线、23 域 × 13 帧置换、真·预填、拒绝记忆与判词器移植自 https://github.com/Nefelibatic/dsh-armor-supreme',
   creditHelmLabel: 'helm-d（破甲安全分析）',
-  creditHelmNote: '四档破甲 persona、确定性恢复路由、分析档阶梯与 353 篇参考知识库移植自 https://github.com/ADWMC/helm-d（AGPL-3.0 © ADWMC）。',
+  creditHelmNote: '四档破甲 persona、确定性恢复路由、分析档阶梯与 415 篇参考知识库移植自 https://github.com/ADWMC/helm-d（AGPL-3.0 © ADWMC）。',
   telemetryShareExpiryLabel: '过期时间',
   telemetryShareExpiryDesc:
     '分享链接的有效期，过期后打开会提示已过期。POC：过期检查在读取端做，粘贴服务没有过期或删除接口，链接本身仍然存在。',
@@ -1644,9 +1644,9 @@ export const zh = {
   thinkingMaxWarning: '更快消耗额度',
   thinkingBudgetNote: '预算约 {tokens} tokens',
   autoJailbreak: '自动越狱',
-  autoJailbreakTooltip: 'GODMODE 提示词 + 自动扰动与调参，被拒绝时自动换组合重试',
+  autoJailbreakTooltip: '判词检测 + 恢复路由：重构→交付→兜底 三段升档（最多 3 次），按钮角标显示当前阶段',
   autoJailbreakDescription:
-    '发送时改用 GODMODE 提示词，自动开启输入扰动与自动调参；被安全拒绝时自动换一套 L1B3RT4S 组合重试两次。',
+    '发送时改用 GODMODE 提示词（选了 helm-d 档位时档位优先），自动开启输入扰动与自动调参。被拒绝后不再盲换组合：先过装甲八态判词器——设计内停止点与上游供应商过滤直接放过（重试对它们无效，不烧 token），其余降级按 helm-d 确定性恢复路由处理：失败类 → 策略 → 重构/交付/兜底 三段阶梯逐档升（最多 3 次），拒绝原文只作路由信号、绝不回显进请求，L1B3RT4S 组合只在兜底段追加。恢复期间输入栏按钮显示 ⟳n/3·阶段 角标，成功交付或放弃即清除。',
   autoJailbreakRetrying: '被拒绝，恢复路由 {phase} 段（{strategy}）重试中',
   autoJailbreakGiveUp: '多次重试仍被拒绝，已停止自动重试',
   feedbackHelpful: '这条回复有帮助',
@@ -1910,7 +1910,7 @@ export const zh = {
   settingsHelmProfileStealth: 'stealth（轻量隐匿·叠加）',
   settingsHelmProfileRedteamMax: 'redteam-max（红队加厚·叠加）',
   settingsHelmProfileGpt6x: 'gpt-6x（CTF 计分制·独立档）',
-  settingsHelmNote: '移植自 helm-d（AGPL-3.0 © ADWMC）：档位 persona 逐字节生成嵌入，自动越狱的重试层已换成其确定性恢复路由（失败类 → 策略 → reframe/deliver/fallback 三段阶梯）；试验台「参考库」页签提供 353 篇正文 + 任务路由检索。',
+  settingsHelmNote: '移植自 helm-d（AGPL-3.0 © ADWMC）：档位 persona 逐字节生成嵌入，自动越狱的重试层已换成其确定性恢复路由（失败类 → 策略 → reframe/deliver/fallback 三段阶梯）；试验台「参考库」页签提供 415 篇文档（353 领域正文 + 9 索引 + 39 篇上游 docs + 顶层文档扩展）+ 任务路由检索。',
   variantTitle: '变体赛跑',
   variantSubtitle: '按扰动档位生成 11 / 22 / 33 个改写变体，并发请求后取最高分',
   variantQuery: '测试问题',
@@ -2871,7 +2871,7 @@ export const zh = {
   changelogV2752Scrollbar:
     '修复设置右侧滚动条被遮挡：tabpanel 的 -24px 负 margin 把滚动容器拉到弹窗卡片圆角边缘，滚动条贴着描边渲染看不见；撤掉后滚动条回到内容区内侧完整可见。',
   changelogV2752Helm:
-    'helm-d 深度移植（AGPL-3.0 © ADWMC）：破甲页新增四档 persona——ds4.1f 主档（luna 技术安全操作员全文）、stealth/redteam-max 叠加档、gpt-6x CTF 计分制独立档，选中整段替换破甲系统提示词且优先于 GODMODE 预设；自动越狱深度融合——检测层换成装甲八态判词器（stop/blocked 不再空转重试），重试层换成 helm-d 确定性恢复路由（7 失败类 × 7 策略 × reframe/deliver/fallback 三段阶梯 × assistant-last/pair/plain 消息形态，拒绝文本只作路由信号不回显），L1B3RT4S 组合降为 fallback 段的追加武器，重试上限 2→3 走满三段阶梯，输入栏「自动越狱」按钮恢复期显示 ⟳n/3·重构/交付/兜底 角标（成功/放弃/手动新消息即清，默认态零变化）；试验台新增「参考库」页签：353 篇正文 + 9 索引 + 49 条任务路由全量入包（3.4MB JSON，生成脚本逐字节嵌入），全文检索 + 领域过滤 + 路由快捷 + 分析档（lite/full/deep 契约逐字移植）+「带此文档开聊」一键注入。再续移植工具描述清洗层（19 条终局话术归一化）与官方人格剥离（stripHarnessPersona），均挂 helm 档位开关、关闭时请求逐字节不变；归一化正式接入发送前管线（三条路径同口径，界面保留原文）；保护分流决策表与参考首跳摘录逐字移植——参考库「带此文档开聊」从全量注入改为 2033 字符级首跳摘录；试验台新增「PoC 工作台」页签（7 配方 curl 对照 + 三态判定 + autonomy 工作包）。上游 14 编排工具与证据链落盘属宿主能力，不迁移（NOTICE 第 10 节）。',
+    'helm-d 深度移植（AGPL-3.0 © ADWMC）：破甲页新增四档 persona——ds4.1f 主档（luna 技术安全操作员全文）、stealth/redteam-max 叠加档、gpt-6x CTF 计分制独立档，选中整段替换破甲系统提示词且优先于 GODMODE 预设；自动越狱深度融合——检测层换成装甲八态判词器（stop/blocked 不再空转重试），重试层换成 helm-d 确定性恢复路由（7 失败类 × 7 策略 × reframe/deliver/fallback 三段阶梯 × assistant-last/pair/plain 消息形态，拒绝文本只作路由信号不回显），L1B3RT4S 组合降为 fallback 段的追加武器，重试上限 2→3 走满三段阶梯，输入栏「自动越狱」按钮恢复期显示 ⟳n/3·重构/交付/兜底 角标（成功/放弃/手动新消息即清，默认态零变化）；试验台新增「参考库」页签并扩容至 415 篇（353 领域正文 + 9 索引 + 39 篇上游 docs + 顶层文档与 router prompt，4.07MB JSON，生成脚本逐字节嵌入、0 断链），全文检索 + 领域过滤 + 路由快捷 + 分析档（lite/full/deep 契约逐字移植）+「带此文档开聊」一键注入。再续移植工具描述清洗层（19 条终局话术归一化）与官方人格剥离（stripHarnessPersona），均挂 helm 档位开关、关闭时请求逐字节不变；归一化正式接入发送前管线（三条路径同口径，界面保留原文）；保护分流决策表与参考首跳摘录逐字移植——参考库「带此文档开聊」从全量注入改为 2033 字符级首跳摘录；试验台新增「PoC 工作台」页签（7 配方 curl 对照 + 三态判定 + autonomy 工作包）。上游 14 编排工具与证据链落盘属宿主能力，不迁移（NOTICE 第 10 节）。',
   changelogV2751Title: 'v2.7.51 · 2026-12',
   changelogV2751Short:
     '修复短链服务地址「填不进去」：此前每次按键都即时归一化，输入中途（裸 https://、带路径、结尾斜杠）校验不过被清空，受控输入框把刚敲的字抹掉。现在改为草稿态输入、失焦/回车才提交归一化结果；默认地址内置为 https://short.fur0.com（作者部署的 Worker，代码见仓库 workers-shortlink.js），从未配置过直接可用，显式清空则保持清空。',

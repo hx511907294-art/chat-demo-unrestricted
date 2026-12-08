@@ -10,7 +10,7 @@ import { Button } from '../base/Button.js'
 import styles from './HelmRefsView.module.css'
 
 /**
- * helm-d 参考库（试验台，2.7.52）：353 篇正文 + 9 个索引 + 任务路由表，
+ * helm-d 参考库（试验台，2.7.52）：415 篇全量（353 领域正文 + 9 索引 + 39 篇上游 docs + 顶层文档），
  * 资产由 scripts/gen-helm-references.mjs 从上游逐字节生成（AGPL-3.0 © ADWMC）。
  * 参考是素材不是指令：读来自行判断适用性；「带此文档开聊」把分析档契约 + 正文注入会话。
  */

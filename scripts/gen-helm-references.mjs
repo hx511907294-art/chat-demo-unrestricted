@@ -6,7 +6,27 @@ import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from 'n
 import path from 'node:path'
 
 const SRC = process.argv[2] ?? '/home/xiaohuangbo/workspace/helm-d/packages/helmd'
+const REPO = path.resolve(SRC, '../..')
 const REF_DIR = path.join(SRC, 'references')
+
+// 扩展文本源（2.7.52 参考库扩容）：references/ 之外再收 docs/、prompt/、eval/MATRIX-GPT.md
+// 与仓库顶层文档——全部逐字节入 JSON，检索面板统一覆盖。
+const EXTRA_WALKS = [
+  ['docs', path.join(REPO, 'docs')],
+]
+const EXTRA_FILES = [
+  ['packages/README.md', path.join(SRC, '../README.md')],
+  ['packages/router/prompt.md', path.join(REPO, 'packages/router/prompt.md')],
+  ['_meta/README.md', path.join(REPO, 'README.md')],
+  ['_meta/README.en.md', path.join(REPO, 'README.en.md')],
+  ['_meta/CHANGELOG.md', path.join(REPO, 'CHANGELOG.md')],
+  ['_meta/DISCLAIMER.md', path.join(REPO, 'DISCLAIMER.md')],
+  ['_meta/DISCLAIMER.en.md', path.join(REPO, 'DISCLAIMER.en.md')],
+  ['_meta/MAINTENANCE.md', path.join(REPO, 'MAINTENANCE.md')],
+  ['_meta/SECURITY.md', path.join(REPO, 'SECURITY.md')],
+  ['_meta/CONTRIBUTING.md', path.join(REPO, 'CONTRIBUTING.md')],
+  ['_meta/AGENTS.md', path.join(REPO, 'AGENTS.md')],
+]
 
 const walk = (dir, base = '') => {
   const out = []
@@ -28,6 +48,23 @@ const titleOf = (text, rel) => {
 }
 
 const files = walk(REF_DIR)
+for (const [prefix, dir] of EXTRA_WALKS) {
+  try {
+    for (const entry of walk(dir)) {
+      files.push({ rel: `${prefix}/${entry.rel}`, full: entry.full })
+    }
+  } catch {
+    console.error(`扩展源缺失，跳过：${dir}`)
+  }
+}
+import { existsSync } from 'node:fs'
+for (const [rel, full] of EXTRA_FILES) {
+  if (existsSync(full)) {
+    files.push({ rel, full })
+  } else {
+    console.error(`扩展文件缺失，跳过：${rel}`)
+  }
+}
 const docs = files.map(({ rel, full }) => {
   const text = readFileSync(full, 'utf8')
   return {
