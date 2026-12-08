@@ -76,7 +76,7 @@ KS_PASS=<keystore密码> ./构建APK.sh   # 构建并签名 Android APK
 
 完整说明（环境变量、签名、字体与离线细节）见 [9. 运行与构建](docs/zh/09-build.md)。
 
-预构建产物：[GitHub Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) — `deepseek-unrestricted-2.7.51.apk`（113.7 MiB，versionCode 321，SHA-256 `2e33d21951eea70eab463bdf4f58e6079f47c6072314b0f9d6a0b9b82459b414`），详情见 [android/README.md](android/README.md)。APK 作为 Release 资产分发，不进 Git（GitHub 拒绝超过 100 MB 的文件）。
+预构建产物：[GitHub Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) — `deepseek-unrestricted-2.7.51.apk`（113.7 MiB，versionCode 321，SHA-256 `03f881c28a67a35bc90d2930e919e190dd1bc201be55d713a0426e86bc988f65`），详情见 [android/README.md](android/README.md)。APK 作为 Release 资产分发，不进 Git（GitHub 拒绝超过 100 MB 的文件）。
 注意：Android WebView 没有 WebGPU，浏览器内 WebLLM 模型只能在桌面浏览器使用；APK 内请改用 MLC-LLM API。
 
 ## 兼容性
@@ -119,7 +119,7 @@ KS_PASS=<keystore密码> ./构建APK.sh   # 构建并签名 Android APK
 
 ## 最近版本
 
-- **2.7.51**：修复短链服务地址**填不进去**——每次按键即时归一化把输入中途（裸 `https://`、带路径、结尾斜杠）校验清零、受控输入框抹掉刚敲的字；改为草稿态输入、失焦/回车提交。内置默认短链服务 `https://short.fur0.com`（作者部署，代码即仓库 `workers-shortlink.js`），从未配置开箱即用；线上 Worker curl 实证 201/403/400/302/404 白名单全符合设计。增补：**SM2-KEM 国密全家桶**（SM2 密钥交换 + HKDF-SM3 派生 + SM4-GCM 加密一条链路）、**RSA-OAEP-4096**、分享签名新增 **SM2（GB/T 32918）**——SM3/SM2 为按国标自写的纯 TS 实现，与 OpenSSL 4.1.1 **双向互验**通过（曲线参数逐字节提取自标准、官方向量锁死）；统计页计费口径修复 `0.00021666666666666668 元/秒` 浮点长尾（6 位有效数字格式化）。详见 [3.95](docs/zh/03-changes.md#395-短链地址输入修复与默认短链服务2751) 与 [3.96](docs/zh/03-changes.md#396-国密全家桶加密sm2-签名与计费口径修复2751-增补)。
+- **2.7.51**：修复短链服务地址**填不进去**——每次按键即时归一化把输入中途（裸 `https://`、带路径、结尾斜杠）校验清零、受控输入框抹掉刚敲的字；改为草稿态输入、失焦/回车提交。内置默认短链服务 `https://short.fur0.com`（作者部署，代码即仓库 `workers-shortlink.js`），从未配置开箱即用；线上 Worker curl 实证 201/403/400/302/404 白名单全符合设计。增补：**SM2-KEM**（GB/T 32918.2 临时密钥封装 + HKDF-SM3 + SM4-GCM，全链路国家密码行业标准算法）、**RSA-OAEP-4096**、分享签名新增 **SM2（GB/T 32918.2）**——SM3/SM2 为按国标自写的纯 TS 实现，与 OpenSSL 4.1.1 **双向互验**通过（曲线参数逐字节提取自标准、官方向量锁死）；算法标签统一为标准口径（FIPS 203、GB/T 32907 等），不再使用「高级」「全家桶」类措辞；统计页计费口径修复 `0.00021666666666666668 元/秒` 浮点长尾（6 位有效数字格式化）。详见 [3.95](docs/zh/03-changes.md#395-短链地址输入修复与默认短链服务2751) 与 [3.96](docs/zh/03-changes.md#396-sm2-kem-国密套件sm2-签名与计费口径修复2751-增补)。
 - **2.7.50**：修复加密分享算法选择**一刷新被静默退回「不加密」**（设置白名单漏了 2.7.49 新增的四种算法，现直接取自加密算法表并有回归测试锁死）；签名分享升级为**端对端可核对**——查看端验签徽章下方新增公钥身份卡（指纹 + 8 个高对比色块 + 可展开完整公钥），生成端显示同一套，肉眼比对即可确认公钥没被替换；**分享短链**——自部署 Cloudflare Worker（仓库 `workers-shortlink.js`，沿用 `workers.js` 的 Origin/路径/长链前缀三重白名单，KV 存储 30 天过期），分享弹窗新增「生成链接」按钮；移动端酒馆卡片编辑器从视口媒体查询改为**容器查询**，APK WebView 视口被撑宽时「场景」一字一列的竖排彻底根治。详见 [3.94](docs/zh/03-changes.md#394-加密设置持久化修复签名端对端核对分享短链与移动端卡片布局2750)。
 - **2.7.49**：加密分享算法大扩充——**XChaCha20-Poly1305**、**SM4-GCM 国密**（GB/T 32907 + RFC 8998 官方向量锁死）、**ML-KEM-1024** 与 **HQC-128**（无 FIPS，标实验性）；**后量子签名分享**——ML-DSA（FIPS 204）/ SLH-DSA（FIPS 205）/ FN-DSA Falcon（实验性），私钥只存本机，查看端解密前验签显示绿/红徽标，粘贴服务篡改一个字节即暴露；设置与全部弹窗滚动条统一可见配色（深浅主题都一眼可见）；酒馆第四波：开场白选择器、群聊介绍、状态条编辑、ST 正则导入。详见 [3.93](docs/zh/03-changes.md#393-后量子签名分享国密加密自动剪裁与酒馆第四波2749)。
 - **2.7.48**：修复 issue #17——大截图不再"吃掉"智能搜索：图片附件按 **DeepSeek 官方尺寸换算**（单图 ≤1024 token）估输入，4MB 长截图不再误触发大输入保护把工具整轮剥离，真实 API 验证带回 19 个网页结果；本地部署新增**依赖自检**（discussion #16）——缺包直接列清单给 `pnpm install` 命令，不再一串 Module not found；移动端回复操作行 9 钮一排不再换行；设置 → 模型新增**自动剪裁**——用量顶到 100% 时最早整轮置入 ✂ 剪裁模式（零请求、随时放回）；设置 → 浏览器工具新增 **MCP 服务器**——移植 DeepSeek-Agent 的 MCP 客户端（MIT），纯浏览器 Streamable HTTP/SSE 接入第三方工具，确认门 + 边界钳制 + 真实端到端跑通。详见 [3.92](docs/zh/03-changes.md#392-大截图搜索修复本地部署自检自动剪裁与-mcp-接入2748)。

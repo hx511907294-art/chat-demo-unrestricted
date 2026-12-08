@@ -319,8 +319,9 @@ export const encryptShare = async (
       }
     }
     case 'sm2-kem': {
-      // 国密全家桶：SM2（GB/T 32918）临时密钥对交换 → HKDF-SM3 派生 → SM4-GCM 内容加密；
-      // 与 ecdh-p256 同型：公钥进体、私钥标量进片段，SM3 同时做 KDF 与 GHASH 之外的完整性
+      // SM2-KEM（GB/T 32918.2 SM3withSM2 体系）：临时 SM2 密钥对封装内容密钥 →
+      // HKDF-SM3（GB/T 32905）派生 → SM4-GCM（GB/T 32907 / RFC 8998）加密正文；
+      // 与 ecdh-p256 同型：公钥进密文体、私钥标量进链接片段
       const pair = sm2GenerateKeyPair()
       const shared = sm2DeriveShared(pair.secret, pair.point)
       const ct = await encryptBody(algorithm, shared.subarray(0, 16), iv, plaintext)

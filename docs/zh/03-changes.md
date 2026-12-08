@@ -1976,9 +1976,9 @@ if (toolUse) { ... } else {
 | `node --test`（839 项）/ `pnpm lint` / `tsc --noEmit` / `pnpm build` | 通过 |
 | 线上 Worker：201+code / 403 / 400 / 302+Location / 404 | curl 实证 |
 
-### 3.96 国密全家桶加密、SM2 签名与计费口径修复（2.7.51 增补）
+### 3.96 SM2-KEM 国密套件、SM2 签名与计费口径修复（2.7.51 增补）
 
-- **SM2-KEM 国密全家桶（设置 → 遥测 → 加密分享）**：一条链路集齐国密三件套——SM2（GB/T 32918）临时密钥对交换（与 ecdh-p256 同型：公钥进密文体、私钥标量进链接片段）→ HKDF-SM3 派生内容密钥 → SM4-GCM 加密正文。粘贴服务只见 `{"v":1,"a":"sm2-kem","iv","ct","epk"}` 密文信封。
+- **SM2-KEM（设置 → 遥测 → 加密分享）**：全链路采用国家密码行业标准算法——临时 SM2 密钥对封装内容密钥（GB/T 32918.2，与 ecdh-p256 同型：公钥进密文体、私钥标量进链接片段）→ HKDF-SM3 派生（GB/T 32905）→ SM4-GCM 加密正文（GB/T 32907 / RFC 8998）。粘贴服务只见 `{"v":1,"a":"sm2-kem","iv","ct","epk"}` 密文信封。
 - **RSA-OAEP-4096**：比 rsa-oaep（3072 位）高一档模数余量，SHA-256 OAEP，WebCrypto 原生支持（Chromium 实测 generateKey/encrypt/decrypt 全链 512 字节封装）。
 - **SM2 分享签名（GB/T 32918.2 SM3withSM2）**：签名下拉新增 SM2，与 ML-DSA/SLH-DSA/FN-DSA 并列；DER(r,s) 编码与 OpenSSL 兼容，默认实体 ID "1234567812345678"，Z 值按标准 5.5 节计算。
 - **纯 TS 实现的正确性证据链**：WebCrypto 无 SM 系列，SM3 与 SM2 按国标自写（src/services/share/sm.ts）。曲线六参数逐字节提取自本机 OpenSSL 4.1.1 `ecparam -param_enc explicit`；SM3 锁死 GB/T 32905 官方向量（"abc"、空串、64×"abcd"）；HMAC-SM3 对齐 `dgst -sm3 -hmac` 实测；SM2 **双向互验**——我们验 OpenSSL `dgst -sm3 -sign` 的真实签名通过，OpenSSL `dgst -verify` 验我们的签名 **Verified OK**（期间揪出两处"凭记忆写常量"错误：T 常数 79CC4519 与 IV 尾组 E38DEE4D，还有一次签名公式 (1+k)⁻¹→(1+d)⁻¹ 的推导修正）。公钥点强制上曲线检查防无效曲线攻击。
