@@ -102,12 +102,24 @@ test('shortlink endpoint defaults to the deployed service when never set', async
   assert.equal(fresh.useSettings.getState().shareShortlinkEndpoint, 'https://short.fur0.com')
 })
 
+test('2.7.50 upgrade users with stored empty value get the default backfilled', async () => {
+  // 升级路径：2.7.50 的 setter 把未填/非法值存成 ''，这类用户必须看到默认服务
+  storage.clear()
+  storage.set('chat-demo:share-shortlink-endpoint', '')
+  const upgraded = await loadSettings()
+  assert.equal(upgraded.useSettings.getState().shareShortlinkEndpoint, 'https://short.fur0.com')
+  storage.set('chat-demo:share-shortlink-endpoint', 'garbage-not-a-url')
+  const invalid = await loadSettings()
+  assert.equal(invalid.useSettings.getState().shareShortlinkEndpoint, 'https://short.fur0.com')
+})
+
 test('explicitly cleared shortlink endpoint stays cleared across reload', async () => {
   storage.clear()
   const first = await loadSettings()
   first.setShareShortlinkEndpoint('')
   assert.equal(first.useSettings.getState().shareShortlinkEndpoint, '')
-  assert.equal(storage.get('chat-demo:share-shortlink-endpoint'), '')
+  // 哨兵存储：与 2.7.50 遗留的 '' 区分开，不会被回填
+  assert.equal(storage.get('chat-demo:share-shortlink-endpoint'), 'off')
   const afterReload = await loadSettings()
   assert.equal(afterReload.useSettings.getState().shareShortlinkEndpoint, '')
 })

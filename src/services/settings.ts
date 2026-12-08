@@ -44,16 +44,16 @@ import type { ShareEncryptionChoice } from './share/crypto.js'
 import { SHARE_ENCRYPTION_ALGORITHMS } from './share/crypto.js'
 import { normalizeShortlinkEndpoint, DEFAULT_SHARE_SHORTLINK_ENDPOINT } from './share/shortlink.js'
 
-/** 短链服务地址：从未设置过用默认服务；显式清空（''）保持清空 */
+/** 显式清空的哨兵：2.7.50 升级用户存过 ''（当时非法值归零），不能当成"不要默认" */
+const SHORTLINK_CLEARED = 'off'
+
+/** 短链服务地址：未配置、旧版空值或非法值都回填默认服务，只有哨兵表示用户主动关闭 */
 const initialShareShortlink = (): string => {
   const stored = read(KEYS.shareShortlinkEndpoint)
-  if (stored === null) {
-    return DEFAULT_SHARE_SHORTLINK_ENDPOINT
+  if (stored === null || stored === SHORTLINK_CLEARED) {
+    return stored === SHORTLINK_CLEARED ? '' : DEFAULT_SHARE_SHORTLINK_ENDPOINT
   }
-  if (stored === '') {
-    return ''
-  }
-  return normalizeShortlinkEndpoint(stored)
+  return normalizeShortlinkEndpoint(stored) || DEFAULT_SHARE_SHORTLINK_ENDPOINT
 }
 import { isShareExpiry, type ShareExpiry } from './share/expiry.js'
 
@@ -1474,9 +1474,10 @@ export const setShareEncryption = (shareEncryption: ShareEncryptionChoice) => {
 
 export const setShareShortlinkEndpoint = (shareShortlinkEndpoint: string) => {
   const trimmed = shareShortlinkEndpoint.trim()
-  const value = trimmed === '' ? '' : normalizeShortlinkEndpoint(trimmed)
+  // 空输入=用户主动关闭：写哨兵而不是 ''，避免下次加载被当成旧版空值回填默认
+  const value = trimmed === '' ? SHORTLINK_CLEARED : normalizeShortlinkEndpoint(trimmed) || SHORTLINK_CLEARED
   write(KEYS.shareShortlinkEndpoint, value)
-  useSettings.setState({ shareShortlinkEndpoint: value })
+  useSettings.setState({ shareShortlinkEndpoint: value === SHORTLINK_CLEARED ? '' : value })
 }
 
 export const setShareBurnAfterRead = (shareBurnAfterRead: boolean) => {
