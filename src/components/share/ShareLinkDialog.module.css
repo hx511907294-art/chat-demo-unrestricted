@@ -57,3 +57,14 @@
   font-size: 12px;
   line-height: 18px;
 }
+
+.shortRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.signBlock {
+  margin-top: 10px;
+}

@@ -113,7 +113,8 @@
 
   .fieldWide,
   .startRow,
-  .noteRow {
+  .noteRow,
+  .nameRow {
     grid-column: 1 / -1;
   }
 
@@ -224,6 +225,16 @@
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-gutter: stable;
+  /* 容器查询宿主：以编辑器内容区自身的 inline 宽度判定窄态。
+     真机 APK WebView 的 CSS 视口宽度可能远大于可视宽度，@media 不可靠，容器宽度才是唯一可信口径。 */
+  container-type: inline-size;
+  container-name: tavern-editor;
+  /* inline-size containment 会按「无内容」计算元素的 inline 尺寸：
+     TavernAdvanced 的 .editorMain 位于 .modalCard{display:flex}（row 方向）中，
+     内容宽度贡献被忽略后会塌成 0。这里把 inline 尺寸钉在父级内容宽上；
+     对 base Modal（column flex，交叉轴 stretch）与 .pane（块级填充）是等效值，不改变现有布局。 */
+  box-sizing: border-box;
+  min-width: 100%;
 }
 
 .editorGrid {
@@ -873,4 +884,41 @@
 
 .cardPreviewFrame {
   height: 420px;
+}
+
+/* ---------------- 容器查询：编辑器窄态（端上真机兜底） ----------------
+   媒体查询按视口宽度判定，WebView 视口被撑宽时不命中；这里改按 .editorMain
+   （container-name: tavern-editor）的实际 inline 宽度判定，弹窗收窄即收单列。
+   必须放在文件末尾：@container 与裸规则特异度相同，而 .nameRow{grid-column:2/-1}
+   等定义在 L673 之后，靠前写会被源码顺序反超。 */
+@container tavern-editor (max-width: 640px) {
+  .editorGrid {
+    grid-template-columns: 1fr;
+  }
+
+  /* 头像与「选择头像」按钮改横排，不再独占一整块高度 */
+  .avatarCell {
+    grid-row: auto;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .avatar,
+  .avatarFallback {
+    width: 84px;
+  }
+
+  /* 单列网格里 `2 / -1` 会凭空造出第二个隐式列，把字段挤成一字一列竖排 */
+  .fieldWide,
+  .startRow,
+  .noteRow,
+  .nameRow {
+    grid-column: 1 / -1;
+  }
+
+  /* 只兜住 textarea（原高度由 rows 决定），避免把 .nameRow 里的姓名 input 撑成 96px */
+  .field textarea,
+  .fieldWide textarea {
+    min-height: 96px;
+  }
 }

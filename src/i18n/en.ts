@@ -92,6 +92,19 @@ export const en = {
   telemetryShareSignFingerprint: 'Public key fingerprint {fp}',
   telemetryShareSignExperimental: 'Experimental: FIPS 206 is not published yet; the signature format may change with the standard.',
   telemetryShareSignNote: 'The signature covers the shared ciphertext: tampering by the paste service is detected by the viewer; the private key never leaves this device. Requires encryption to be enabled.',
+  telemetryShareShortlinkLabel: 'Short link service URL',
+  telemetryShareShortlinkPlaceholder: 'https://xxx.workers.dev (worker code: workers-shortlink.js in the repo)',
+  shareShortlinkButton: 'Generate short link',
+  shareShortlinkBusy: 'Working…',
+  shareShortlinkNotConfigured: 'Set the short link service URL in Settings → Telemetry first',
+  shareShortlinkTooLong: 'Link too long to shorten',
+  shareShortlinkForbidden: 'The short link service rejected this origin (not in the whitelist)',
+  shareShortlinkFailed: 'Failed to create the short link, try again later',
+  shareLinkSignedNote: 'This share is signed with {algo}. Verify the key fingerprint and color blocks:',
+  signIdentityFingerprint: 'Public key fingerprint: {fp}',
+  signIdentityComputing: 'Computing key fingerprint…',
+  signIdentityFullKey: 'Show full public key',
+  signIdentityHint: 'The viewer page shows the same fingerprint and color blocks; matching sides prove the key was not swapped.',
   telemetrySignMldsa44: 'ML-DSA-44 (FIPS 204)',
   telemetrySignMldsa65: 'ML-DSA-65 (FIPS 204)',
   telemetrySignMldsa87: 'ML-DSA-87 (FIPS 204)',
@@ -2976,6 +2989,15 @@ export const en = {
   changelogV276Pybot:
     'NanoVM gains a PyBot toolchain: a pure-Python rule-based chatbot (~640k lines, no weights). After installing the bundled snapshot, pybot -i chats continuously, while pybot -p and piped input answer one-shot; the interactive session supports /reset and /exit, with ~6–8 s startup and 2–5 s per turn',
   // —— Tavern mode (SillyTavern port, 2.7.45) ——
+  changelogV2750Title: 'v2.7.50 · 2026-12',
+  changelogV2750Persist:
+    'Fixed encrypted-share settings lost on reload: the validation whitelist in settings was a stale hard-coded list, so ML-KEM-1024 / XChaCha20-Poly1305 / SM4-GCM / HQC-128 chosen in 2.7.49 silently fell back to "no encryption" after a refresh. The whitelist now derives from the share/crypto algorithm table, with regression tests pinning "all 8 algorithms survive a reload".',
+  changelogV2750Sign:
+    'End-to-end share-signature verification: below the verification badge the viewer now shows a public-key identity card — fingerprint (first 8 bytes of SHA-256), 8 high-contrast color blocks, and the expandable full public key. The share result dialog and the settings key card render the same fingerprint and blocks; matching sides prove the key was not swapped.',
+  changelogV2750Short:
+    'Share short links: the share link dialog gains a "Generate short link" button that turns long share URLs into 7-character codes (30-day expiry). The companion Worker lives at workers-shortlink.js in the repo, reusing the whitelist design of workers.js: an Origin whitelist scoped to the write API, a path whitelist against open-proxy abuse, a long-URL prefix whitelist against phishing redirects, with Cloudflare KV storage. Set the service URL in Settings → Telemetry.',
+  changelogV2750Mobile:
+    'Mobile tavern card editor, properly fixed: layout switches from viewport media queries to container queries (container-type: inline-size) — even when the APK WebView inflates the viewport past 720px, the editor collapses to one column based on the dialog\'s actual width, so the Scenario field no longer renders one character per line; avatar and buttons sit in a row, textareas keep a 96px floor.',
   changelogV2749Title: 'v2.7.49 · 2026-12',
   changelogV2749Crypto:
     'Encrypted shares gained XChaCha20-Poly1305 (24-byte random nonce), SM4-GCM ShangMi (GB/T 32907 block + RFC 8998 GCM, implemented from the standard and pinned to its official test vectors), ML-KEM-1024 (the top FIPS 203 tier) and HQC-128 (a code-based KEM without a published FIPS — flagged experimental in the UI)',

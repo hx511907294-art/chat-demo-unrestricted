@@ -20,6 +20,7 @@ import { Toast } from '../base/Toast.js'
 import { showToast } from '../base/toastState.js'
 import { Markdown } from '../markdown/Markdown.js'
 import { SHARE_ENCRYPTION_LABELS } from './labels.js'
+import { SignatureIdentity } from './SignatureIdentity.js'
 import styles from './ShareView.module.css'
 
 type ShareErrorReason =
@@ -33,7 +34,7 @@ type ShareErrorReason =
 
 type ShareState =
   | { kind: 'loading' }
-  | { kind: 'ready'; payload: SharedPayload; sig?: ShareSignatureStatus; sigAlgo?: string }
+  | { kind: 'ready'; payload: SharedPayload; sig?: ShareSignatureStatus; sigAlgo?: string; sigPk?: string }
   | { kind: 'locked'; wrong: boolean }
   | { kind: 'error'; reason: ShareErrorReason }
 
@@ -131,7 +132,13 @@ export const ShareView = ({ route }: { route: ShareRoute }) => {
         }
         // 2.7.49 PQC 签名：解密成功不代表内容可信——粘贴服务改过一个字节也要报
         const sigCheck = await checkShareBodySignature(text)
-        setState({ kind: 'ready', payload, sig: sigCheck.status, sigAlgo: sigCheck.algo })
+        setState({
+          kind: 'ready',
+          payload,
+          sig: sigCheck.status,
+          sigAlgo: sigCheck.algo,
+          sigPk: sigCheck.pk,
+        })
         return
       }
       applyPayload(decodeSharePayload(text))
@@ -300,15 +307,22 @@ export const ShareView = ({ route }: { route: ShareRoute }) => {
           <>
             <p className={styles.warning}>{t('shareContentWarning')}</p>
             {state.sig === 'verified' || state.sig === 'invalid' ? (
-              <p
-                className={styles.sigBadge}
-                data-share-sig={state.sig}
-                data-tone={state.sig === 'verified' ? 'confirm' : 'error'}
-              >
-                {state.sig === 'verified'
-                  ? t('sharedSignatureVerified', { algo: state.sigAlgo ?? 'PQC' })
-                  : t('sharedSignatureInvalid')}
-              </p>
+              <>
+                <p
+                  className={styles.sigBadge}
+                  data-share-sig={state.sig}
+                  data-tone={state.sig === 'verified' ? 'confirm' : 'error'}
+                >
+                  {state.sig === 'verified'
+                    ? t('sharedSignatureVerified', { algo: state.sigAlgo ?? 'PQC' })
+                    : t('sharedSignatureInvalid')}
+                </p>
+                {state.sigPk ? (
+                  <div data-share-sig-identity>
+                    <SignatureIdentity pk={state.sigPk} algo={state.sigAlgo} />
+                  </div>
+                ) : null}
+              </>
             ) : null}
             {state.payload.cs ? (
               <details className={styles.summary} data-share-compression>

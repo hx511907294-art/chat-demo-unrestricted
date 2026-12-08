@@ -88,6 +88,19 @@ export const zh = {
   telemetryShareSignFingerprint: '公钥指纹 {fp}',
   telemetryShareSignExperimental: '实验性算法：FIPS 206 尚未发布，签名格式可能随标准变化。',
   telemetryShareSignNote: '签名覆盖分享密文体：粘贴服务篡改内容会被查看端发现；私钥只存本机、从不上传。需先开启加密分享。',
+  telemetryShareShortlinkLabel: '短链服务地址',
+  telemetryShareShortlinkPlaceholder: 'https://xxx.workers.dev（Worker 代码见仓库 workers-shortlink.js）',
+  shareShortlinkButton: '生成链接',
+  shareShortlinkBusy: '生成中…',
+  shareShortlinkNotConfigured: '请先在设置 → 遥测 填写短链服务地址',
+  shareShortlinkTooLong: '链接过长，无法生成短链',
+  shareShortlinkForbidden: '短链服务拒绝了当前来源（Origin 不在白名单）',
+  shareShortlinkFailed: '短链生成失败，请稍后重试',
+  shareLinkSignedNote: '本次分享已用 {algo} 签名，请核对公钥指纹与色块：',
+  signIdentityFingerprint: '公钥指纹：{fp}',
+  signIdentityComputing: '正在计算公钥指纹…',
+  signIdentityFullKey: '查看完整公钥',
+  signIdentityHint: '接收方页面会显示同样的指纹与色块；两边一致才说明公钥没被替换。',
   telemetrySignMldsa44: 'ML-DSA-44（FIPS 204）',
   telemetrySignMldsa65: 'ML-DSA-65（FIPS 204）',
   telemetrySignMldsa87: 'ML-DSA-87（FIPS 204）',
@@ -2788,6 +2801,15 @@ export const zh = {
   changelogV276Pybot:
     'NanoVM 工具链新增 PyBot 超级专家系统：纯 Python 规则聊天机器人（约 64 万行，无模型权重），安装内置快照后可用 pybot -i 连续对话、pybot -p 单次提问或管道输入；交互模式支持 /reset 与 /exit，实测加载约 6–8 秒、每轮 2–5 秒',
   // —— 酒馆模式（SillyTavern 移植，2.7.45）——
+  changelogV2750Title: 'v2.7.50 · 2026-12',
+  changelogV2750Persist:
+    '修复加密分享设置刷新丢失：设置校验用的算法白名单是硬编码的旧清单，2.7.49 新增的 ML-KEM-1024 / XChaCha20-Poly1305 / SM4-GCM / HQC-128 选了之后一刷新就被静默退回「不加密」；现在白名单直接取自 share/crypto 算法表，并加回归测试锁死「8 种算法刷新后全部保留」。',
+  changelogV2750Sign:
+    '签名分享端对端核对：查看端验签徽章下方新增公钥身份卡——指纹（SHA-256 前 8 字节）+ 8 个高对比色块 + 可展开完整公钥；分享结果弹窗与设置密钥卡片显示同一套指纹与色块，两边肉眼比对一致才说明公钥没被替换。',
+  changelogV2750Short:
+    '分享短链：分享链接弹窗新增「生成链接」按钮，把长分享链换成 7 位短码（30 天过期）。配套 Worker 代码在仓库 workers-shortlink.js——沿用 workers.js 的白名单设计：Origin 白名单只约束写接口、路径白名单防开放代理、长链前缀白名单防钓鱼跳转，存储用 Cloudflare KV；服务地址在设置 → 遥测填写。',
+  changelogV2750Mobile:
+    '移动端酒馆角色卡编辑器根治：布局判定从视口媒体查询改为容器查询（container-type: inline-size）——APK WebView 把视口撑到 720px 以上时，编辑器仍按弹窗实际宽度收单列，「场景」不再一字一列竖排；头像与按钮横排，textarea 保底 96px 高度。',
   changelogV2749Title: 'v2.7.49 · 2026-12',
   changelogV2749Crypto:
     '加密分享算法大扩充：新增 XChaCha20-Poly1305（24 字节随机 nonce）、SM4-GCM 国密（GB/T 32907 分组 + RFC 8998 GCM，按国标自写实现并锁死官方测试向量）、ML-KEM-1024（FIPS 203 最高档）与 HQC-128（编码构造 KEM，FIPS 未发布——界面标「实验性」）',

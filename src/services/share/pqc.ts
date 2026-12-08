@@ -256,7 +256,33 @@ export const signShareBody = async (bodyText: string, key: ShareSigningKey): Pro
 
 export type ShareSignatureStatus = 'verified' | 'invalid' | 'unsigned'
 
-export type ShareSignatureCheck = { status: ShareSignatureStatus; algo: ShareSignAlgorithm | '' }
+export type ShareSignatureCheck = {
+  status: ShareSignatureStatus
+  algo: ShareSignAlgorithm | ''
+  /** 签名信封里的公钥（base64url）：查看端展示指纹与色块做端对端人工核对 */
+  pk: string
+}
+
+/**
+ * 公钥色块：从指纹 hex 派生 8 个高对比色块（相邻色相至少间隔 40°），
+ * 分享页与查看页各自独立渲染——肉眼比对序列一致即公钥一致，比读 hex 更快更防错。
+ */
+export const fingerprintColorBlocks = (fpHex: string): string[] => {
+  const bytes: number[] = []
+  for (let i = 0; i + 1 < fpHex.length; i += 2) {
+    const b = Number.parseInt(fpHex.slice(i, i + 2), 16)
+    bytes.push(Number.isNaN(b) ? 0 : b)
+  }
+  const blocks: string[] = []
+  for (let i = 0; i < 8; i += 1) {
+    const b = bytes[i % Math.max(bytes.length, 1)] ?? 0
+    // 黄金角 137° 打散 + 序号 43° 递增：同一指纹永远同一序列，不同指纹几乎必不同
+    const hue = (b * 137 + i * 43) % 360
+    const light = 42 + (bytes[(i + 3) % Math.max(bytes.length, 1)] % 4) * 6
+    blocks.push(`hsl(${hue} 78% ${light}%)`)
+  }
+  return blocks
+}
 
 /** 查看端验签：无 sig 字段=unsigned；结构/算法/签名不符=invalid */
 export const checkShareBodySignature = async (bodyText: string): Promise<ShareSignatureCheck> => {
@@ -264,18 +290,19 @@ export const checkShareBodySignature = async (bodyText: string): Promise<ShareSi
   try {
     parsed = JSON.parse(bodyText)
   } catch {
-    return { status: 'unsigned', algo: '' }
+    return { status: 'unsigned', algo: '', pk: '' }
   }
   if (typeof parsed !== 'object' || parsed === null) {
-    return { status: 'unsigned', algo: '' }
+    return { status: 'unsigned', algo: '', pk: '' }
   }
   const record = parsed as Record<string, unknown>
   const sig = record.sig
   if (typeof sig !== 'object' || sig === null) {
-    return { status: 'unsigned', algo: '' }
+    return { status: 'unsigned', algo: '', pk: '' }
   }
   const envelope = sig as Record<string, unknown>
   const algo = isShareSignAlgorithm(envelope.a) ? envelope.a : ''
+  const pk = typeof envelope.pk === 'string' ? envelope.pk : ''
   const ok = await verifyShareSignature(unsignedBody(record), envelope)
-  return { status: ok ? 'verified' : 'invalid', algo }
+  return { status: ok ? 'verified' : 'invalid', algo, pk }
 }

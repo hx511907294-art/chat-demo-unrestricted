@@ -41,6 +41,8 @@ import {
   type PasteServiceId,
 } from './share/paste.js'
 import type { ShareEncryptionChoice } from './share/crypto.js'
+import { SHARE_ENCRYPTION_ALGORITHMS } from './share/crypto.js'
+import { normalizeShortlinkEndpoint } from './share/shortlink.js'
 import { isShareExpiry, type ShareExpiry } from './share/expiry.js'
 
 export type Locale = 'zh-CN' | 'en-US'
@@ -256,6 +258,8 @@ type Settings = {
   shareSignAlgorithm: string
   /** 本机分享签名密钥（JSON {a,pk,sk} base64url；私钥永不离开本机） */
   shareSigningKey: string
+  /** 短链服务地址（2.7.50，Cloudflare Worker，见 workers-shortlink.js；空=未配置） */
+  shareShortlinkEndpoint: string
   /** 分享链接有效期；过期检查在读取端做 */
   shareExpiry: ShareExpiry
   /** 拒绝后继续生成：被安全审核拒绝的回复仍可继续生成（越狱模式下强制执行） */
@@ -299,11 +303,11 @@ type Settings = {
   siderCollapsed: boolean
 }
 
-const SHARE_ENCRYPTION_VALUES = ['none', 'aes-gcm', 'rsa-oaep', 'ecdh-p256', 'ml-kem-768'] as const
-
+/** 白名单直接取自 share/crypto 的算法表：2.7.49 新增的 ml-kem-1024 / xchacha20 /
+ * sm4-gcm / hqc-128 曾因这里的旧硬编码在刷新后被回退成 'none'，不能再各存一份 */
 const initialShareEncryption = (): ShareEncryptionChoice => {
   const stored = read(KEYS.shareEncryption)
-  return (SHARE_ENCRYPTION_VALUES as readonly string[]).includes(stored ?? '')
+  return stored === 'none' || (SHARE_ENCRYPTION_ALGORITHMS as readonly string[]).includes(stored ?? '')
     ? (stored as ShareEncryptionChoice)
     : 'none'
 }
@@ -432,6 +436,7 @@ const KEYS = {
   autoPrune: 'chat-demo:auto-prune',
   shareSignAlgorithm: 'chat-demo:share-sign-algo',
   shareSigningKey: 'chat-demo:share-signing-key',
+  shareShortlinkEndpoint: 'chat-demo:share-shortlink-endpoint',
   shareExpiry: 'chat-demo:share-expiry',
   continueRefused: 'chat-demo:continue-refused',
   refusalEnabled: 'chat-demo:refusal-enabled',
@@ -861,6 +866,7 @@ export const useSettings = create<Settings>(() => ({
     read(KEYS.shareEnclosedEndpoint) ?? DEFAULT_ENCLOSED_ENDPOINT
   ),
   shareEncryption: initialShareEncryption(),
+  shareShortlinkEndpoint: normalizeShortlinkEndpoint(read(KEYS.shareShortlinkEndpoint)),
   shareBurnAfterRead: read(KEYS.shareBurnAfterRead) === 'true',
   shareIncludeSummary: read(KEYS.shareIncludeSummary) === 'true',
   shareIncludeThinking: read(KEYS.shareIncludeThinking) !== 'false',
@@ -1454,6 +1460,12 @@ export const setShareEncryption = (shareEncryption: ShareEncryptionChoice) => {
   useSettings.setState({ shareEncryption })
 }
 
+export const setShareShortlinkEndpoint = (shareShortlinkEndpoint: string) => {
+  const value = normalizeShortlinkEndpoint(shareShortlinkEndpoint)
+  write(KEYS.shareShortlinkEndpoint, value)
+  useSettings.setState({ shareShortlinkEndpoint: value })
+}
+
 export const setShareBurnAfterRead = (shareBurnAfterRead: boolean) => {
   write(KEYS.shareBurnAfterRead, String(shareBurnAfterRead))
   useSettings.setState({ shareBurnAfterRead })
@@ -1895,6 +1907,7 @@ export const resetSettings = () => {
     sharePasteEndpoint: DEFAULT_PASTE_ENDPOINT,
     shareGistToken: '',
     shareEncryption: 'none',
+    shareShortlinkEndpoint: '',
     shareBurnAfterRead: false,
     shareIncludeSummary: false,
     shareIncludeThinking: true,

@@ -181,6 +181,7 @@ export const SessionView = ({
     url: string
     backend: 'fragment' | 'paste'
     sealed: { algorithm: ShareEncryption; burn: boolean; password: boolean } | null
+    sign: { algo: string; pk: string } | null
   } | null>(null)
   const [optionsOpen, setOptionsOpen] = useState(false)
 
@@ -340,6 +341,7 @@ export const SessionView = ({
         return
       }
       let route: ShareRoute
+      let signIdentity: { algo: string; pk: string } | null = null
       if (settings.shareBackend === 'paste' && settings.shareEncryption !== 'none') {
         // 先在本地加密再上传：粘贴服务只看到密文，密钥只进链接片段
         // 2.7.49 PQC 签名：算法匹配本机密钥时对分享体签名（粘贴服务无法篡改）
@@ -347,6 +349,9 @@ export const SessionView = ({
           settings.shareSignAlgorithm !== 'none'
             ? parseSigningKey(settings.shareSigningKey)
             : null
+        if (signKey && signKey.a === settings.shareSignAlgorithm) {
+          signIdentity = { algo: settings.shareSignAlgorithm, pk: signKey.pk }
+        }
         const sealed = await sealShare(
           packed,
           settings.shareEncryption,
@@ -392,6 +397,7 @@ export const SessionView = ({
           route.kind === 'sealed' && settings.shareEncryption !== 'none'
             ? { algorithm: settings.shareEncryption, burn: route.burn, password: route.password }
             : null,
+        sign: signIdentity,
       })
       cancelSelect()
     } catch (error) {
@@ -613,6 +619,7 @@ export const SessionView = ({
         link={result?.url ?? null}
         backend={result?.backend ?? 'fragment'}
         sealed={result?.sealed ?? null}
+        sign={result?.sign ?? null}
         localOnly={result !== null && isLoopbackUrl(result.url)}
         onClose={() => setResult(null)}
       />

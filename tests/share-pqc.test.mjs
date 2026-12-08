@@ -94,3 +94,28 @@ test('全部 7 个签名算法 keygen→sign→verify round-trip（含实验性 
     assert.equal(bad, false, algo + ' 错消息应拒绝')
   }
 })
+
+test('checkShareBodySignature 返回公钥 pk（查看端身份卡的数据源）', async () => {
+  const key = await pqc.generateSigningKey('ml-dsa-44')
+  const { body } = await sealShare(bytes('pk leak ok'), 'aes-gcm', key)
+  const check = await pqc.checkShareBodySignature(body)
+  assert.equal(check.status, 'verified')
+  assert.equal(check.pk, key.pk)
+  const unsigned = await pqc.checkShareBodySignature(JSON.stringify({ v: 1, a: 'aes-gcm' }))
+  assert.equal(unsigned.status, 'unsigned')
+  assert.equal(unsigned.pk, '')
+})
+
+test('fingerprintColorBlocks：同指纹确定、异指纹不同、8 个合法 hsl、短输入不崩', () => {
+  const a = pqc.fingerprintColorBlocks('00ff12ab34cd56ef7890aabbccddeeff')
+  const b = pqc.fingerprintColorBlocks('00ff12ab34cd56ef7890aabbccddeeff')
+  const c = pqc.fingerprintColorBlocks('11ff12ab34cd56ef7890aabbccddeeff')
+  assert.equal(a.length, 8)
+  assert.deepEqual(a, b)
+  assert.notDeepEqual(a, c)
+  for (const color of a) {
+    assert.match(color, /^hsl\(\d+ 78% \d+%\)$/)
+  }
+  assert.equal(pqc.fingerprintColorBlocks('').length, 8)
+  assert.equal(pqc.fingerprintColorBlocks('zz').length, 8)
+})

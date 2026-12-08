@@ -55,7 +55,7 @@ README 已经拆成 `docs/zh/` 下的分册，首页只保留简介与入口；�
 | --------------------- | ------------------------------------------------------- | ------------------------------------------------------ |
 | 1. 这是什么           | 项目定位、原版功能与本仓库新增的能力清单                | [01-what-is-this.md](docs/zh/01-what-is-this.md)       |
 | 2. 原版做了哪些限制   | 请求侧与界面侧被写死的地方                              | [02-original-limits.md](docs/zh/02-original-limits.md) |
-| 3. 本仓库做了哪些改动 | 3.1–3.93：设置页每一组功能、NanoVM Slim、WebVM、Unkernel、聊天模式与各轮修复的细节 | [03-changes.md](docs/zh/03-changes.md)                 |
+| 3. 本仓库做了哪些改动 | 3.1–3.94：设置页每一组功能、NanoVM Slim、WebVM、Unkernel、聊天模式与各轮修复的细节 | [03-changes.md](docs/zh/03-changes.md)                 |
 | 4. 行为对照表         | 原版 / 默认 / 越狱模式逐项对比                          | [04-behaviour.md](docs/zh/04-behaviour.md)             |
 | 5. 设置项速查         | 每一项的默认值与 localStorage 键名                      | [05-settings.md](docs/zh/05-settings.md)               |
 | 6. 请求体实际内容     | 实际发出去的 JSON 长什么样                              | [06-request.md](docs/zh/06-request.md)                 |
@@ -76,7 +76,7 @@ KS_PASS=<keystore密码> ./构建APK.sh   # 构建并签名 Android APK
 
 完整说明（环境变量、签名、字体与离线细节）见 [9. 运行与构建](docs/zh/09-build.md)。
 
-预构建产物：[GitHub Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) — `deepseek-unrestricted-2.7.49.apk`（113.7 MiB，versionCode 319，SHA-256 `ca4ca7482117feacba0f1de675f866812552a78f884a077d17f7d8de6f4d8c57`），详情见 [android/README.md](android/README.md)。APK 作为 Release 资产分发，不进 Git（GitHub 拒绝超过 100 MB 的文件）。
+预构建产物：[GitHub Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) — `deepseek-unrestricted-2.7.50.apk`（113.7 MiB，versionCode 320，SHA-256 `c8779eb1ce2daa9c9eb9b9af1473723edb82d8251533a03d5675bd5ca7b0b7cf`），详情见 [android/README.md](android/README.md)。APK 作为 Release 资产分发，不进 Git（GitHub 拒绝超过 100 MB 的文件）。
 注意：Android WebView 没有 WebGPU，浏览器内 WebLLM 模型只能在桌面浏览器使用；APK 内请改用 MLC-LLM API。
 
 ## 兼容性
@@ -119,6 +119,7 @@ KS_PASS=<keystore密码> ./构建APK.sh   # 构建并签名 Android APK
 
 ## 最近版本
 
+- **2.7.50**：修复加密分享算法选择**一刷新被静默退回「不加密」**（设置白名单漏了 2.7.49 新增的四种算法，现直接取自加密算法表并有回归测试锁死）；签名分享升级为**端对端可核对**——查看端验签徽章下方新增公钥身份卡（指纹 + 8 个高对比色块 + 可展开完整公钥），生成端显示同一套，肉眼比对即可确认公钥没被替换；**分享短链**——自部署 Cloudflare Worker（仓库 `workers-shortlink.js`，沿用 `workers.js` 的 Origin/路径/长链前缀三重白名单，KV 存储 30 天过期），分享弹窗新增「生成链接」按钮；移动端酒馆卡片编辑器从视口媒体查询改为**容器查询**，APK WebView 视口被撑宽时「场景」一字一列的竖排彻底根治。详见 [3.94](docs/zh/03-changes.md#394-加密设置持久化修复签名端对端核对分享短链与移动端卡片布局2750)。
 - **2.7.49**：加密分享算法大扩充——**XChaCha20-Poly1305**、**SM4-GCM 国密**（GB/T 32907 + RFC 8998 官方向量锁死）、**ML-KEM-1024** 与 **HQC-128**（无 FIPS，标实验性）；**后量子签名分享**——ML-DSA（FIPS 204）/ SLH-DSA（FIPS 205）/ FN-DSA Falcon（实验性），私钥只存本机，查看端解密前验签显示绿/红徽标，粘贴服务篡改一个字节即暴露；设置与全部弹窗滚动条统一可见配色（深浅主题都一眼可见）；酒馆第四波：开场白选择器、群聊介绍、状态条编辑、ST 正则导入。详见 [3.93](docs/zh/03-changes.md#393-后量子签名分享国密加密自动剪裁与酒馆第四波2749)。
 - **2.7.48**：修复 issue #17——大截图不再"吃掉"智能搜索：图片附件按 **DeepSeek 官方尺寸换算**（单图 ≤1024 token）估输入，4MB 长截图不再误触发大输入保护把工具整轮剥离，真实 API 验证带回 19 个网页结果；本地部署新增**依赖自检**（discussion #16）——缺包直接列清单给 `pnpm install` 命令，不再一串 Module not found；移动端回复操作行 9 钮一排不再换行；设置 → 模型新增**自动剪裁**——用量顶到 100% 时最早整轮置入 ✂ 剪裁模式（零请求、随时放回）；设置 → 浏览器工具新增 **MCP 服务器**——移植 DeepSeek-Agent 的 MCP 客户端（MIT），纯浏览器 Streamable HTTP/SSE 接入第三方工具，确认门 + 边界钳制 + 真实端到端跑通。详见 [3.92](docs/zh/03-changes.md#392-大截图搜索修复本地部署自检自动剪裁与-mcp-接入2748)。
 - **2.7.47**：手机端酒馆页签栏根治——窄屏不再逐字竖排，8 个页签整行换行、零横向滚动条；DeepSeek 全系按 **1M 上下文**计窗口并支持自定义覆盖，上下文占用上限可设 **0 = 关闭自动截断**保住服务端前缀缓存（issue #14 采纳落地）；设置-角色与酒馆对话打通：会话人设下拉直接绑设置角色、人设页一键导入；酒馆 AI 全部消耗（小说向导/润色等）**计入统计与计费**；压缩摘要新增遥测开关「允许分享包含压缩的上下文总结」，配合参考 dsh-context Prune 语义的 **✂ 上下文裁剪**——消息移出请求不删本地；分享思维链改由遥测「允许展示思维链」开关控制（默认开）；**开发者工具新增「酒馆」页签**把每轮幕后摊开——下一轮 system 全文、世界书逐条命中统计、人设来源、采样/预算/swipe 全景；设置侧栏对齐**官方样式**——15px 字号 / 44px 行高 / 8px 间距 / 200px 列宽 + 800px 弹窗，20 个分区导航全量保留、滚动可达；ST 核心 **Swipe 多回复**上线（重生成追加候选、◀N/M▶ 切换、失败回滚），`<status>` 状态条自动剥离回注 + 宏引擎 8 条新指令 + **HTML 转录导出**。详见 [3.91](docs/zh/03-changes.md#391-移动端酒馆适配1m-上下文与酒馆深度耦合2747)。

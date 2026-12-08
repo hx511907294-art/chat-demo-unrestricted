@@ -113,6 +113,7 @@ import {
   setShareIncludeThinking,
   setShareSignAlgorithm,
   setShareSigningKey,
+  setShareShortlinkEndpoint,
   setSharePasteService,
   setShareEnclosedEndpoint,
   setShareGistToken,
@@ -145,6 +146,7 @@ import { SHARE_SIGN_LABELS } from '../share/labels.js'
 import type { ShareExpiry } from '../../services/share/expiry.js'
 import type { PasteServiceId } from '../../services/share/paste.js'
 import { SHARE_ENCRYPTION_LABELS } from '../share/labels.js'
+import { SignatureIdentity } from '../share/SignatureIdentity.js'
 import {
   resetDailyUsage,
   syncDailyUsageDate,
@@ -1239,6 +1241,7 @@ const TelemetrySettings = () => {
   const shareIncludeThinking = useSettings((state) => state.shareIncludeThinking)
   const shareSignAlgorithm = useSettings((state) => state.shareSignAlgorithm)
   const shareSigningKey = useSettings((state) => state.shareSigningKey)
+  const shareShortlinkEndpoint = useSettings((state) => state.shareShortlinkEndpoint)
   const [signKeyBusy, setSignKeyBusy] = useState(false)
   const [signKeyFp, setSignKeyFp] = useState('')
   const currentSignKey = parseSigningKey(shareSigningKey)
@@ -1537,6 +1540,17 @@ const TelemetrySettings = () => {
             onChange={setShareSignAlgorithm}
           />
         </div>
+        <div className={styles.telemetryField}>
+          <span className={styles.telemetryFieldLabel}>{t('telemetryShareShortlinkLabel')}</span>
+          <input
+            type="url"
+            className={styles.telemetryInput}
+            aria-label={t('telemetryShareShortlinkLabel')}
+            placeholder={t('telemetryShareShortlinkPlaceholder')}
+            value={shareShortlinkEndpoint}
+            onChange={(event) => setShareShortlinkEndpoint(event.target.value)}
+          />
+        </div>
       </div>
       {shareSignAlgorithm !== 'none' && shareEncryption !== 'none' ? (
         <div className={styles.telemetryFields}>
@@ -1546,8 +1560,7 @@ const TelemetrySettings = () => {
               <span className={styles.telemetryPreview} data-share-sign-fp>
                 {t('telemetryShareSignFingerprint', { fp: signKeyFp })}
               </span>
-            ) : (
-              <Button
+            ) : (              <Button
                 size="s"
                 variant="outlined"
                 disabled={signKeyBusy}
@@ -1562,6 +1575,9 @@ const TelemetrySettings = () => {
               </Button>
             )}
           </div>
+          {currentSignKey && currentSignKey.a === shareSignAlgorithm ? (
+            <SignatureIdentity pk={currentSignKey.pk} algo={shareSignAlgorithm} dense />
+          ) : null}
           {isExperimentalSign(shareSignAlgorithm as ShareSignAlgorithm) ? (
             <p className={styles.telemetryIntro}>{t('telemetryShareSignExperimental')}</p>
           ) : null}
@@ -1638,6 +1654,15 @@ const TelemetrySettings = () => {
 const ChangelogSetting = () => {
   const t = useTranslate()
   const groups: { title: TranslationKey; items: TranslationKey[] }[] = [
+    {
+      title: 'changelogV2750Title',
+      items: [
+        'changelogV2750Persist',
+        'changelogV2750Sign',
+        'changelogV2750Short',
+        'changelogV2750Mobile',
+      ],
+    },
     {
       title: 'changelogV2749Title',
       items: [
