@@ -1,4 +1,11 @@
 import clsx from 'clsx'
+import {
+  autoJbBadge,
+  autoJbTooltip,
+  getAutoJbState,
+  subscribeAutoJbState,
+  type AutoJbState,
+} from '../../services/chat/autoJailbreakState.js'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import {
   IconAttachmentOutline22,
@@ -259,8 +266,21 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
    * 桌面端接在模式胶囊后面（同一排），手机端放进 .advanced 单独一排并显示文字标签，
    * 这样窄屏也能一眼看到功能名，而不是只看到一个无文字的圆图标。
    */
+  // 2.7.52 helm-d 融合：自动越狱恢复态角标（phase/attempt），null 时零渲染
+  const [autoJbState, setAutoJbStateLocal] = useState<AutoJbState>(() =>
+    sessionId === null ? null : getAutoJbState(sessionId)
+  )
+  useEffect(() => {
+    if (sessionId === null) {
+      setAutoJbStateLocal(null)
+      return
+    }
+    setAutoJbStateLocal(getAutoJbState(sessionId))
+    return subscribeAutoJbState(sessionId, setAutoJbStateLocal)
+  }, [sessionId])
+  const jailbreakBadge = autoJbBadge(autoJbState)
   const jailbreakToggle = (
-    <Tooltip content={t('autoJailbreakTooltip')}>
+    <Tooltip content={autoJbTooltip(autoJbState) ?? t('autoJailbreakTooltip')}>
       <button
         type="button"
         className={clsx(styles.toggle, styles.wideToggle, autoJailbreak && styles.selected)}
@@ -270,6 +290,22 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       >
         <IconRefreshOutline16 />
         <span className={styles.toggleLabel}>{t('autoJailbreak')}</span>
+        {jailbreakBadge ? (
+          <span
+            data-autojb-badge
+            style={{
+              marginLeft: 4,
+              padding: '1px 6px',
+              borderRadius: 8,
+              fontSize: 11,
+              background: 'rgb(255 122 61 / 18%)',
+              color: '#ff7a3d',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {jailbreakBadge}
+          </span>
+        ) : null}
       </button>
     </Tooltip>
   )

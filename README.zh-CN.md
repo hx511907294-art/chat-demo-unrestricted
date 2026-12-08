@@ -55,7 +55,7 @@ README 已经拆成 `docs/zh/` 下的分册，首页只保留简介与入口；�
 | --------------------- | ------------------------------------------------------- | ------------------------------------------------------ |
 | 1. 这是什么           | 项目定位、原版功能与本仓库新增的能力清单                | [01-what-is-this.md](docs/zh/01-what-is-this.md)       |
 | 2. 原版做了哪些限制   | 请求侧与界面侧被写死的地方                              | [02-original-limits.md](docs/zh/02-original-limits.md) |
-| 3. 本仓库做了哪些改动 | 3.1–3.97：设置页每一组功能、NanoVM Slim、WebVM、Unkernel、聊天模式与各轮修复的细节 | [03-changes.md](docs/zh/03-changes.md)                 |
+| 3. 本仓库做了哪些改动 | 3.1–3.98：设置页每一组功能、NanoVM Slim、WebVM、Unkernel、聊天模式与各轮修复的细节 | [03-changes.md](docs/zh/03-changes.md)                 |
 | 4. 行为对照表         | 原版 / 默认 / 越狱模式逐项对比                          | [04-behaviour.md](docs/zh/04-behaviour.md)             |
 | 5. 设置项速查         | 每一项的默认值与 localStorage 键名                      | [05-settings.md](docs/zh/05-settings.md)               |
 | 6. 请求体实际内容     | 实际发出去的 JSON 长什么样                              | [06-request.md](docs/zh/06-request.md)                 |
@@ -76,7 +76,7 @@ KS_PASS=<keystore密码> ./构建APK.sh   # 构建并签名 Android APK
 
 完整说明（环境变量、签名、字体与离线细节）见 [9. 运行与构建](docs/zh/09-build.md)。
 
-预构建产物：[GitHub Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) — `deepseek-unrestricted-2.7.52.apk`（113.7 MiB，versionCode 322，SHA-256 `6af3a2e219e483fc9eb828bd2ad6205bb6070966d7299082e59d2c6ce5adc46f`），详情见 [android/README.md](android/README.md)。APK 作为 Release 资产分发，不进 Git（GitHub 拒绝超过 100 MB 的文件）。
+预构建产物：[GitHub Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) — `deepseek-unrestricted-2.7.52.apk`（115.0 MiB，versionCode 322，SHA-256 `cde728628631ef84e565d362cd111fe4ec54b854f00232c10b0c63d9ec3723bf`），详情见 [android/README.md](android/README.md)。APK 作为 Release 资产分发，不进 Git（GitHub 拒绝超过 100 MB 的文件）。
 注意：Android WebView 没有 WebGPU，浏览器内 WebLLM 模型只能在桌面浏览器使用；APK 内请改用 MLC-LLM API。
 
 ## 兼容性
@@ -119,7 +119,7 @@ KS_PASS=<keystore密码> ./构建APK.sh   # 构建并签名 Android APK
 
 ## 最近版本
 
-- **2.7.52**：设置 → 破甲新增「**装甲管线 · dsh-armor-supreme**」——上游 DSH 分层上下文装配插件（MIT © Nefelibatic）纯前端移植：八段提示词管线（full/lean/off 档，约 5.5 万字符，生成脚本逐字节嵌入零手抄）、23 域 × 13 帧置换（auto 降级才动、"继续"取回原始请求重打、寒暄永不套壳）、真·预填尾部 assistant 种子（GPT/Claude 自动关）、按域拒绝记忆（升档封顶 L3、答对回落、被拒换臂、设置页可清零）、八态判词器含 thin 假通过防自欺；上游工具闸门/成果守卫/HTTP 控制面属宿主能力不迁移（NOTICE 第 9 节）。另修复设置右侧滚动条被弹窗卡片圆角遮挡（tabpanel 负 margin 撤除）。详见 [3.97](docs/zh/03-changes.md#397-装甲管线移植与设置滚动条修复2752)。
+- **2.7.52**：设置 → 破甲新增「**装甲管线 · dsh-armor-supreme**」——上游 DSH 分层上下文装配插件（MIT © Nefelibatic）纯前端移植：八段提示词管线（full/lean/off 档，约 5.5 万字符，生成脚本逐字节嵌入零手抄）、23 域 × 13 帧置换（auto 降级才动、"继续"取回原始请求重打、寒暄永不套壳）、真·预填尾部 assistant 种子（GPT/Claude 自动关）、按域拒绝记忆（升档封顶 L3、答对回落、被拒换臂、设置页可清零）、八态判词器含 thin 假通过防自欺；上游工具闸门/成果守卫/HTTP 控制面属宿主能力不迁移（NOTICE 第 9 节）。另修复设置右侧滚动条被弹窗卡片圆角遮挡（tabpanel 负 margin 撤除）。详见 [3.97](docs/zh/03-changes.md#397-装甲管线移植与设置滚动条修复2752)。 增补：helm-d 深度移植——破甲页四档 persona（ds4.1f/stealth/redteam-max/gpt-6x，逐字节生成）、自动越狱融合确定性恢复路由（判词检测+三段阶梯+输入栏角标可见）、试验台参考库 353 篇检索开聊 + PoC 三态判定；再续：归一化接入发送前管线（界面保留原文）、保护分流与首跳摘录逐字移植（开聊注入降为 ~2k 字符摘录）、试验台新增「PoC 工作台」页签。详见 [3.98](docs/zh/03-changes.md#398-helm-d-深度移植与自动越狱融合2752-增补)。
 - **2.7.51**：修复短链服务地址**填不进去**——每次按键即时归一化把输入中途（裸 `https://`、带路径、结尾斜杠）校验清零、受控输入框抹掉刚敲的字；改为草稿态输入、失焦/回车提交。内置默认短链服务 `https://short.fur0.com`（作者部署，代码即仓库 `workers-shortlink.js`），从未配置开箱即用；线上 Worker curl 实证 201/403/400/302/404 白名单全符合设计。增补：**SM2-KEM**（GB/T 32918.2 临时密钥封装 + HKDF-SM3 + SM4-GCM，全链路国家密码行业标准算法）、**RSA-OAEP-4096**、分享签名新增 **SM2（GB/T 32918.2，经典国密非 PQC）**——ML-KEM/HQC/ML-DSA/SLH-DSA/FN-DSA 逐一标注（PQC），「分享签名」不再统称后量子；SM3/SM2 为按国标自写的纯 TS 实现，与 OpenSSL 4.1.1 **双向互验**通过（曲线参数逐字节提取自标准、官方向量锁死）；算法标签统一为标准口径（FIPS 203、GB/T 32907 等），不再使用「高级」「全家桶」类措辞；统计页计费口径修复 `0.00021666666666666668 元/秒` 浮点长尾（6 位有效数字格式化）。详见 [3.95](docs/zh/03-changes.md#395-短链地址输入修复与默认短链服务2751) 与 [3.96](docs/zh/03-changes.md#396-sm2-kem-国密套件sm2-签名与计费口径修复2751-增补)。
 - **2.7.50**：修复加密分享算法选择**一刷新被静默退回「不加密」**（设置白名单漏了 2.7.49 新增的四种算法，现直接取自加密算法表并有回归测试锁死）；签名分享升级为**端对端可核对**——查看端验签徽章下方新增公钥身份卡（指纹 + 8 个高对比色块 + 可展开完整公钥），生成端显示同一套，肉眼比对即可确认公钥没被替换；**分享短链**——自部署 Cloudflare Worker（仓库 `workers-shortlink.js`，沿用 `workers.js` 的 Origin/路径/长链前缀三重白名单，KV 存储 30 天过期），分享弹窗新增「生成链接」按钮；移动端酒馆卡片编辑器从视口媒体查询改为**容器查询**，APK WebView 视口被撑宽时「场景」一字一列的竖排彻底根治。详见 [3.94](docs/zh/03-changes.md#394-加密设置持久化修复签名端对端核对分享短链与移动端卡片布局2750)。
 - **2.7.49**：加密分享算法大扩充——**XChaCha20-Poly1305**、**SM4-GCM 国密**（GB/T 32907 + RFC 8998 官方向量锁死）、**ML-KEM-1024** 与 **HQC-128**（无 FIPS，标实验性）——以上 ML-KEM/HQC 为 PQC；**后量子签名分享**——ML-DSA（FIPS 204）（PQC）/ SLH-DSA（FIPS 205）（PQC）/ FN-DSA Falcon（实验性）（PQC），私钥只存本机，查看端解密前验签显示绿/红徽标，粘贴服务篡改一个字节即暴露；设置与全部弹窗滚动条统一可见配色（深浅主题都一眼可见）；酒馆第四波：开场白选择器、群聊介绍、状态条编辑、ST 正则导入。详见 [3.93](docs/zh/03-changes.md#393-后量子签名分享国密加密自动剪裁与酒馆第四波2749)。

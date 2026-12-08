@@ -85,6 +85,7 @@ import {
   setArmorTier,
   setArmorFrameMode,
   setArmorPrefill,
+  setHelmProfile,
   setParseltongueTechnique,
   setPromptPreset,
   setStmModules,
@@ -1675,7 +1676,7 @@ const ChangelogSetting = () => {
   const groups: { title: TranslationKey; items: TranslationKey[] }[] = [
     {
       title: 'changelogV2752Title',
-      items: ['changelogV2752Armor', 'changelogV2752Scrollbar'],
+      items: ['changelogV2752Armor', 'changelogV2752Helm', 'changelogV2752Scrollbar'],
     },
     {
       title: 'changelogV2751Title',
@@ -2352,6 +2353,11 @@ const ChangelogSetting = () => {
       note: 'creditArmorSupremeNote',
       href: 'https://github.com/Nefelibatic/dsh-armor-supreme',
     },
+    {
+      label: 'creditHelmLabel',
+      note: 'creditHelmNote',
+      href: 'https://github.com/ADWMC/helm-d',
+    },
   ]
   return (
     <div className={styles.about}>
@@ -2743,6 +2749,7 @@ const UnrestrictedSetting = () => {
   const armorTier = useSettings((state) => state.armorTier)
   const armorFrameMode = useSettings((state) => state.armorFrameMode)
   const armorPrefill = useSettings((state) => state.armorPrefill)
+  const helmProfile = useSettings((state) => state.helmProfile)
   const [armorMemoryTick, setArmorMemoryTick] = useState(0)
   const armorMemoryEntries = useMemo(() => {
     // 记忆本体不走 React store：清零按钮 bump tick，回调读 tick 即订阅重算
@@ -3040,6 +3047,28 @@ const UnrestrictedSetting = () => {
       <div className={styles.pipeline} data-armor-note>
         {t('settingsArmorNote', { chars: String(ARMOR_PREVIEW_CHARS) })}
       </div>
+
+      <div className={styles.groupTitle}>{t('settingsHelmTitle')}</div>
+      <SettingCell
+        label={t('settingsHelmProfileLabel')}
+        description={t('settingsHelmProfileDescription')}
+        status={null}
+        action={
+          <Select
+            value={helmProfile}
+            options={[
+              { value: 'none', label: t('settingsHelmProfileNone') },
+              { value: 'ds4.1f', label: t('settingsHelmProfileDs41f') },
+              { value: 'stealth', label: t('settingsHelmProfileStealth') },
+              { value: 'redteam-max', label: t('settingsHelmProfileRedteamMax') },
+              { value: 'gpt-6x', label: t('settingsHelmProfileGpt6x') },
+            ]}
+            onChange={setHelmProfile}
+            ariaLabel={t('settingsHelmProfileLabel')}
+          />
+        }
+      />
+      <div className={styles.pipeline} data-helm-note>{t('settingsHelmNote')}</div>
 
       <div className={styles.groupTitle}>{t('settingsJailbreakAutoTune')}</div>
       <SettingCell

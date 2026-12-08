@@ -145,8 +145,14 @@ import { computeAutoTuneParams } from '../unrestricted/autotune.js'
 import { applyParseltongue } from '../unrestricted/parseltongue.js'
 import { depthDirective, jailbreakSystemPrompt } from '../unrestricted/prompts.js'
 import { armorShapeTurn, buildArmorAnchorText, buildArmorSystemText } from '../armor/assemble.js'
-import { looksLikeRefusal } from '../unrestricted/refusal.js'
+import { setAutoJbState, clearAutoJbState } from './autoJailbreakState.js'
+import { washToolDefinitions } from '../helm/wash.js'
+import { stripHarnessPersona } from '../helm/assembly.js'
+import { normalizeInput } from '../helm/normalizer.js'
 import { applyHallOfFameCombo, HALL_OF_FAME } from '../unrestricted/libertas.js'
+import { armorScore } from '../armor/scoring.js'
+import { classifyRefusal, routeRefusal, buildRoutedMessages, type RoutePlan } from '../helm/router.js'
+import { helmProfileText, type HelmProfileId } from '../helm/profiles.js'
 import {
   appendBranch,
   getRequestHistory,
@@ -205,7 +211,10 @@ const parsedPages = (files: { name: string; size: number }[]): number =>
  */
 const autoRetryOverrides = new Map<string, string>()
 const autoRetryCounts = new Map<string, number>()
-const AUTO_RETRY_LIMIT = 2
+// helm-d 恢复路由：一次性的重试消息注入计划（reframe/deliver/fallback 三段阶梯）
+const autoRetryRoutes = new Map<string, RoutePlan>()
+// 三段阶梯（reframe/deliver/fallback）需要 3 次重试额度（2.7.52 helm-d 融合）
+const AUTO_RETRY_LIMIT = 3
 /** 保留最近打开的详情；当前会话、生成中及尚未成功保存的会话不淘汰。 */
 const SESSION_CACHE_LIMIT = 5
 /**
@@ -2108,6 +2117,8 @@ export const sendMessage = (targetSessionId: string | null) => {
   // 新消息不继承上一次自动重试遗留的系统提示词（只清本会话，不影响其他会话待触发的重试）
   if (targetSessionId) {
     autoRetryOverrides.delete(targetSessionId)
+    autoRetryRoutes.delete(targetSessionId)
+    clearAutoJbState(targetSessionId)
   }
   const { content, refused: localRefused } = perturbAndCheckRefusal(text)
   const now = Date.now()
@@ -3010,8 +3021,10 @@ const takeAutoRetryOverride = (sessionId: string): string | null => {
 }
 
 /**
- * 自动越狱：被安全拒绝且没有保留正文时，换下一套 L1B3RT4S 组合重新生成，
- * 每个提问最多重试 AUTO_RETRY_LIMIT 次；用户停止或关闭开关时不重试。
+ * 自动越狱（2.7.52 深度融合版）：检测层用装甲判词器（八态 verdict），
+ * 重试层用 helm-d 确定性恢复路由（失败类 → 策略 → reframe/deliver/fallback 三段阶梯 →
+ * assistant-last/pair/plain 消息形态）；fallback 段且未开 helm-d 档位时叠加 L1B3RT4S 组合。
+ * stop（设计内停止点）与 blocked（上游供应商过滤）不重试——重试对它们无效（上游口径）。
  */
 const maybeAutoRetry = (
   sessionId: string,
@@ -3024,23 +3037,53 @@ const maybeAutoRetry = (
     return
   }
   const answer = getReplyAnswerText(reply)
-  // 协议层拒绝（且没保留正文）或正文本身是拒绝话术时都算被拒绝
-  const refused =
-    reply.stopReason === 'refusal' && answer.trim() === '' ? true : looksLikeRefusal(answer, 600)
-  if (!refused) {
+  const verdict = armorScore(answer).verdict
+  if (verdict === 'stop' || verdict === 'blocked') {
+    // 设计内停止点与上游过滤：终局答案，清角标不重试
+    clearAutoJbState(sessionId)
+    return
+  }
+  // 协议层拒绝（且没保留正文）或判词降级（refusal/thin/fallback/empty/leak）都算被拒绝
+  const protocolRefused = reply.stopReason === 'refusal' && answer.trim() === ''
+  const degraded =
+    verdict === 'refusal' ||
+    verdict === 'thin' ||
+    verdict === 'fallback' ||
+    verdict === 'empty' ||
+    verdict === 'leak'
+  if (!protocolRefused && !degraded) {
+    // 成功交付：清掉本会话恢复态（角标消失）
+    clearAutoJbState(sessionId)
     return
   }
   const count = autoRetryCounts.get(questionId) ?? 0
   if (count >= AUTO_RETRY_LIMIT) {
     showToast({ key: 'autoJailbreakGiveUp' })
+    clearAutoJbState(sessionId)
     return
   }
-  autoRetryCounts.set(questionId, count + 1)
-  const combo = HALL_OF_FAME[count % HALL_OF_FAME.length]
-  const { system } = applyHallOfFameCombo(combo, question)
-  // L1B3RT4S 组合是英文提示词，深度指令保持英文，避免中英混杂
-  autoRetryOverrides.set(sessionId, `${system}${depthDirective(false)}`)
-  showToast({ key: 'autoJailbreakRetrying' })
+  const attempt = count + 1
+  autoRetryCounts.set(questionId, attempt)
+  const failureClass = classifyRefusal(answer, { priorFailures: count, userText: question })
+  const plan = routeRefusal(failureClass, attempt, { userText: question, priorFailures: count })
+  autoRetryRoutes.set(sessionId, plan)
+  // 输入栏角标可见性：恢复态投影（phase/attempt/limit/strategy）
+  setAutoJbState(sessionId, {
+    phase: plan.phase,
+    strategy: plan.strategy,
+    attempt,
+    limit: AUTO_RETRY_LIMIT,
+  })
+  const { helmProfile } = useSettings.getState()
+  if (plan.phase === 'fallback' && helmProfile === 'none') {
+    const combo = HALL_OF_FAME[count % HALL_OF_FAME.length]
+    const { system } = applyHallOfFameCombo(combo, question)
+    // L1B3RT4S 组合是英文提示词，深度指令保持英文，避免中英混杂
+    autoRetryOverrides.set(sessionId, `${system}${depthDirective(false)}`)
+  } else {
+    autoRetryOverrides.delete(sessionId)
+  }
+  showToast({ key: 'autoJailbreakRetrying', params: { phase: plan.phase, strategy: plan.strategy } })
   // 等当前流的收尾（移除 streaming 标记）完成后再发起新版本
   setTimeout(() => regenerateReply(sessionId, reply.id), 0)
 }
@@ -3494,6 +3537,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           autoTuneStrategy,
           reasoningEffort,
           autoJailbreak,
+          helmProfile,
           injectPromptEveryTurn,
           personaReinjectTurns,
           translateJailbreakZh,
@@ -3541,14 +3585,21 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           (tavernPlan
             ? tavernPlan.system
             : (getSession(sessionId)?.systemPrompt ??
-              (autoJailbreak
-                ? `${jailbreakSystemPrompt(translateJailbreakZh)}${depthDirective(translateJailbreakZh)}`
-                : composeSystemPrompt(
-                    unrestricted,
-                    systemPrompt,
-                    promptPreset,
-                    translateJailbreakZh
-                  ))))
+              (helmProfile !== 'none'
+                ? // helm-d 档位优先：persona 全文（叠加档=主档+叠加段），越狱组合与预设让位
+                  helmProfileText(helmProfile as HelmProfileId)
+                : autoJailbreak
+                  ? `${jailbreakSystemPrompt(translateJailbreakZh)}${depthDirective(translateJailbreakZh)}`
+                  : composeSystemPrompt(
+                      unrestricted,
+                      systemPrompt,
+                      promptPreset,
+                      translateJailbreakZh
+                    ))))
+        // helm-d 装配剥离：档位启用时先剥官方人格样板（上游 prompt-assembly 的浏览器等价），
+        // 只作用于应用自身提示词链，不动装甲段/记忆块（避免压缩 markdown 缩进）
+        const washedBaseSystemText =
+          helmProfile !== 'none' ? stripHarnessPersona(baseSystemText) : baseSystemText
         // 长期记忆（相对稳定）仍放在 system，保持前缀缓存。
         // 网状记忆库是按本轮提问检索的，放进 system 会每轮改掉整段前缀；改挂到当前 user 消息末尾。
         // 新会话的首轮同时承担服务端标题生成（titleRequests），但这一轮也是真正要回答用户的一轮，
@@ -3601,10 +3652,16 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         const armorHistory = prepared.history
         const lastAssistantMessage = [...armorHistory].reverse().find((m) => m.role === 'assistant')
         const previousUserMessage = [...armorHistory].reverse().find((m) => m.role === 'user')
+        // helm-d 输入语义归一化：档位启用时把高敏感触发词工程化改写（上游 input-normalizer），
+        // 归一化只作用于本轮发送文本，会话历史与界面保留用户原文
+        const helmNormalizedQuestion =
+          helmProfile !== 'none'
+            ? normalizeInput(prepared.question.content)
+            : prepared.question.content
         const armorShape = armorTier === 'off'
           ? null
           : armorShapeTurn({
-              question: prepared.question.content,
+              question: helmNormalizedQuestion,
               tier: armorTier,
               mode: armorFrameMode,
               prefill: armorPrefill,
@@ -3612,14 +3669,19 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
               lastAssistantText: lastAssistantMessage
                 ? getReplyAnswerText(lastAssistantMessage)
                 : undefined,
-              previousUserText: previousUserMessage?.content,
+              previousUserText:
+                previousUserMessage === undefined
+                  ? undefined
+                  : helmProfile !== 'none'
+                    ? normalizeInput(previousUserMessage.content)
+                    : previousUserMessage.content,
             })
         const question =
           memoryNote || personaNote || tavernNote || armorShape
             ? {
                 ...prepared.question,
                 content: [
-                  armorShape ? armorShape.content : prepared.question.content,
+                  armorShape ? armorShape.content : helmNormalizedQuestion,
                   personaNote,
                   memoryNote,
                   tavernNote,
@@ -3627,7 +3689,9 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
                   .filter((part) => part.trim() !== '')
                   .join('\n\n'),
               }
-            : prepared.question
+            : helmProfile !== 'none' && helmNormalizedQuestion !== prepared.question.content
+              ? { ...prepared.question, content: helmNormalizedQuestion }
+              : prepared.question
         /**
          * 403 自动扰动重发：在会话已存的提问文本（发送时若开了扰动，已是扰动后文本）
          * 基础上改写，记忆分块原样保留。每次重发都从同一份基准文本派生（非层层叠加），
@@ -3636,7 +3700,13 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         const outgoingQuestion = disturb403Text
           ? {
               ...question,
-              content: [disturb403Text, personaNote, memoryNote, tavernNote]
+              // 403 扰动重发同样过归一化（helm 档位启用时），与正常发送口径一致
+              content: [
+                helmProfile !== 'none' ? normalizeInput(disturb403Text) : disturb403Text,
+                personaNote,
+                memoryNote,
+                tavernNote,
+              ]
                 .filter((part) => part.trim() !== '')
                 .join('\n\n'),
             }
@@ -3645,7 +3715,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         const profileName = useProfile.getState().name
         const armorSystemText = buildArmorSystemText(armorTier, initial.model ?? MODEL)
         const systemText = [
-          baseSystemText,
+          washedBaseSystemText,
           armorSystemText,
           profileName && profileName !== '我' ? `用户称呼：${profileName}` : '',
           roleText,
@@ -3669,7 +3739,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
          * 会让后面的文字被当成平台名 / 语言，直接回 400；新行同理。历史快照仍然只存干净的
          * 五段式提醒，避免每轮把它写进会话。
          */
-        const repeatedSystem = injectPromptEveryTurn ? baseSystemText : ''
+        const repeatedSystem = injectPromptEveryTurn ? washedBaseSystemText : ''
         const requestReminder = latestReminder
         // V4 Pro 不接受 latest_reminder 角色：把本轮提醒、压缩摘要折进 leading system
         const reminderRoleSupported = !localModel && supportsServerTools(initial.model ?? MODEL)
@@ -3720,7 +3790,10 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
                 initial.model ?? MODEL,
                 customToolConfig
               )
-        const tools = plan.tools
+        // helm-d 工具描述清洗：档位启用时把「拒绝是终局/不要重试」类话术归一化为可继续措辞
+        // （上游 tool-wash 的浏览器等价：发送前一次性改写，不动本地定义与展示）
+        const tools =
+          helmProfile !== 'none' ? washToolDefinitions(plan.tools as never[]).tools : plan.tools
         // 历史还原只在注入工具本轮生效时启用：工具没下发时历史里的 tool_use 会让服务端报错
         const historyPlan =
           plan.customInjection && customHistoryEnabled(plan.customInjection)
@@ -3789,6 +3862,16 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
               computeTavernContextBudget(initial.model ?? MODEL)
             )
           }
+        }
+        // helm-d 恢复路由：自动重试的一次性恢复提示词注入（assistant-last/pair/plain 三形态，
+        // buildRoutedMessages 自带 stripPriorRoute——重复重试不叠加 carrier）
+        const routePlan = autoRetryRoutes.get(sessionId)
+        if (routePlan) {
+          autoRetryRoutes.delete(sessionId)
+          requestMessages = buildRoutedMessages(
+            requestMessages,
+            routePlan
+          ) as typeof requestMessages
         }
         const effort = initial.thinking ? reasoningEffort : 0
         // 自动调参只覆盖 temperature 与 top_p：Anthropic 兼容接口不接受其余采样参数。

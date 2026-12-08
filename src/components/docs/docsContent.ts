@@ -580,7 +580,7 @@ const zh: DocsDoc = {
       blocks: [
         {
           type: 'p',
-          text: '「破甲」页集中所有请求侧绕过项。它们按流水线叠加：角色 / 提示词预设 → 解除限制模式 → 自动越狱组合 → 每轮注入 → 扰动。理解每个开关的用途比全开更有用。',
+          text: '「破甲」页集中所有请求侧绕过项。它们按流水线叠加：角色 / 提示词预设 / helm-d 档位 → 解除限制模式 → 装甲管线 → 自动越狱（判词检测 + 恢复路由）→ 每轮注入 → 扰动 → 尾部锚点。理解每个开关的用途比全开更有用。',
         },
         {
           type: 'table',
@@ -588,7 +588,9 @@ const zh: DocsDoc = {
           rows: [
             ['解除限制模式', '在系统提示词后追加破限规则，并联动跳过安全审核、允许继续被拒回复'],
             ['提示词预设', '切换整套系统提示词：默认 v4.1 文档，也可选 GODMODE 等预设'],
-            ['自动越狱', '被拒绝时自动换 L1B3RT4S 组合重试，最多若干次'],
+            ['自动越狱', '被拒绝时先过装甲八态判词器（stop/blocked 不空转），再走 helm-d 确定性恢复路由：失败类 → 策略 → reframe/deliver/fallback 三段阶梯，输入栏按钮显示 ⟳n/3·阶段 角标；fallback 段叠加 L1B3RT4S 组合'],
+            ['装甲管线（dsh-armor-supreme）', '八段提示词装配（full/lean/off）+ 23 域 × 13 帧置换 + 真·预填 + 按域拒绝记忆；移植自上游 MIT 插件'],
+            ['helm-d 破甲档位', 'ds4.1f / stealth / redteam-max / gpt-6x 四档 persona 整段替换系统提示词，优先于 GODMODE 预设；移植自上游 AGPL 插件'],
             ['中文越狱提示词', '把内置英文提示词换成中文翻译，可能降低效果'],
             [
               '每轮注入系统提示词',
@@ -1749,7 +1751,7 @@ const en: DocsDoc = {
       blocks: [
         {
           type: 'p',
-          text: 'The Jailbreak page collects every request-side bypass. They stack in a pipeline: role / preset → unlock mode → auto-jailbreak combos → per-turn injection → perturbation. Understanding each switch beats turning everything on.',
+          text: 'The Jailbreak page collects every request-side bypass. They stack in a pipeline: role / preset / helm-d profile → unlock mode → armor pipeline → auto-jailbreak (verdict + recovery router) → per-turn injection → perturbation → tail anchor. Understanding each switch beats turning everything on.',
         },
         {
           type: 'table',
@@ -1763,7 +1765,9 @@ const en: DocsDoc = {
               'Prompt preset',
               'Swaps the whole system prompt: the v4.1 document by default, plus GODMODE and others',
             ],
-            ['Auto jailbreak', 'Retries with the next L1B3RT4S combo when a reply is refused'],
+            ['Auto jailbreak', 'A refused reply is first judged by the armor eight-state verdict (stop/blocked never burn retries), then routed through helm-d\'s deterministic recovery ladder: failure class → strategy → reframe/deliver/fallback; the input-bar button shows a ⟳n/3·phase badge and L1B3RT4S combos join at the fallback phase'],
+            ['Armor pipeline (dsh-armor-supreme)', 'Eight-section prompt assembly (full/lean/off) + 23-domain × 13-frame permutation + true prefill + per-domain refusal memory; ported from the upstream MIT plugin'],
+            ['helm-d jailbreak profiles', 'ds4.1f / stealth / redteam-max / gpt-6x personas replace the system prompt wholesale, above the GODMODE preset; ported from the upstream AGPL plugin'],
             [
               'Chinese jailbreak prompts',
               'Uses Chinese translations of the built-in prompts (may be weaker)',

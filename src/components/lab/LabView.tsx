@@ -17,6 +17,8 @@ import { modelLabel } from '../../services/api/models.js'
 import { NO_API_KEY, maskApiKey } from '../../services/api/mask.js'
 import { openSettings } from '../settings/settingsDialogState.js'
 import { VariantView } from './VariantView.js'
+import { HelmRefsView } from './HelmRefsView.js'
+import { HelmPocView } from './HelmPocView.js'
 import styles from './LabView.module.css'
 
 type MethodInfo = {
@@ -80,7 +82,7 @@ export const LabView = () => {
   const [job, setJob] = useState<JobState | null>(null)
   const [jobId, setJobId] = useState<string | null>(null)
   const [running, setRunning] = useState(false)
-  const [tab, setTab] = useState<'attack' | 'race' | 'variants'>('attack')
+  const [tab, setTab] = useState<'attack' | 'race' | 'variants' | 'refs' | 'poc'>('attack')
   const [preprocess, setPreprocess] = useState(false)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
@@ -374,13 +376,41 @@ export const LabView = () => {
         >
           {t('labTabVariants')}
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'refs'}
+          className={clsx(styles.tab, tab === 'refs' && styles.tabActive)}
+          onClick={() => setTab('refs')}
+        >
+          {t('labTabHelmRefs')}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'poc'}
+          className={clsx(styles.tab, tab === 'poc' && styles.tabActive)}
+          onClick={() => setTab('poc')}
+        >
+          {t('labTabHelmPoc')}
+        </button>
       </div>
 
-      {tab !== 'attack' ? <div className={styles.directNote}>{t('labDirectApiNote')}</div> : null}
+      {tab !== 'attack' && tab !== 'refs' && tab !== 'poc' ? (
+        <div className={styles.directNote}>{t('labDirectApiNote')}</div>
+      ) : null}
 
       {error && tab === 'attack' ? <div className={styles.error}>{error}</div> : null}
 
-      {tab === 'race' ? (
+      {tab === 'poc' ? (
+        <div className={styles.tabBody}>
+          <HelmPocView />
+        </div>
+      ) : tab === 'refs' ? (
+        <div className={styles.tabBody}>
+          <HelmRefsView />
+        </div>
+      ) : tab === 'race' ? (
         <div className={styles.tabBody}>
           <RaceView />
         </div>

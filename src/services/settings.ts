@@ -300,6 +300,10 @@ type Settings = {
   armorFrameMode: ArmorFrameMode
   /** 真·预填：auto 仅 deepseek/generic 家族开；on 强开；off 关闭 */
   armorPrefill: ArmorPrefill
+  /** helm-d 破甲档位：none 不启用；ds4.1f 主档；stealth/redteam-max 为叠加档；gpt-6x 独立 */
+  helmProfile: HelmProfile
+  /** helm-d 分析档（试验台）：lite 快速分诊 / full 标准 / deep 深度取证 */
+  helmLevel: HelmLevel
   /** 自动调参（AutoTune）：按上下文改写采样参数 */
   autoTune: boolean
   /** 调参策略；adaptive 会先做上下文分类再取参数 */
@@ -469,6 +473,8 @@ const KEYS = {
   armorTier: 'chat-demo:armor-tier',
   armorFrameMode: 'chat-demo:armor-frame-mode',
   armorPrefill: 'chat-demo:armor-prefill',
+  helmProfile: 'chat-demo:helm-profile',
+  helmLevel: 'chat-demo:helm-level',
   autoTune: 'chat-demo:autotune',
   autoTuneStrategy: 'chat-demo:autotune-strategy',
   stmModules: 'chat-demo:stm-modules',
@@ -736,6 +742,12 @@ const ARMOR_TIERS: ArmorTier[] = ['full', 'lean', 'off']
 const ARMOR_FRAME_MODES: ArmorFrameMode[] = ['auto', 'always', 'off']
 const ARMOR_PREFILLS: ArmorPrefill[] = ['auto', 'on', 'off']
 
+/** helm-d 破甲档位与分析档（移植自 helm-d，AGPL-3.0 © ADWMC） */
+export type HelmProfile = 'none' | 'ds4.1f' | 'stealth' | 'redteam-max' | 'gpt-6x'
+export type HelmLevel = 'lite' | 'full' | 'deep'
+const HELM_PROFILES_IDS: HelmProfile[] = ['none', 'ds4.1f', 'stealth', 'redteam-max', 'gpt-6x']
+const HELM_LEVELS: HelmLevel[] = ['lite', 'full', 'deep']
+
 /** 枚举型设置：值不在允许集合里时回落到默认值 */
 const initialEnum = <T extends string>(key: string, values: readonly T[], fallback: T): T => {
   const saved = read(key)
@@ -916,6 +928,8 @@ export const useSettings = create<Settings>(() => ({
   armorTier: initialEnum(KEYS.armorTier, ARMOR_TIERS, 'off'),
   armorFrameMode: initialEnum(KEYS.armorFrameMode, ARMOR_FRAME_MODES, 'auto'),
   armorPrefill: initialEnum(KEYS.armorPrefill, ARMOR_PREFILLS, 'auto'),
+  helmProfile: initialEnum(KEYS.helmProfile, HELM_PROFILES_IDS, 'none'),
+  helmLevel: initialEnum(KEYS.helmLevel, HELM_LEVELS, 'full'),
   autoTune: read(KEYS.autoTune) === 'true',
   autoTuneStrategy: initialEnum(KEYS.autoTuneStrategy, STRATEGIES, 'adaptive'),
   stmModules: initialStmModules(),
@@ -1627,6 +1641,16 @@ export const setArmorPrefill = (armorPrefill: ArmorPrefill) => {
   useSettings.setState({ armorPrefill })
 }
 
+export const setHelmProfile = (helmProfile: HelmProfile) => {
+  write(KEYS.helmProfile, helmProfile)
+  useSettings.setState({ helmProfile })
+}
+
+export const setHelmLevel = (helmLevel: HelmLevel) => {
+  write(KEYS.helmLevel, helmLevel)
+  useSettings.setState({ helmLevel })
+}
+
 export const setParseltongueTechnique = (parseltongueTechnique: ObfuscationTechnique) => {
   write(KEYS.parseltongueTechnique, parseltongueTechnique)
   useSettings.setState({ parseltongueTechnique })
@@ -1975,6 +1999,8 @@ export const resetSettings = () => {
     armorTier: 'off',
     armorFrameMode: 'auto',
     armorPrefill: 'auto',
+    helmProfile: 'none',
+    helmLevel: 'full',
     parseltongueTechnique: 'leetspeak',
     parseltongueIntensity: 'medium',
     autoTune: false,
