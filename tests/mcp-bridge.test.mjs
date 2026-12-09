@@ -30,7 +30,7 @@ registerHooks({
   },
 })
 
-const { executeAsk, dispatchHttpFrame } = await import('../src/services/mcpBridge/executor.ts')
+const { executeAsk, dispatchAskFrame } = await import('../src/services/mcpBridge/executor.ts')
 const {
   bridgeSocketUrl,
   mcpEndpointUrl,
@@ -58,16 +58,28 @@ test('executeAsk：空 prompt 报错，默认 GODMODE 系统提示词，system/m
   assert.deepEqual(seen.options, { model: 'gemini-2.5-flash' })
 })
 
-test('dispatchHttpFrame：非 http 帧忽略，http 帧交 handleHttp 并回 res', async () => {
-  assert.equal(await dispatchHttpFrame({ kind: 'pong' }, { issuer: 'https://x/r/ROOM', secret: 's', ask: async () => 'y', refs: async () => ({ total: 0, docs: [] }) }), null)
-  const reply = await dispatchHttpFrame(
-    { kind: 'http', id: 7, req: { method: 'GET', path: '/.well-known/oauth-authorization-server', query: {}, headers: {}, body: '' } },
-    { issuer: 'https://relay.test/r/ROOM', secret: 's', ask: async () => 'y', refs: async () => ({ total: 0, docs: [] }) }
+test('dispatchAskFrame：非 ask 帧忽略，ask 帧执行并回 result', async () => {
+  assert.equal(await dispatchAskFrame({ kind: 'pong' }, { runAsk: async () => 'x', send: () => {} }), false)
+  assert.equal(await dispatchAskFrame({ kind: 'hello' }, { runAsk: async () => 'x', send: () => {} }), false)
+  const sent = []
+  const ok = await dispatchAskFrame(
+    { kind: 'ask', id: 42, args: { prompt: '讲讲 GOT' } },
+    { runAsk: async () => '结果文本', send: (p) => sent.push(JSON.parse(p)) }
   )
-  assert.equal(reply.kind, 'http')
-  assert.equal(reply.id, 7)
-  assert.equal(reply.res.status, 200)
-  assert.equal(JSON.parse(reply.res.body).issuer, 'https://relay.test/r/ROOM')
+  assert.equal(ok, true)
+  assert.equal(sent[0].kind, 'ask')
+  assert.equal(sent[0].id, 42)
+  assert.equal(sent[0].result.content[0].text, '结果文本')
+})
+
+test('dispatchAskFrame：runAsk 抛错回 error', async () => {
+  const sent = []
+  await dispatchAskFrame(
+    { kind: 'ask', id: 7, args: { prompt: 'q' } },
+    { runAsk: async () => { throw new Error('上游炸了') }, send: (p) => sent.push(JSON.parse(p)) }
+  )
+  assert.equal(sent[0].error.code, -32603)
+  assert.match(sent[0].error.message, /上游炸了/)
 })
 
 test('地址推导：relay+room → issuer/endpoint/socket 一致', () => {

@@ -1,16 +1,14 @@
 /**
- * MCP 浏览器执行器的 WS 客户端（2.7.54，全前端 + 公共中继版）。
+ * MCP 浏览器执行器的 WS 客户端（2.7.54，方案 B2：DO 常驻 OAuth）。
  *
- * 中继 Worker 是哑管道：Gemini 打到 `${relay}/r/${room}/**` 的每个 HTTP 请求都被封装成
- * {kind:'http', id, req} 帧经 WebSocket 送进来，这里交给浏览器内 OAuth+MCP 服务器
- * （server.ts handleHttp）作答，再把 {kind:'http', id, res} 原路送回。
- * 工具执行全在本地：chatdemo_ask 走 runTavernAiJson（用户配置的提供商与 Key），
- * helm_refs_* 读同源部署的 helm-references.json。密钥与数据零出浏览器。
+ * OAuth/发现/令牌/MCP 握手现在全在始终在线的 Durable Object 里完成；浏览器标签页只负责
+ * 真正需要本地模型 Key 的那一步——收到 DO 转来的 {kind:'ask', id, args}（chatdemo_ask），
+ * 用本机 provider+Key 走破甲管线（runTavernAiJson→streamMessage）执行后回 {kind:'ask', id, result}。
+ * 因此标签页即使在 Gemini 做发现握手时休眠，也不影响连接；只有实际问答需要标签页在线。
  */
 import { runTavernAiJson } from '../tavern/aiRun.js'
 import { jailbreakSystemPrompt } from '../unrestricted/prompts.js'
-import { handleHttp, type HttpReq, type HttpRes, type RefsPayload } from './server.js'
-import { bridgeSocketUrl, getBridgeConfig, roomIssuer, setBridgeStatus, useMcpBridge } from './store.js'
+import { bridgeSocketUrl, getBridgeConfig, setBridgeStatus, useMcpBridge } from './store.js'
 
 const HEARTBEAT_MS = 25_000
 const RECONNECT_BASE_MS = 2_000
@@ -34,48 +32,25 @@ export const executeAsk = async (
   return { content: [{ type: 'text', text }] }
 }
 
-// 参考库同源 JSON 只拉一次（与试验台页签同一份资产）
-let refsCache: Promise<RefsPayload> | null = null
-export const loadRefs = (): Promise<RefsPayload> => {
-  if (!refsCache) {
-    refsCache = fetch('helm-references.json')
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(`helm-references http ${response.status}`)
-        }
-        return response.json() as Promise<RefsPayload>
-      })
-      .catch((error: unknown) => {
-        refsCache = null
-        throw error
-      })
+/** 处理一帧来自 DO 的 ask 请求，返回要回传的帧（纯函数，供单测注入 runAsk/send） */
+export const dispatchAskFrame = async (
+  frame: { kind?: string; id?: unknown; args?: Record<string, unknown> },
+  deps: {
+    runAsk: (request: { system: string; user: string }, options?: { model?: string }) => Promise<string>
+    send: (payload: string) => void
   }
-  return refsCache
-}
-
-/** 处理一帧来自中继的 HTTP 请求，返回响应帧（纯函数依赖注入，供单测） */
-export const dispatchHttpFrame = async (
-  frame: { kind?: string; id?: unknown; req?: HttpReq },
-  deps: { issuer: string; secret: string; ask: ServerAsk; refs: () => Promise<RefsPayload> }
-): Promise<{ kind: 'http'; id: unknown; res: HttpRes } | null> => {
-  if (frame.kind !== 'http' || frame.id === undefined || !frame.req) {
-    return null
+): Promise<boolean> => {
+  if (frame.kind !== 'ask' || frame.id === undefined) {
+    return false
   }
-  const res = await handleHttp(
-    { issuer: deps.issuer, secret: deps.secret, ask: deps.ask, refs: deps.refs },
-    frame.req
-  )
-  return { kind: 'http', id: frame.id, res }
-}
-
-type ServerAsk = (args: { prompt: string; system?: string; model?: string }) => Promise<string>
-
-const serverAsk: ServerAsk = async (args) => {
-  const result = await executeAsk(args, (request, options) => runTavernAiJson(request, options))
-  if (result.isError) {
-    throw new Error(result.content[0].text)
+  const reply = (payload: Record<string, unknown>) => deps.send(JSON.stringify({ kind: 'ask', id: frame.id, ...payload }))
+  try {
+    const result = await executeAsk(frame.args ?? {}, deps.runAsk)
+    reply({ result })
+  } catch (error) {
+    reply({ error: { code: -32603, message: error instanceof Error ? error.message : String(error) } })
   }
-  return result.content[0].text
+  return true
 }
 
 // ---------------------------------------------------------------- WS 生命周期
@@ -130,7 +105,7 @@ const openSocket = () => {
     }, HEARTBEAT_MS)
   }
   ws.onmessage = (event: MessageEvent<string>) => {
-    let frame: { kind?: string; id?: unknown; req?: HttpReq }
+    let frame: { kind?: string; id?: unknown; args?: Record<string, unknown> }
     try {
       frame = JSON.parse(String(event.data))
     } catch {
@@ -139,39 +114,24 @@ const openSocket = () => {
     if (frame.kind === 'hello' || frame.kind === 'pong') {
       return
     }
-    if (frame.kind !== 'http' || frame.id === undefined) {
+    if (frame.kind !== 'ask') {
       return
     }
     setBridgeStatus('executing')
-    void dispatchHttpFrame(frame, {
-      issuer: roomIssuer(getBridgeConfig()),
-      secret: getBridgeConfig().secret,
-      ask: serverAsk,
-      refs: loadRefs,
-    })
-      .then((reply) => {
-        if (reply && ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify(reply))
-        }
-      })
-      .catch((error: unknown) => {
+    void dispatchAskFrame(frame, {
+      runAsk: (request, options) => runTavernAiJson(request, options),
+      send: (payload) => {
         if (ws.readyState === WebSocket.OPEN) {
-          ws.send(
-            JSON.stringify({
-              kind: 'http',
-              id: frame.id,
-              res: { status: 500, headers: { 'Content-Type': 'text/plain' }, body: String(error) },
-            })
-          )
+          ws.send(payload)
         }
-      })
-      .finally(() => {
-        window.setTimeout(() => {
-          if (useMcpBridge.getState().status === 'executing') {
-            setBridgeStatus('online')
-          }
-        }, 200)
-      })
+      },
+    }).finally(() => {
+      window.setTimeout(() => {
+        if (useMcpBridge.getState().status === 'executing') {
+          setBridgeStatus('online')
+        }
+      }, 200)
+    })
   }
   ws.onerror = () => setBridgeStatus('error', 'socket error')
   ws.onclose = () => {

@@ -1,129 +1,156 @@
-// 2.7.54 全前端方案：workers-mcp.js 公共中继——纯转发职责测试（OAuth/MCP 逻辑在 mcp-server.test.mjs）
+// 2.7.54 方案 B2：worker 只做房间路由；OAuth+发现+MCP 全在 Durable Object（McpRelay）
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import worker from '../workers-mcp.js'
+import worker, { McpRelay } from '../workers-mcp.js'
 
 const ROOM = 'AbCdEfGhIjKlMnOpQrSt'
+const ISSUER = `https://gemini.fur0.com/r/${ROOM}`
 
-/** 假 DO 命名空间：记录每次内部调用，返回可控响应 */
-const makeRooms = (onHttp, onStatus = () => ({ online: true })) => {
-  const calls = []
+// ---- worker 路由（mock DO stub 捕获转发）----
+
+const makeStub = (responder) => {
+  const seen = []
   return {
-    calls,
+    seen,
     idFromName: (r) => `do:${r}`,
-    get: (id) => ({
-      fetch: async (url, init) => {
-        const u = String(url)
-        calls.push({ id, url: u, init })
-        if (u.endsWith('/bridge')) {
-          return new Response('upgraded', { status: 200 }) // WS 升级由 DO 处理；桩只记录调用（node Response 不接受 101）
-        }
-        if (u.endsWith('/status')) {
-          return new Response(JSON.stringify(onStatus()), { headers: { 'Content-Type': 'application/json' } })
-        }
-        const frame = JSON.parse(init.body)
-        const res = onHttp ? onHttp(frame.req, id) : { status: 200, headers: {}, body: '{}' }
-        return new Response(JSON.stringify(res))
+    get: () => ({
+      fetch: async (req) => {
+        seen.push({ url: req.url, issuer: req.headers.get('X-Forwarded-Issuer'), method: req.method })
+        return responder ? responder(req) : new Response('{}', { status: 200 })
       },
     }),
   }
 }
 
-const get = (path, init = {}, env = {}) => worker.fetch(new Request(`https://relay.test${path}`, init), env)
+const call = (path, init = {}, env = {}) => worker.fetch(new Request(`https://gemini.fur0.com${path}`, init), env)
 
-test('根路径返回说明页；未知路径 404', async () => {
-  const home = await get('/')
-  assert.equal(home.status, 200)
-  assert.match(home.headers.get('Content-Type'), /text\/html/)
-  assert.equal((await get('/nope')).status, 404)
-})
-
-test('OPTIONS 预检 204（不叫醒执行器）', async () => {
-  const rooms = makeRooms(() => { throw new Error('should not forward OPTIONS') })
-  const res = await get(`/r/${ROOM}/mcp`, { method: 'OPTIONS' }, { ROOMS: rooms })
-  assert.equal(res.status, 204)
-  assert.equal(res.headers.get('Access-Control-Allow-Origin'), '*')
-  assert.equal(rooms.calls.length, 0)
-})
-
-test('/status?room 合法→查 DO；非法→online:false 且不建 DO；缺绑定→rooms_bound:false', async () => {
-  const rooms = makeRooms(null, () => ({ online: true }))
-  const ok = await (await get(`/status?room=${ROOM}`, {}, { ROOMS: rooms })).json()
-  assert.equal(ok.online, true)
-  const bad = await (await get('/status?room=short', {}, { ROOMS: rooms })).json()
-  assert.equal(bad.online, false)
-  assert.equal(rooms.calls.length, 1) // 只有合法那次
-  const noDo = await (await get(`/status?room=${ROOM}`, {}, {})).json()
-  assert.equal(noDo.rooms_bound, false)
-})
-
-test('房间 HTTP 转发：路径/查询/头脱敏/体透传，响应补 CORS', async () => {
-  let frame = null
-  const rooms = makeRooms((req) => {
-    frame = req
-    return { status: 200, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ok: 1 }) }
-  })
-  const res = await get(
-    `/r/${ROOM}/token?x=1`,
-    { method: 'POST', headers: { Authorization: 'Bearer T', Cookie: 'secret=1', 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token' },
-    { ROOMS: rooms }
-  )
+test('worker：/r/<room>/token 转发进 DO 并带 X-Forwarded-Issuer', async () => {
+  const stub = makeStub()
+  const res = await call(`/r/${ROOM}/token`, { method: 'POST', body: 'grant_type=x' }, { ROOMS: stub })
   assert.equal(res.status, 200)
-  assert.equal(res.headers.get('Access-Control-Allow-Origin'), '*')
-  assert.equal(frame.method, 'POST')
-  assert.equal(frame.path, '/token')
-  assert.deepEqual(frame.query, { x: '1' })
-  assert.equal(frame.body, 'grant_type=refresh_token')
-  assert.equal(frame.headers.authorization, 'Bearer T')
-  assert.ok(!('cookie' in frame.headers), 'cookie 必须被脱敏')
-  assert.ok(!('cf-connecting-ip' in frame.headers), 'cf-connecting-ip 必须被脱敏')
+  assert.equal(stub.seen[0].url, 'https://internal/token')
+  assert.equal(stub.seen[0].issuer, ISSUER)
 })
 
-test('/.well-known 路径式发现也路由进房间', async () => {
-  let seen = null
-  const rooms = makeRooms((req) => {
-    seen = req.path
-    return { status: 200, headers: { 'Content-Type': 'application/json' }, body: '{"issuer":"x"}' }
-  })
-  const res = await get(`/.well-known/oauth-authorization-server/r/${ROOM}`, {}, { ROOMS: rooms })
-  assert.equal(res.status, 200)
-  assert.equal(seen, '/.well-known/oauth-authorization-server')
+test('worker：路径插入式 well-known 也路由进 DO（rest 归一）', async () => {
+  const stub = makeStub()
+  await call(`/.well-known/oauth-authorization-server/r/${ROOM}`, {}, { ROOMS: stub })
+  assert.equal(stub.seen[0].url, 'https://internal/.well-known/oauth-authorization-server')
 })
 
-test('执行器 401 → 中继补 WWW-Authenticate 发现头（指向本房间资源元数据）', async () => {
-  const rooms = makeRooms(() => ({ status: 401, headers: { 'Content-Type': 'application/json' }, body: '{"error":"invalid_token"}' }))
-  const res = await get(`/r/${ROOM}/mcp`, { method: 'POST', body: '{}' }, { ROOMS: rooms })
-  assert.equal(res.status, 401)
-  const wa = res.headers.get('WWW-Authenticate') ?? ''
-  assert.match(wa, /resource_metadata="https:\/\/relay\.test\/\.well-known\/oauth-protected-resource\/r\/AbCdEfGhIjKlMnOpQrSt"/)
+test('worker：OPTIONS 204、未知路径 404、缺 ROOMS 500 rooms-missing', async () => {
+  assert.equal((await call(`/r/${ROOM}/mcp`, { method: 'OPTIONS' })).status, 204)
+  assert.equal((await call('/nope')).status, 404)
+  const noDo = await call(`/r/${ROOM}/mcp`, { method: 'POST', body: '{}' }, {})
+  assert.equal(noDo.status, 500)
+  assert.equal(JSON.parse(await noDo.text()).error, 'rooms-missing')
 })
 
-test('执行器离线 503 透传', async () => {
-  const rooms = makeRooms(() => ({ status: 503, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ error: 'executor_offline' }) }))
-  const res = await get(`/r/${ROOM}/mcp`, { method: 'POST', body: '{}' }, { ROOMS: rooms })
-  assert.equal(res.status, 503)
-  assert.equal(JSON.parse(await res.text()).error, 'executor_offline')
+// ---- DO McpRelay：OAuth + 发现 + MCP（mock state.storage + global fetch）----
+
+const makeDo = () => {
+  const store = new Map()
+  const state = { storage: { get: async (k) => store.get(k), put: async (k, v) => void store.set(k, v) }, setWebSocketAlarm() {} }
+  return new McpRelay(state)
+}
+const doReq = (doObj, path, init = {}) =>
+  doObj.fetch(new Request(`https://internal${path}`, { ...init, headers: { 'X-Forwarded-Issuer': ISSUER, ...(init.headers ?? {}) } }))
+
+test('DO：两种发现文件名 + 两种拼法都返回 AS 元数据', async () => {
+  const d = makeDo()
+  for (const p of ['/.well-known/oauth-authorization-server', '/.well-known/openid-configuration']) {
+    const r = await doReq(d, p)
+    assert.equal(r.status, 200)
+    const meta = JSON.parse(await r.text())
+    assert.equal(meta.issuer, ISSUER)
+    assert.equal(meta.code_challenge_methods_supported[0], 'S256')
+  }
 })
 
-test('缺 ROOMS 绑定：房间路径 500 rooms-missing（自解释误配），OPTIONS 仍 204', async () => {
-  const res = await get(`/r/${ROOM}/mcp`, { method: 'POST', body: '{}' }, {})
-  assert.equal(res.status, 500)
-  assert.equal(JSON.parse(await res.text()).error, 'rooms-missing')
-  const preflight = await get(`/r/${ROOM}/mcp`, { method: 'OPTIONS' }, {})
-  assert.equal(preflight.status, 204)
-  assert.equal(preflight.headers.get('Access-Control-Allow-Origin'), '*')
+test('DO：PRM resource 精确等于房间 mcp 地址', async () => {
+  const r = await doReq(makeDo(), '/.well-known/oauth-protected-resource')
+  const prm = JSON.parse(await r.text())
+  assert.equal(prm.resource, `${ISSUER}/mcp`)
+  assert.deepEqual(prm.authorization_servers, [ISSUER])
 })
 
-test('域名含 bridge 子串时 /bridge 拨入仍走合成内部 URL（gemini.fur0.com 回归）', async () => {
-  const rooms = makeRooms(() => ({ status: 200, headers: {}, body: '{}' }))
-  // 真实主机名含 'bridge' 子串：旧实现用 url.toString().replace('/bridge','/bridge') 会污染域名
-  const req = new Request(`https://gemini.fur0.com/r/${ROOM}/bridge`, {
-    method: 'GET',
-    headers: { Upgrade: 'websocket', Connection: 'Upgrade' },
-  })
-  await worker.fetch(req, { ROOMS: rooms })
-  const bridgeCall = rooms.calls.find((c) => c.url.endsWith('/bridge'))
-  assert.ok(bridgeCall, 'DO 应收到 /bridge 调用')
-  assert.equal(bridgeCall.url, 'https://internal/bridge') // 绝不能是 gemini.fur0.com 拼出来的畸形地址
-  assert.equal(bridgeCall.init.headers.get('Upgrade'), 'websocket')
+test('DO：完整 OAuth 流（register→authorize 自动同意→token PKCE）', async () => {
+  const d = makeDo()
+  const REDIRECT = 'https://accounts.google.com/oauth2callback'
+  const reg = await doReq(d, '/register', { method: 'POST', body: JSON.stringify({ redirect_uris: [REDIRECT] }) })
+  assert.equal(reg.status, 201)
+  const clientId = JSON.parse(await reg.text()).client_id
+  const verifier = 'v'.repeat(64)
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
+  const challenge = Buffer.from(digest).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  const authz = await doReq(d, `/authorize?response_type=code&client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(REDIRECT)}&code_challenge=${challenge}&code_challenge_method=S256&state=st`)
+  assert.equal(authz.status, 302)
+  const code = new URL(authz.headers.get('Location')).searchParams.get('code')
+  const tok = await doReq(d, '/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', client_id: clientId, code, redirect_uri: REDIRECT, code_verifier: verifier }).toString() })
+  assert.equal(tok.status, 200)
+  assert.ok(JSON.parse(await tok.text()).access_token)
+})
+
+test('DO：authorize 校验 redirect_uri 与 PKCE，token 拒绝错配', async () => {
+  const d = makeDo()
+  const reg = await doReq(d, '/register', { method: 'POST', body: JSON.stringify({ redirect_uris: ['https://ok.test/cb'] }) })
+  const clientId = JSON.parse(await reg.text()).client_id
+  const badRedirect = await doReq(d, `/authorize?response_type=code&client_id=${encodeURIComponent(clientId)}&redirect_uri=https://evil.test&code_challenge=x&code_challenge_method=S256`)
+  assert.equal(badRedirect.status, 400)
+  const noPkce = await doReq(d, `/authorize?response_type=code&client_id=${encodeURIComponent(clientId)}&redirect_uri=https://ok.test/cb`)
+  assert.equal(JSON.parse(await noPkce.text()).error_description, 'PKCE S256 required')
+})
+
+test('DO：/mcp 无 token 401 带 WWW-Authenticate；伪造 token 401', async () => {
+  const d = makeDo()
+  const anon = await doReq(d, '/mcp', { method: 'POST', body: '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' })
+  assert.equal(anon.status, 401)
+  assert.match(anon.headers.get('WWW-Authenticate'), /resource_metadata/)
+  const forged = await doReq(d, '/mcp', { method: 'POST', headers: { Authorization: 'Bearer AAA.BBB' }, body: '{}' })
+  assert.equal(forged.status, 401)
+})
+
+test('DO：有效 token 下 initialize/tools/list 常驻应答（无需浏览器）', async () => {
+  const d = makeDo()
+  const REDIRECT = 'https://accounts.google.com/oauth2callback'
+  const reg = await doReq(d, '/register', { method: 'POST', body: JSON.stringify({ redirect_uris: [REDIRECT] }) })
+  const clientId = JSON.parse(await reg.text()).client_id
+  const verifier = 'u'.repeat(64)
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
+  const challenge = Buffer.from(digest).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  const authz = await doReq(d, `/authorize?response_type=code&client_id=${encodeURIComponent(clientId)}&redirect_uri=${REDIRECT}&code_challenge=${challenge}&code_challenge_method=S256`)
+  const code = new URL(authz.headers.get('Location')).searchParams.get('code')
+  const tok = JSON.parse(await (await doReq(d, '/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', client_id: clientId, code, redirect_uri: REDIRECT, code_verifier: verifier }).toString() })).text())
+  const auth = { Authorization: `Bearer ${tok.access_token}` }
+  const init = JSON.parse(await (await doReq(d, '/mcp', { method: 'POST', headers: auth, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } }) })).text())
+  assert.equal(init.result.protocolVersion, '2025-03-26')
+  const list = JSON.parse(await (await doReq(d, '/mcp', { method: 'POST', headers: auth, body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }) })).text())
+  assert.deepEqual(list.result.tools.map((t) => t.name), ['chatdemo_ask', 'helm_refs_search', 'helm_refs_read'])
+})
+
+test('DO：helm_refs_search 由 DO 直接读公开 JSON（浏览器离线也可）', async () => {
+  const d = makeDo()
+  const original = globalThis.fetch
+  globalThis.fetch = async () => new Response(JSON.stringify({ total: 1, docs: [{ path: 'references/native/frida.md', domain: 'native', title: 'Frida', bytes: 100, text: 'frida hook 内容' }] }), { status: 200 })
+  try {
+    const out = await d.callSearch({ query: 'frida' })
+    assert.equal(JSON.parse(out.content[0].text).hits[0].path, 'references/native/frida.md')
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('DO：chatdemo_ask 无浏览器执行器时返回业务错误（不崩）', async () => {
+  const d = makeDo()
+  const out = await d.forwardAsk({ prompt: 'x' }, 1)
+  assert.equal(out.isError, true)
+  assert.match(out.content[0].text, /浏览器执行器未在线/)
+})
+
+test('DO：签名密钥持久化，二次取用同一密钥（token 可跨调用校验）', async () => {
+  const d = makeDo()
+  const s1 = await d.secret()
+  const s2 = await d.secret()
+  assert.equal(s1, s2)
+  assert.ok(s1.length >= 32)
 })

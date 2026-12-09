@@ -480,4 +480,4 @@ export const handleHttp = async (deps: ServerDeps, req: HttpReq): Promise<HttpRe
   return textRes('Not found', 404)
 }
 
-export { FALLBACK_SYSTEM, TOOL_DEFS }
+export { FALLBACK_SYSTEM, TOOL_DEFS, handleMcpRpc }
