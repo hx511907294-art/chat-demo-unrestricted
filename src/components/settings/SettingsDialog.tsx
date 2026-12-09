@@ -1679,7 +1679,7 @@ const ChangelogSetting = () => {
   const groups: { title: TranslationKey; items: TranslationKey[] }[] = [
     {
       title: 'changelogV2754Title',
-      items: ['changelogV2754Gemini', 'changelogV2754Mcp'],
+      items: ['changelogV2754Gemini', 'changelogV2754Mcp', 'changelogV2754Tavern'],
     },
     {
       title: 'changelogV2753Title',

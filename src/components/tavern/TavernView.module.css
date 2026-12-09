@@ -477,6 +477,10 @@
 .modalCard {
   box-sizing: border-box;
   display: flex;
+  /* issue #18：作为 .modalBackdrop{display:flex} 的 flex item，只有 max-width 会
+     shrink-to-fit 塌成约 60px 竖条；补 width:100% 让其撑满可用宽度并仍受 max-width 约束。
+     Personas / Templates / Regex 等所有酒馆弹窗共用此类，一处修复全部生效。 */
+  width: 100%;
   max-width: min(760px, 94vw);
   max-height: 86vh;
   padding: 18px 20px;

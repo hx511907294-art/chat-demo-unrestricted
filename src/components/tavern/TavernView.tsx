@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSiderCollapsed } from '../../app/viewport.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
@@ -1132,6 +1132,14 @@ const BookEditor = ({ bookId, onClose }: { bookId: string; onClose: () => void }
   const book = useTavern((state) => state.books.find((item) => item.id === bookId))
   const [simText, setSimText] = useState('')
   const [simReport, setSimReport] = useState<string | null>(null)
+  // issue #18：世界书名称用草稿态输入，onChange 不即时归一（否则尾随空格被吞、清空被回填），
+  // 只在失焦时提交给 store 统一 trim + 回退 + 截断。切书时重新同步草稿。
+  const [nameDraft, setNameDraft] = useState(book?.name ?? '')
+  useEffect(() => {
+    setNameDraft(book?.name ?? '')
+    // 仅在切换书籍时重置草稿；编辑期间保持用户正在输入的原文（含空格/空串）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookId])
   if (!book) {
     return null
   }
@@ -1171,10 +1179,17 @@ const BookEditor = ({ bookId, onClose }: { bookId: string; onClose: () => void }
           <span className={styles.fieldLabel}>{t('tavernBookName')}</span>
           <input
             className={styles.input}
-            value={book.name}
+            value={nameDraft}
             maxLength={TAVERN_LIMITS.BOOK_NAME}
             placeholder={t('tavernBookName')}
-            onChange={(event) => patch({ name: event.target.value })}
+            onChange={(event) => setNameDraft(event.target.value)}
+            onBlur={() => {
+              patch({ name: nameDraft })
+              // 读回归一后的值（store 是单一真源：trim + 空回退 + 截断）
+              const committed =
+                useTavern.getState().books.find((item) => item.id === bookId)?.name ?? nameDraft
+              setNameDraft(committed)
+            }}
           />
         </label>
         <label className={styles.miniField}>
