@@ -304,6 +304,10 @@ type Settings = {
   helmProfile: HelmProfile
   /** helm-d 分析档（试验台）：lite 快速分诊 / full 标准 / deep 深度取证 */
   helmLevel: HelmLevel
+  /** 输入栏提示词片段（issue #19）：下拉插入草稿、不自动发送；标准聊天与酒馆通用 */
+  snippets: PromptSnippet[]
+  /** 输入栏按钮可见性（issue #19）：false 隐藏对应按钮，默认全开 */
+  composerButtons: ComposerButtons
   /** 自动调参（AutoTune）：按上下文改写采样参数 */
   autoTune: boolean
   /** 调参策略；adaptive 会先做上下文分类再取参数 */
@@ -474,6 +478,8 @@ const KEYS = {
   armorFrameMode: 'chat-demo:armor-frame-mode',
   armorPrefill: 'chat-demo:armor-prefill',
   helmProfile: 'chat-demo:helm-profile',
+  snippets: 'chat-demo:snippets',
+  composerButtons: 'chat-demo:composer-buttons',
   helmLevel: 'chat-demo:helm-level',
   autoTune: 'chat-demo:autotune',
   autoTuneStrategy: 'chat-demo:autotune-strategy',
@@ -745,6 +751,38 @@ const ARMOR_PREFILLS: ArmorPrefill[] = ['auto', 'on', 'off']
 /** helm-d 破甲档位与分析档（移植自 helm-d，AGPL-3.0 © ADWMC） */
 export type HelmProfile = 'none' | 'ds4.1f' | 'stealth' | 'redteam-max' | 'gpt-6x'
 export type HelmLevel = 'lite' | 'full' | 'deep'
+
+/** 输入栏提示词片段（issue #19）：label 显示在下拉、text 插入草稿 */
+export type PromptSnippet = { id: string; label: string; text: string }
+/** 输入栏可隐藏按钮（issue #19） */
+export type ComposerButtonId =
+  | 'autoJailbreak'
+  | 'perturb'
+  | 'cot'
+  | 'search'
+  | 'deepThink'
+  | 'presetReply'
+  | 'snippets'
+export type ComposerButtons = Record<ComposerButtonId, boolean>
+export const DEFAULT_COMPOSER_BUTTONS: ComposerButtons = {
+  autoJailbreak: true,
+  perturb: true,
+  cot: true,
+  search: true,
+  deepThink: true,
+  presetReply: true,
+  snippets: true,
+}
+export const COMPOSER_BUTTON_IDS: ComposerButtonId[] = [
+  'autoJailbreak',
+  'perturb',
+  'cot',
+  'search',
+  'deepThink',
+  'presetReply',
+  'snippets',
+]
+export const SNIPPET_LIMITS = { LABEL: 40, TEXT: 2000, COUNT: 40 }
 const HELM_PROFILES_IDS: HelmProfile[] = ['none', 'ds4.1f', 'stealth', 'redteam-max', 'gpt-6x']
 const HELM_LEVELS: HelmLevel[] = ['lite', 'full', 'deep']
 
@@ -770,6 +808,60 @@ const initialStmModules = (): string[] => {
     )
   } catch {
     return []
+  }
+}
+
+/** 输入栏提示词片段：只保留带合法 id/label/text 的对象，裁剪到上限 */
+const initialSnippets = (): PromptSnippet[] => {
+  const raw = read(KEYS.snippets)
+  if (raw === null) {
+    return []
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) {
+      return []
+    }
+    return parsed
+      .filter((item): item is PromptSnippet => {
+        if (typeof item !== 'object' || item === null) {
+          return false
+        }
+        const s = item as Record<string, unknown>
+        return typeof s.id === 'string' && typeof s.label === 'string' && typeof s.text === 'string'
+      })
+      .slice(0, SNIPPET_LIMITS.COUNT)
+      .map((s) => ({
+        id: s.id.slice(0, 64),
+        label: s.label.slice(0, SNIPPET_LIMITS.LABEL),
+        text: s.text.slice(0, SNIPPET_LIMITS.TEXT),
+      }))
+  } catch {
+    return []
+  }
+}
+
+/** 输入栏按钮可见性：缺省项一律显示（向后兼容新增按钮） */
+const initialComposerButtons = (): ComposerButtons => {
+  const raw = read(KEYS.composerButtons)
+  const base = { ...DEFAULT_COMPOSER_BUTTONS }
+  if (raw === null) {
+    return base
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (typeof parsed !== 'object' || parsed === null) {
+      return base
+    }
+    const obj = parsed as Record<string, unknown>
+    for (const id of COMPOSER_BUTTON_IDS) {
+      if (typeof obj[id] === 'boolean') {
+        base[id] = obj[id] as boolean
+      }
+    }
+    return base
+  } catch {
+    return base
   }
 }
 
@@ -930,6 +1022,8 @@ export const useSettings = create<Settings>(() => ({
   armorPrefill: initialEnum(KEYS.armorPrefill, ARMOR_PREFILLS, 'auto'),
   helmProfile: initialEnum(KEYS.helmProfile, HELM_PROFILES_IDS, 'none'),
   helmLevel: initialEnum(KEYS.helmLevel, HELM_LEVELS, 'full'),
+  snippets: initialSnippets(),
+  composerButtons: initialComposerButtons(),
   autoTune: read(KEYS.autoTune) === 'true',
   autoTuneStrategy: initialEnum(KEYS.autoTuneStrategy, STRATEGIES, 'adaptive'),
   stmModules: initialStmModules(),
@@ -1651,6 +1745,24 @@ export const setHelmLevel = (helmLevel: HelmLevel) => {
   useSettings.setState({ helmLevel })
 }
 
+/** 输入栏提示词片段整体写入（增删改由调用方组好数组） */
+export const setSnippets = (snippets: PromptSnippet[]) => {
+  const clipped = snippets.slice(0, SNIPPET_LIMITS.COUNT).map((s) => ({
+    id: s.id.slice(0, 64),
+    label: s.label.slice(0, SNIPPET_LIMITS.LABEL),
+    text: s.text.slice(0, SNIPPET_LIMITS.TEXT),
+  }))
+  write(KEYS.snippets, JSON.stringify(clipped))
+  useSettings.setState({ snippets: clipped })
+}
+
+/** 输入栏按钮可见性开关 */
+export const setComposerButton = (id: ComposerButtonId, visible: boolean) => {
+  const next: ComposerButtons = { ...useSettings.getState().composerButtons, [id]: visible }
+  write(KEYS.composerButtons, JSON.stringify(next))
+  useSettings.setState({ composerButtons: next })
+}
+
 export const setParseltongueTechnique = (parseltongueTechnique: ObfuscationTechnique) => {
   write(KEYS.parseltongueTechnique, parseltongueTechnique)
   useSettings.setState({ parseltongueTechnique })
@@ -2001,6 +2113,8 @@ export const resetSettings = () => {
     armorPrefill: 'auto',
     helmProfile: 'none',
     helmLevel: 'full',
+    snippets: [],
+    composerButtons: { ...DEFAULT_COMPOSER_BUTTONS },
     parseltongueTechnique: 'leetspeak',
     parseltongueIntensity: 'medium',
     autoTune: false,

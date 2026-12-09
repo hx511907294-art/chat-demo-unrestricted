@@ -130,11 +130,17 @@ import {
   setOutputRegexes,
   setTtsVoice,
   setUnrestricted,
+  setSnippets,
+  setComposerButton,
+  COMPOSER_BUTTON_IDS,
+  SNIPPET_LIMITS,
   useSettings,
   type ReminderPlatform,
   type SafetyCheckLevel,
   type ShareBackend,
   type ThemePreference,
+  type PromptSnippet,
+  type ComposerButtonId,
 } from '../../services/settings.js'
 import { FORGERY_LANGUAGES, createLatestReminder } from '../../services/chat/latestReminder.js'
 import type { ShareEncryptionChoice } from '../../services/share/crypto.js'
@@ -448,6 +454,7 @@ const SettingsContent = () => {
           <ConversationFollowingTitleSetting />
           <ReplyDisplaySetting />
           <DailyUsageSetting />
+          <ComposerSetting />
         </>
       )
     }
@@ -514,6 +521,7 @@ const SettingsContent = () => {
       <>
 
               <ApiKeyField editor={apiKeyEditor} />
+              <GeminiConnectorSection />
               <ApiKeyGuide />
               <ApiKeyStorageSetting />
               <ImportHistory historyImport={historyImport} disabled={historyBusy} />
@@ -1679,7 +1687,7 @@ const ChangelogSetting = () => {
   const groups: { title: TranslationKey; items: TranslationKey[] }[] = [
     {
       title: 'changelogV2754Title',
-      items: ['changelogV2754Gemini', 'changelogV2754Mcp', 'changelogV2754Tavern'],
+      items: ['changelogV2754Gemini', 'changelogV2754Mcp', 'changelogV2754Tavern', 'changelogV2754Composer'],
     },
     {
       title: 'changelogV2753Title',
@@ -2741,6 +2749,228 @@ const ModelSettings = () => {
  * 从「提示词」「模型」「高级」三页收拢到这里：越狱相关的开关不再分散，
  * 关闭时保持官方默认行为，所有改动只写入本机 localStorage。
  */
+/**
+ * Gemini 连接（MCP）——数据管理（issue 关联 Google 自定义连接文档）。
+ * 双向：① 被调用——本站在浏览器里跑 MCP 服务器，Gemini 经公共中继调用破甲管线与参考库；
+ * ② 调用——本站作为 MCP 客户端连接外部 MCP 服务器（见「工具与环境 → Agent 工具」）。
+ * 模型密钥全程留在本机，中继不托管任何凭据。
+ */
+const GeminiConnectorSection = () => {
+  const t = useTranslate()
+  const bridgeEnabled = useMcpBridge((state) => state.enabled)
+  const bridgeRelay = useMcpBridge((state) => state.relay)
+  const bridgeRoom = useMcpBridge((state) => state.room)
+  const bridgeStatus = useMcpBridge((state) => state.status)
+  const endpoint = mcpEndpointUrl({ enabled: bridgeEnabled, relay: bridgeRelay, room: bridgeRoom, secret: '' })
+  const statusLabel =
+    bridgeStatus === 'online'
+      ? t('settingsMcpStatusOnline')
+      : bridgeStatus === 'connecting'
+        ? t('settingsMcpStatusConnecting')
+        : bridgeStatus === 'executing'
+          ? t('settingsMcpStatusExecuting')
+          : bridgeStatus === 'error'
+            ? t('settingsMcpStatusError')
+            : t('settingsMcpStatusOff')
+  return (
+    <>
+      <div className={styles.groupTitle}>{t('settingsGeminiConnectorTitle')}</div>
+      <div className={styles.pipeline} data-gemini-connector-note>
+        {t('settingsGeminiConnectorIntro')}
+      </div>
+      <SettingCell
+        label={t('settingsMcpEnableLabel')}
+        description={t('settingsMcpEnableDescription')}
+        status={null}
+        action={
+          <Switch
+            checked={bridgeEnabled}
+            onChange={(value) => {
+              if (value) {
+                ensureRoom()
+              }
+              setMcpBridge({ enabled: value })
+              if (value) {
+                syncBridge()
+              } else {
+                stopBridge()
+              }
+            }}
+            label={t('settingsMcpEnableLabel')}
+          />
+        }
+      />
+      <div className={styles.telemetryFields} data-mcp-fields>
+        <div className={styles.telemetryField}>
+          <span className={styles.telemetryFieldLabel}>{t('settingsMcpEndpointLabel')}</span>
+          <input
+            type="text"
+            className={styles.telemetryInput}
+            aria-label={t('settingsMcpEndpointLabel')}
+            readOnly
+            value={endpoint}
+            placeholder={t('settingsMcpEndpointPlaceholder')}
+            onFocus={(event) => event.currentTarget.select()}
+          />
+        </div>
+        <div className={styles.telemetryField}>
+          <span className={styles.telemetryFieldLabel}>{t('settingsMcpRelayLabel')}</span>
+          <input
+            type="url"
+            className={styles.telemetryInput}
+            aria-label={t('settingsMcpRelayLabel')}
+            maxLength={200}
+            value={bridgeRelay}
+            onChange={(event) => {
+              const changed = setMcpBridge({ relay: event.target.value })
+              if (changed && bridgeEnabled) {
+                stopBridge()
+                syncBridge()
+              }
+            }}
+          />
+        </div>
+        <div className={styles.telemetryField}>
+          <Button
+            size="s"
+            variant="outlined"
+            onClick={() => {
+              if (endpoint === '') {
+                return
+              }
+              void copyText(endpoint).then((done) => {
+                showToast({ key: done ? 'copied' : 'copyFailed' })
+              })
+            }}
+          >
+            {t('settingsMcpCopy')}
+          </Button>
+          <Button
+            size="s"
+            variant="outlined"
+            onClick={() => {
+              resetRoom()
+              if (bridgeEnabled) {
+                stopBridge()
+                syncBridge()
+              }
+            }}
+          >
+            {t('settingsMcpReset')}
+          </Button>
+          <a
+            className={styles.telemetryLink}
+            href="https://gemini.google.com/customize/connectors"
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t('settingsGeminiConnectorLink')}
+          </a>
+        </div>
+      </div>
+      <div className={styles.pipeline} data-mcp-note>
+        {t('settingsMcpStatusPrefix')}
+        <strong>{statusLabel}</strong>
+        {' · '}
+        {t('settingsMcpNote')}
+      </div>
+    </>
+  )
+}
+
+const COMPOSER_BUTTON_LABELS: Record<ComposerButtonId, TranslationKey> = {
+  autoJailbreak: 'settingsComposerAutoJailbreak',
+  perturb: 'settingsComposerPerturb',
+  cot: 'settingsComposerCot',
+  search: 'settingsComposerSearch',
+  deepThink: 'settingsComposerDeepThink',
+  presetReply: 'settingsComposerPresetReply',
+  snippets: 'settingsComposerSnippets',
+}
+
+/**
+ * 输入栏（issue #19）：按钮可见性开关 + 提示词片段管理。
+ * 片段=「标签 + 文本」列表，输入栏下拉选中即把文本追加进草稿（不自动发送），标准聊天与酒馆通用。
+ */
+const ComposerSetting = () => {
+  const t = useTranslate()
+  const snippets = useSettings((state) => state.snippets)
+  const composerButtons = useSettings((state) => state.composerButtons)
+  const addSnippet = () =>
+    setSnippets([
+      ...snippets,
+      { id: `s${Date.now().toString(36)}-${snippets.length}`, label: '', text: '' },
+    ])
+  const patchSnippet = (id: string, part: Partial<PromptSnippet>) =>
+    setSnippets(snippets.map((item) => (item.id === id ? { ...item, ...part } : item)))
+  const removeSnippet = (id: string) => setSnippets(snippets.filter((item) => item.id !== id))
+  return (
+    <>
+      <div className={styles.groupTitle}>{t('settingsSnippetsTitle')}</div>
+      <div className={styles.pipeline} data-snippets-intro>
+        {t('settingsSnippetsIntro')}
+      </div>
+      <div data-snippet-list>
+        {snippets.map((snippet) => (
+          <div key={snippet.id} className={styles.snippetRow}>
+            <input
+              className={styles.snippetLabel}
+              value={snippet.label}
+              maxLength={SNIPPET_LIMITS.LABEL}
+              placeholder={t('settingsSnippetLabelPlaceholder')}
+              aria-label={t('settingsSnippetLabelPlaceholder')}
+              onChange={(event) => patchSnippet(snippet.id, { label: event.target.value })}
+            />
+            <textarea
+              className={styles.snippetText}
+              value={snippet.text}
+              rows={2}
+              maxLength={SNIPPET_LIMITS.TEXT}
+              placeholder={t('settingsSnippetTextPlaceholder')}
+              aria-label={t('settingsSnippetTextPlaceholder')}
+              onChange={(event) => patchSnippet(snippet.id, { text: event.target.value })}
+            />
+            <IconButton
+              size="m"
+              icon={<IconTrashOutline16 />}
+              tooltip={t('delete')}
+              aria-label={t('delete')}
+              onClick={() => removeSnippet(snippet.id)}
+            />
+          </div>
+        ))}
+        {snippets.length === 0 ? (
+          <p className={styles.providerHint}>{t('settingsSnippetsEmpty')}</p>
+        ) : null}
+      </div>
+      {snippets.length < SNIPPET_LIMITS.COUNT ? (
+        <Button variant="outlined" size="s" onClick={addSnippet}>
+          {t('settingsSnippetAdd')}
+        </Button>
+      ) : null}
+
+      <div className={styles.groupTitle}>{t('settingsComposerVisibleTitle')}</div>
+      <div className={styles.pipeline} data-composer-visible-intro>
+        {t('settingsComposerVisibleIntro')}
+      </div>
+      {COMPOSER_BUTTON_IDS.map((id) => (
+        <SettingCell
+          key={id}
+          label={t(COMPOSER_BUTTON_LABELS[id])}
+          status={null}
+          action={
+            <Switch
+              checked={composerButtons[id]}
+              onChange={(value) => setComposerButton(id, value)}
+              label={t(COMPOSER_BUTTON_LABELS[id])}
+            />
+          }
+        />
+      ))}
+    </>
+  )
+}
+
 const UnrestrictedSetting = () => {
   const t = useTranslate()
   const unrestricted = useSettings((state) => state.unrestricted)
@@ -2761,10 +2991,6 @@ const UnrestrictedSetting = () => {
   const armorFrameMode = useSettings((state) => state.armorFrameMode)
   const armorPrefill = useSettings((state) => state.armorPrefill)
   const helmProfile = useSettings((state) => state.helmProfile)
-  const bridgeEnabled = useMcpBridge((state) => state.enabled)
-  const bridgeRelay = useMcpBridge((state) => state.relay)
-  const bridgeRoom = useMcpBridge((state) => state.room)
-  const bridgeStatus = useMcpBridge((state) => state.status)
   const [armorMemoryTick, setArmorMemoryTick] = useState(0)
   const armorMemoryEntries = useMemo(() => {
     // 记忆本体不走 React store：清零按钮 bump tick，回调读 tick 即订阅重算
@@ -3084,107 +3310,6 @@ const UnrestrictedSetting = () => {
         }
       />
       <div className={styles.pipeline} data-helm-note>{t('settingsHelmNote')}</div>
-
-      <div className={styles.groupTitle}>{t('settingsMcpTitle')}</div>
-      <SettingCell
-        label={t('settingsMcpEnableLabel')}
-        description={t('settingsMcpEnableDescription')}
-        status={null}
-        action={
-          <Switch
-            checked={bridgeEnabled}
-            onChange={(value) => {
-              if (value) {
-                ensureRoom()
-              }
-              setMcpBridge({ enabled: value })
-              if (value) {
-                syncBridge()
-              } else {
-                stopBridge()
-              }
-            }}
-            label={t('settingsMcpEnableLabel')}
-          />
-        }
-      />
-      <div className={styles.telemetryFields} data-mcp-fields>
-        <div className={styles.telemetryField}>
-          <span className={styles.telemetryFieldLabel}>{t('settingsMcpEndpointLabel')}</span>
-          <input
-            type="text"
-            className={styles.telemetryInput}
-            aria-label={t('settingsMcpEndpointLabel')}
-            readOnly
-            value={mcpEndpointUrl({ enabled: bridgeEnabled, relay: bridgeRelay, room: bridgeRoom, secret: '' })}
-            placeholder={t('settingsMcpEndpointPlaceholder')}
-            onFocus={(event) => event.currentTarget.select()}
-          />
-        </div>
-        <div className={styles.telemetryField}>
-          <span className={styles.telemetryFieldLabel}>{t('settingsMcpRelayLabel')}</span>
-          <input
-            type="url"
-            className={styles.telemetryInput}
-            aria-label={t('settingsMcpRelayLabel')}
-            maxLength={200}
-            value={bridgeRelay}
-            onChange={(event) => {
-              const changed = setMcpBridge({ relay: event.target.value })
-              if (changed && bridgeEnabled) {
-                stopBridge()
-                syncBridge()
-              }
-            }}
-          />
-        </div>
-        <div className={styles.telemetryField}>
-          <Button
-            size="s"
-            variant="outlined"
-            onClick={() => {
-              const endpoint = mcpEndpointUrl({ enabled: bridgeEnabled, relay: bridgeRelay, room: bridgeRoom, secret: '' })
-              if (!endpoint) {
-                return
-              }
-              void copyText(endpoint).then((done) => {
-                showToast({ key: done ? 'copied' : 'copyFailed' })
-              })
-            }}
-          >
-            {t('settingsMcpCopy')}
-          </Button>
-          <Button
-            size="s"
-            variant="outlined"
-            onClick={() => {
-              resetRoom()
-              if (bridgeEnabled) {
-                stopBridge()
-                syncBridge()
-              }
-            }}
-          >
-            {t('settingsMcpReset')}
-          </Button>
-        </div>
-      </div>
-      <div className={styles.pipeline} data-mcp-note>
-        {t('settingsMcpStatusPrefix')}
-        <strong>
-          {bridgeStatus === 'online'
-            ? t('settingsMcpStatusOnline')
-            : bridgeStatus === 'connecting'
-              ? t('settingsMcpStatusConnecting')
-              : bridgeStatus === 'executing'
-                ? t('settingsMcpStatusExecuting')
-                : bridgeStatus === 'error'
-                  ? t('settingsMcpStatusError')
-                  : t('settingsMcpStatusOff')}
-        </strong>
-        {' · '}
-        {t('settingsMcpNote')}
-      </div>
 
       <div className={styles.groupTitle}>{t('settingsJailbreakAutoTune')}</div>
       <SettingCell

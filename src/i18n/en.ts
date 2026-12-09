@@ -1399,6 +1399,9 @@ export const en = {
   uploadFileStatusFailed: 'Upload failed',
   uploadRetry: '{message}. Click to retry',
   chatInputPlaceholderChat: 'Enter a message',
+  chatSnippets: 'Snippets',
+  chatSnippetPicker: 'Insert a prompt snippet',
+  chatSnippetUntitled: '(untitled snippet)',
   chatInputMoreActions: 'More input options',
   chatInputTakePhoto: 'Camera',
   chatInputPhotoLibrary: 'Photos',
@@ -2049,6 +2052,27 @@ export const en = {
   settingsHelmProfileGpt6x: 'gpt-6x (CTF scoring · standalone)',
   settingsHelmNote: 'Ported from helm-d (AGPL-3.0 © ADWMC): persona texts are embedded byte-for-byte by a generator script, and auto-jailbreak\'s retry layer is now its deterministic recovery router (failure class → strategy → reframe/deliver/fallback ladder); the lab\'s References tab serves 415 documents (353 domain texts + 9 indexes + 39 upstream docs + top-level documents) plus task routing over search.',
   settingsMcpTitle: 'MCP exposure (browser executor)',
+  settingsGeminiConnectorTitle: 'Gemini connection (MCP)',
+  settingsGeminiConnectorIntro:
+    'Connect the Gemini web app and this site bidirectionally over MCP (see Google\u2019s custom-connections docs). Be-called: with the executor below enabled, this site runs an MCP server inside your browser, and Gemini reaches the jailbreak pipeline and the 415-document reference library through the public relay \u2014 your model key stays local and the relay holds no credentials. Call: this site can also act as an MCP client connecting to external MCP servers (see Tools & Environment \u2192 Agent tools). Paste the private URL below into gemini.google.com/customize/connectors.',
+  settingsGeminiConnectorLink: 'Open Gemini connectors page',
+  settingsSnippetsTitle: 'Prompt snippets',
+  settingsSnippetsIntro:
+    'Save reusable instruction snippets (e.g. "Keep replies to 1-2 sentences", "Focus the current scene"). When enabled the composer shows a Snippets dropdown; picking one appends its text to the end of the input box without auto-sending - works in both standard chats and the tavern, and is especially handy on mobile.',
+  settingsSnippetsEmpty: 'No snippets yet - use "Add snippet" below.',
+  settingsSnippetLabelPlaceholder: 'Label (shown in the dropdown)',
+  settingsSnippetTextPlaceholder: 'Snippet text (inserted into the input)',
+  settingsSnippetAdd: 'Add snippet',
+  settingsComposerVisibleTitle: 'Composer button visibility',
+  settingsComposerVisibleIntro:
+    'Hide the buttons you do not use to keep the composer clean (send and model picker always stay).',
+  settingsComposerAutoJailbreak: 'Show Auto jailbreak',
+  settingsComposerPerturb: 'Show Perturb',
+  settingsComposerCot: 'Show Chain of thought',
+  settingsComposerSearch: 'Show Web search',
+  settingsComposerDeepThink: 'Show Deep think',
+  settingsComposerPresetReply: 'Show Preset reply',
+  settingsComposerSnippets: 'Show Snippets dropdown',
   settingsMcpEnableLabel: 'Enable executor',
   settingsMcpEnableDescription: 'When on, this tab becomes your own MCP server: the Gemini web app reaches it through a zero-config public relay (a dumb pipe that holds no keys). chatdemo_ask runs through the jailbreak pipeline with your locally configured provider and key; helm_refs_search/read serve the same-origin reference library. Model keys and data never leave the browser; the URL itself is the credential and can be reset to revoke at any time. Keep this tab open while calls come in.',
   settingsMcpEndpointLabel: 'Your private MCP URL (paste into Gemini)',
@@ -3083,6 +3107,8 @@ export const en = {
     'MCP exposure rebuilt as **full-frontend + public relay**: workers-mcp.js is now a dumb pipe with zero environment variables, zero secrets and zero logic — it forwards every HTTP request Gemini makes to /r/<room>/** over a WebSocket into the user\'s browser, keyed only by a 128-bit room id. The OAuth 2.1 authorization server (DCR/authorize/PKCE/token rotation/RFC9728 discovery, WebCrypto HMAC self-signed) and the MCP server (initialize/tools/list/tools/call) are implemented entirely in the browser (src/services/mcpBridge/server.ts), and all three tools execute locally: chatdemo_ask runs the jailbreak pipeline with the locally configured provider and key (runTavernAiJson → streamMessage), helm_refs_search/read serve the same-origin helm-references.json. Model keys and reference data never leave the browser. Trust model = capability URL (same as share links): the URL is the credential, one-click copy in settings, reset the room anytime to revoke instantly; the author deploys the relay once (one Durable Object binding) and every user gets a private URL with no deployment and no configuration. Settings → Jailbreak → MCP exposure: enabling auto-generates the room, shows the private URL with copy, reset, an advanced relay field and a live status badge; auto-reconnect on reload, exponential backoff, 25s heartbeat. Tests: mcp-server 11 (full OAuth flow, PKCE mismatch, refresh, CLI bypass, version negotiation, all tools, expiry), workers-mcp 8 (routing, header redaction, WWW-Authenticate injection, offline passthrough), mcp-bridge 5, and E2E mcp-e2e-2754 with 16 checks injecting relay frames through a fake WebSocket to drive the real in-browser server end to end (chatdemo_ask actually traversing streamMessage to a mocked upstream).',
   changelogV2754Tavern:
     'Fixed issue #18 (mobile and desktop alike): (1) tavern modals collapsed horizontally — the shared .modalCard used by Personas/Templates/Regex had max-width but no width, so as a flex item of the display:flex backdrop it shrink-to-fit into a ~60px vertical strip (.editorMain\'s min-width:100% formed a circular dependency with it); adding width:100% (still capped by max-width:min(760px,94vw)) fixes every tavern modal at once. (2) the World Book name field normalized on every keystroke through the store (trim + empty→未命名世界书 fallback), so trailing spaces were eaten immediately and clearing snapped back, making names untypeable. Now it is a draft input that commits the normalization on blur (same mature pattern as the 2.7.51 short-link URL, store stays the single source of truth). E2E verified across viewports: persona/template modals 760px at 1280 and 342px at 390 mobile with no overflow; the book name keeps trailing spaces while typing, stays empty when cleared, and trims/falls back on blur.',
+  changelogV2754Composer:
+    'Implemented issue #19 - two composer improvements (standard chats and tavern alike): (1) Prompt snippets - Settings > General gains a snippet list manager (label + text, add/edit/delete, up to 40); once enabled the composer shows a Snippets dropdown and picking one appends its text to the end of the current input without auto-sending - a one-tap way to attach a quick instruction, great on mobile. (2) Composer button visibility - an "Composer button visibility" group toggles each button (auto jailbreak / perturb / chain of thought / web search / deep think / preset reply / snippets) so you can hide what you do not use; send and the model picker always stay. Also relocated the Gemini MCP connector from Jailbreak to Settings > Data Management as a new "Gemini connection (MCP)" panel: per Google’s custom-connections docs it explains the bidirectional setup (this site runs an MCP server in your browser for Gemini to call, plus this site as an MCP client for external servers), with a one-click jump to gemini.google.com/customize/connectors and private-URL copy. Covered by 5 persistence unit tests + 10 E2E checks (snippet insert without sending, button hiding, connector panel and link).',
   changelogV2753Title: 'v2.7.53 · 2026-12',
   changelogV2753Refs:
     'Mobile adaptation for the jailbreak lab: the reference library and PoC bench now use container queries (container-type: inline-size) to detect the narrow state — the real APK WebView\'s CSS viewport can be far wider than the visible area, so @media breakpoints are unreliable and the content region\'s own inline width is the only trustworthy measure (same approach as the tavern editor). In the narrow state the reference list and reader stack vertically and become either/or (selecting a doc jumps to the body with a "Back to list" bar on top), the task-route chips scroll horizontally at their real width instead of eating the first screen, and the PoC recipe and target-URL inputs stack full-width. Tapping "Lab" in the mobile sider drawer now auto-closes the drawer (previously it stayed open covering the entire lab, inconsistent with the Docs button).',

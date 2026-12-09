@@ -2033,3 +2033,10 @@ if (toolUse) { ... } else {
 - **酒馆弹窗横向塌缩（Personas/Templates/Regex 通用）**：`.modalCard` 作为 `.modalBackdrop{display:flex}` 的 flex 子项，只有 `max-width: min(760px, 94vw)` 而无 `width`，触发 shrink-to-fit——加上内部 `.editorMain{min-width:100%}`（为对抗 inline-size containment 塌陷而钉的宽度）与 modalCard 的 auto 宽度形成**循环依赖**，弹窗塌成约 60px 竖条（桌面端也复现）。修复：`.modalCard` 补 `width: 100%`（仍受 max-width 约束），一处修复全部酒馆弹窗。
 - **世界书「书名」即时归一 bug**：输入框 `onChange → patch → upsertBook → normalizeBookInput → trimStr(name).trim() || '未命名世界书'`——每次按键都走 store 归一，导致（a）尾随空格被即时吞掉，无法输入带空格的书名；（b）清空后被即时回填「未命名世界书」，无法先清空再输入。修复：改为**草稿态输入**（`nameDraft` 本地 state，onChange 只更新草稿、切书时同步），失焦才 `patch` 提交并读回归一后的值——store 仍是单一真源，与 2.7.51 短链地址输入框同款成熟方案。
 - **验证**：E2E issue18 桌面 1280（人设/模板弹窗宽 760px、书名打字中尾随空格保留/清空保持空/失焦裁空格/空回退）+ 手机 390（弹窗宽 342px 无横向溢出）双视口 7+3 项全绿；`node --test` 989 / lint / tsc / build 通过。
+
+### 3.102 issue #19 输入栏片段与按钮可见性 + Gemini 连接器面板（2.7.54）
+
+- **提示词片段（issue #19 之一）**：`settings.ts` 新增 `snippets: PromptSnippet[]`（`{id,label,text}`，localStorage `chat-demo:snippets`，`initialSnippets` 容错解析 + 裁剪 label/text/count 上限 40）。设置 → 通用设置新增 `ComposerSetting` 的片段管理器（名称 input + 文本 textarea + 删除 + 新建）。输入栏 `advanced` 组加一个原生 `<select>` 片段下拉（套用 `.toggle` 外观、`appearance:none`），选中即 `insertSnippet` 把文本按分隔规则追加到草稿末尾、聚焦并把光标移到末尾、**不自动发送**。标准聊天与酒馆共用同一 ChatInput，故两处通吃。
+- **输入栏按钮可见性（issue #19 之二）**：`composerButtons: Record<ComposerButtonId, boolean>`（localStorage `chat-demo:composer-buttons`，缺省一律显示，向后兼容新增按钮）。`ComposerSetting` 逐个 Switch（自动越狱/扰动/思维链/智能搜索/深度思考/预设回答/片段），ChatInput 里 `jailbreakToggle`/`parseltongueToggle`/`advanced` 各按钮按位 gate（关闭即渲染 null）。发送与模型选择不受开关控制、始终保留。
+- **Gemini 连接器面板**：把原「破甲 → MCP 暴露」整块抽出为自包含组件 `GeminiConnectorSection`，迁到设置 → 数据管理（ApiKeyField 之后），按 [Google 自定义连接文档](https://support.google.com/gemini/answer/17209137) 增加双向说明（被调用：浏览器内 MCP 服务器供 Gemini 经公共中继调用；调用：本站作为 MCP 客户端连外部 MCP，指向 Agent 工具）+ 一键跳转 `https://gemini.google.com/customize/connectors` 链接。控件（开关/专属地址/复制/重置/中继/状态徽章）不变，store 单一真源。
+- **验证**：`node --test` 994（composer-snippets 5：setSnippets 裁剪/畸形忽略/setComposerButton 单项/resetSettings 恢复/DEFAULT 覆盖全部 id）；E2E issue19 10/10（数据管理连接器说明+端点字段+链接 href、片段新建、下拉出现、插入文本且不发送、关闭智能搜索后按钮隐藏、片段下拉仍在、零页面错误）。

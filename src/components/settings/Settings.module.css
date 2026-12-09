@@ -1167,6 +1167,52 @@
   gap: 8px 12px;
 }
 
+.telemetryLink {
+  color: var(--dsw-alias-brand-text);
+  font-size: 13px;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+/* issue #19：提示词片段编辑行——名称 + 文本 + 删除 */
+.snippetRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.snippetLabel {
+  box-sizing: border-box;
+  flex: 0 0 180px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background-color: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+}
+
+.snippetText {
+  box-sizing: border-box;
+  flex: 1 1 240px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background-color: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+
 .telemetryFieldLabel {
   flex: 0 0 92px;
   color: var(--dsw-alias-label-secondary);

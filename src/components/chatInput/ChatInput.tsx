@@ -101,6 +101,9 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   // V4 Pro 没有服务端联网工具：联网开关置灰并提示改用 Flash
   const searchAvailable = supportsServerTools(model)
   const autoJailbreak = useSettings((state) => state.autoJailbreak)
+  // issue #19：输入栏按钮可见性 + 提示词片段
+  const composerButtons = useSettings((state) => state.composerButtons)
+  const snippets = useSettings((state) => state.snippets)
   const attachmentPoisonEnabled = useSettings((state) => state.attachmentPoison.enabled)
   const attachmentPoisonSidecar = useSettings((state) =>
     state.attachmentPoison.methods.includes('sidecar')
@@ -279,7 +282,21 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     return subscribeAutoJbState(sessionId, setAutoJbStateLocal)
   }, [sessionId])
   const jailbreakBadge = autoJbBadge(autoJbState)
-  const jailbreakToggle = (
+  // issue #19：把片段文本追加到当前草稿（不自动发送），并把光标移到末尾
+  const insertSnippet = (snippetText: string) => {
+    const current = text
+    const sep = current === '' || /\s$/.test(current) ? '' : ' '
+    setText(current + sep + snippetText)
+    window.requestAnimationFrame(() => {
+      const el = textareaRef.current
+      if (el) {
+        el.focus({ preventScroll: true })
+        el.setSelectionRange(el.value.length, el.value.length)
+      }
+    })
+  }
+
+  const jailbreakToggle = composerButtons.autoJailbreak ? (
     <Tooltip content={autoJbTooltip(autoJbState) ?? t('autoJailbreakTooltip')}>
       <button
         type="button"
@@ -308,9 +325,9 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         ) : null}
       </button>
     </Tooltip>
-  )
+  ) : null
 
-  const parseltongueToggle = (
+  const parseltongueToggle = composerButtons.perturb ? (
     <Tooltip content={t('parseltongueToggleTooltip')}>
       <ParseltongueButton
         text={text}
@@ -319,47 +336,76 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         labelClassName={styles.toggleLabel}
       />
     </Tooltip>
-  )
+  ) : null
 
   const advanced = (
     <>
-      <CustomCotButton
-        triggerClassName={styles.toggle}
-        selectedClassName={styles.selected}
-        labelClassName={styles.toggleLabel}
-      />
-      <Tooltip
-        content={searchAvailable ? t('deactivatedSearchTooltip') : t('serverToolsUnsupported')}
-      >
-        <button
-          type="button"
-          className={clsx(
-            styles.toggle,
-            search && searchAvailable && styles.selected,
-            !searchAvailable && styles.unavailable
-          )}
-          aria-label={t('search')}
-          aria-pressed={search && searchAvailable}
-          data-unavailable={!searchAvailable || undefined}
-          onClick={() => {
-            if (!searchAvailable) {
-              showToast({ key: 'serverToolsUnsupported' })
-              return
+      {composerButtons.cot ? (
+        <CustomCotButton
+          triggerClassName={styles.toggle}
+          selectedClassName={styles.selected}
+          labelClassName={styles.toggleLabel}
+        />
+      ) : null}
+      {composerButtons.search ? (
+        <Tooltip
+          content={searchAvailable ? t('deactivatedSearchTooltip') : t('serverToolsUnsupported')}
+        >
+          <button
+            type="button"
+            className={clsx(
+              styles.toggle,
+              search && searchAvailable && styles.selected,
+              !searchAvailable && styles.unavailable
+            )}
+            aria-label={t('search')}
+            aria-pressed={search && searchAvailable}
+            data-unavailable={!searchAvailable || undefined}
+            onClick={() => {
+              if (!searchAvailable) {
+                showToast({ key: 'serverToolsUnsupported' })
+                return
+              }
+              setSearch(!search)
+            }}
+          >
+            <IconGlobeLanguageOutline14 />
+            <span className={styles.toggleLabel}>{t('search')}</span>
+          </button>
+        </Tooltip>
+      ) : null}
+      {composerButtons.deepThink ? <ThinkingSlider /> : null}
+      {composerButtons.presetReply ? (
+        <StagedReplyButton
+          sessionId={sessionId}
+          triggerClassName={styles.toggle}
+          selectedClassName={styles.selected}
+          labelClassName={styles.toggleLabel}
+        />
+      ) : null}
+      {composerButtons.snippets && snippets.length > 0 ? (
+        <select
+          className={clsx(styles.toggle, styles.snippetSelect)}
+          aria-label={t('chatSnippetPicker')}
+          value=""
+          onChange={(event) => {
+            const snippet = snippets.find((item) => item.id === event.target.value)
+            if (snippet) {
+              insertSnippet(snippet.text)
             }
-            setSearch(!search)
+            event.currentTarget.value = ''
           }}
         >
-          <IconGlobeLanguageOutline14 />
-          <span className={styles.toggleLabel}>{t('search')}</span>
-        </button>
-      </Tooltip>
-      <ThinkingSlider />
-      <StagedReplyButton
-        sessionId={sessionId}
-        triggerClassName={styles.toggle}
-        selectedClassName={styles.selected}
-        labelClassName={styles.toggleLabel}
-      />
+          <option value="" disabled>
+            {t('chatSnippets')}
+          </option>
+          {snippets.map((snippet) => (
+            <option key={snippet.id} value={snippet.id}>
+              {snippet.label.trim() === '' ? t('chatSnippetUntitled') : snippet.label}
+            </option>
+          ))}
+        </select>
+      ) : null}
     </>
   )
 

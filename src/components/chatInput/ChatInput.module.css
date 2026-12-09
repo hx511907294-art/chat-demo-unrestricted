@@ -266,6 +266,12 @@
   display: none;
 }
 
+/* issue #19：提示词片段下拉——套用 .toggle 外观，去掉原生 select 箭头 */
+.snippetSelect {
+  appearance: none;
+  -webkit-appearance: none;
+}
+
 .toggle {
   display: inline-flex;
   flex-shrink: 0;
