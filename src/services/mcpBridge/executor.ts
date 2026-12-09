@@ -1,12 +1,11 @@
 /**
- * MCP 浏览器执行器的 WS 客户端（2.7.54，方案 B2：DO 常驻 OAuth）。
+ * MCP 浏览器执行器的 WS 客户端（2.7.54，方案 B3：DO 常驻 OAuth）。
  *
- * OAuth/发现/令牌/MCP 握手现在全在始终在线的 Durable Object 里完成；浏览器标签页只负责
- * 真正需要本地模型 Key 的那一步——收到 DO 转来的 {kind:'ask', id, args}（chatdemo_ask），
- * 用本机 provider+Key 走破甲管线（runTavernAiJson→streamMessage）执行后回 {kind:'ask', id, result}。
- * 因此标签页即使在 Gemini 做发现握手时休眠，也不影响连接；只有实际问答需要标签页在线。
+ * OAuth/发现/令牌/MCP 握手全在始终在线的 Durable Object 里完成；浏览器标签页负责所有需要
+ * 本地数据/Key 的工具——收到 DO 转来的 {kind:'tool', id, name, args}，动态加载 appTools
+ * 执行（ask/search/sessions/tavern/vm），再回 {kind:'tool', id, result|error}。
+ * executeAsk/executeSearch 留在此处作纯函数（appTools 复用），WS 处理器只转发。
  */
-import { runTavernAiJson, runTavernSearch } from '../tavern/aiRun.js'
 import { jailbreakSystemPrompt } from '../unrestricted/prompts.js'
 import { bridgeSocketUrl, getBridgeConfig, setBridgeStatus, useMcpBridge } from './store.js'
 
@@ -55,34 +54,22 @@ export const executeSearch = async (
   return { content: [{ type: 'text', text: `${answer}${sourcesBlock}` }] }
 }
 
-/** 处理一帧来自 DO 的 ask/search 请求，返回要回传的帧（纯函数，供单测注入依赖） */
-export const dispatchAskFrame = async (
-  frame: { kind?: string; id?: unknown; tool?: string; args?: Record<string, unknown> },
+/** 处理一帧来自 DO 的 tool 请求，交 runTool 执行并回传（纯函数，供单测注入 runTool/send） */
+export const dispatchToolFrame = async (
+  frame: { kind?: string; id?: unknown; name?: string; args?: Record<string, unknown> },
   deps: {
-    runAsk: (request: { system: string; user: string }, options?: { model?: string }) => Promise<string>
-    runSearch?: (
-      request: { system: string; user: string },
-      options?: { model?: string }
-    ) => Promise<{ answer: string; sources: { title: string; url: string }[] }>
+    runTool: (name: string, args: Record<string, unknown>) => Promise<ToolResult>
     send: (payload: string) => void
   }
 ): Promise<boolean> => {
-  if (frame.kind !== 'ask' || frame.id === undefined) {
+  if (frame.kind !== 'tool' || frame.id === undefined || typeof frame.name !== 'string') {
     return false
   }
-  const reply = (payload: Record<string, unknown>) => deps.send(JSON.stringify({ kind: 'ask', id: frame.id, ...payload }))
+  const reply = (payload: Record<string, unknown>) =>
+    deps.send(JSON.stringify({ kind: 'tool', id: frame.id, ...payload }))
   try {
-    if (frame.tool === 'chatdemo_search') {
-      if (!deps.runSearch) {
-        reply({ error: { code: -32603, message: 'search executor unavailable' } })
-        return true
-      }
-      const result = await executeSearch(frame.args ?? {}, deps.runSearch)
-      reply({ result })
-    } else {
-      const result = await executeAsk(frame.args ?? {}, deps.runAsk)
-      reply({ result })
-    }
+    const result = await deps.runTool(frame.name, frame.args ?? {})
+    reply({ result })
   } catch (error) {
     reply({ error: { code: -32603, message: error instanceof Error ? error.message : String(error) } })
   }
@@ -141,7 +128,7 @@ const openSocket = () => {
     }, HEARTBEAT_MS)
   }
   ws.onmessage = (event: MessageEvent<string>) => {
-    let frame: { kind?: string; id?: unknown; tool?: string; args?: Record<string, unknown> }
+    let frame: { kind?: string; id?: unknown; name?: string; args?: Record<string, unknown> }
     try {
       frame = JSON.parse(String(event.data))
     } catch {
@@ -150,19 +137,22 @@ const openSocket = () => {
     if (frame.kind === 'hello' || frame.kind === 'pong') {
       return
     }
-    if (frame.kind !== 'ask') {
+    if (frame.kind !== 'tool') {
       return
     }
     setBridgeStatus('executing')
-    void dispatchAskFrame(frame, {
-      runAsk: (request, options) => runTavernAiJson(request, options),
-      runSearch: (request, options) => runTavernSearch(request, options),
-      send: (payload) => {
-        if (ws.readyState === WebSocket.OPEN) {
-          ws.send(payload)
-        }
-      },
-    }).finally(() => {
+    void (async () => {
+      // 动态 import：appTools 拉起会话/酒馆/VM 等重依赖，避免在仅需 ask 的场景与单测里提前加载
+      const { runAppTool } = await import('./appTools.js')
+      return dispatchToolFrame(frame, {
+        runTool: (name, args) => runAppTool(name, args),
+        send: (payload) => {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(payload)
+          }
+        },
+      })
+    })().finally(() => {
       window.setTimeout(() => {
         if (useMcpBridge.getState().status === 'executing') {
           setBridgeStatus('online')

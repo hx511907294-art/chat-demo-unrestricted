@@ -74,6 +74,87 @@ const TOOL_DEFS = [
         },
     },
     {
+        name: 'sessions_list',
+        description:
+            '列出该用户浏览器里的聊天会话（id、标题、消息数、是否酒馆会话、更新时间）。数据只在用户本机，需标签页在线。',
+        inputSchema: {
+            type: 'object',
+            properties: { limit: { type: 'number', description: '最多返回条数（1-200，默认 50）' } },
+        },
+    },
+    {
+        name: 'sessions_read',
+        description: '读取指定会话的消息（角色 + 文本），支持 limit/offset 分页。',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                sessionId: { type: 'string', description: '会话 id（来自 sessions_list）' },
+                limit: { type: 'number', description: '最多返回条数（1-200，默认 40）' },
+                offset: { type: 'number', description: '起始下标（默认 0）' },
+            },
+            required: ['sessionId'],
+        },
+    },
+    {
+        name: 'sessions_send',
+        description:
+            '向指定会话发送一条消息并等待助手回复返回（走应用真实管线，含破甲/装甲/恢复路由）。若该会话输入框已有草稿或正在生成则拒绝，避免打断用户。',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                sessionId: { type: 'string', description: '目标会话 id' },
+                text: { type: 'string', description: '要发送的用户消息' },
+                timeoutMs: { type: 'number', description: '等待回复超时（5000-180000，默认 120000）' },
+            },
+            required: ['sessionId', 'text'],
+        },
+    },
+    {
+        name: 'tavern_list_characters',
+        description: '列出酒馆里的角色卡（id、名称）。',
+        inputSchema: { type: 'object', properties: {} },
+    },
+    {
+        name: 'tavern_read_character',
+        description: '读取指定角色卡的字段（名称、描述、人格、场景、开场白、系统提示词）。',
+        inputSchema: {
+            type: 'object',
+            properties: { id: { type: 'string', description: '角色卡 id（来自 tavern_list_characters）' } },
+            required: ['id'],
+        },
+    },
+    {
+        name: 'tavern_chat',
+        description:
+            '与酒馆角色对话：给定 cardId 新开一段酒馆会话（含角色开场白），或给定 sessionId 续聊；发送文本并等待在角色回复返回。走应用真实酒馆管线（人格/世界书/预设/宏）。',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                cardId: { type: 'string', description: '角色卡 id（新开酒馆会话时用，来自 tavern_list_characters）' },
+                sessionId: { type: 'string', description: '已有酒馆会话 id（续聊时用，优先于 cardId）' },
+                text: { type: 'string', description: '要发送的用户消息' },
+                presetId: { type: 'string', description: '可选：酒馆预设 id' },
+                greetingIndex: { type: 'number', description: '可选：选用第几个开场白（0=默认）' },
+                timeoutMs: { type: 'number', description: '等待回复超时（5000-180000，默认 120000）' },
+            },
+            required: ['text'],
+        },
+    },
+    {
+        name: 'vm_exec',
+        description:
+            '在用户浏览器的虚拟机里执行一条 shell 命令，返回退出码与输出。target 选虚拟机：web=WebVM(CheerpX Linux)、nano=NanoVM(NanoLinux 工具链)、unkernel=UnkernelLinux。首次调用会自动启动对应虚拟机。',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                command: { type: 'string', description: '要执行的 shell 命令' },
+                target: { type: 'string', enum: ['web', 'nano', 'unkernel'], description: '虚拟机目标，默认 web' },
+                timeoutMs: { type: 'number', description: '超时（1000-120000，默认 30000）' },
+            },
+            required: ['command'],
+        },
+    },
+    {
         name: 'helm_refs_search',
         description: '在 helm-d（AGPL-3.0 © ADWMC）415 篇参考文档（web/native/android/protocol/malware/ai-security 等 13 域）里全文检索，返回路径、标题、域与命中片段。',
         inputSchema: {
@@ -99,6 +180,21 @@ const TOOL_DEFS = [
         },
     },
 ]
+
+// Worker 侧本地执行（读公开 JSON，无需浏览器）
+const DO_LOCAL_TOOLS = new Set(['helm_refs_search', 'helm_refs_read'])
+// 转发回浏览器执行器（需本地数据/Key/VM）
+const BROWSER_TOOLS = new Set([
+    'chatdemo_ask',
+    'chatdemo_search',
+    'sessions_list',
+    'sessions_read',
+    'sessions_send',
+    'tavern_list_characters',
+    'tavern_read_character',
+    'tavern_chat',
+    'vm_exec',
+])
 
 // ---------------------------------------------------------------- crypto（WebCrypto）
 
@@ -414,8 +510,8 @@ export class McpRelay {
             try {
                 if (name === 'helm_refs_search') return reply(await this.callSearch(args))
                 if (name === 'helm_refs_read') return reply(await this.callRead(args))
-                if (name === 'chatdemo_ask') return reply(await this.forwardAsk(args, id, 'chatdemo_ask'))
-                if (name === 'chatdemo_search') return reply(await this.forwardAsk(args, id, 'chatdemo_search'))
+                // 其余全部转发回浏览器执行（ask/search/sessions/tavern/vm）；未知工具名拒绝
+                if (BROWSER_TOOLS.has(name)) return reply(await this.forwardTool(name, args, id))
             } catch (e) {
                 return reply(textResult(e instanceof Error ? e.message : String(e), true))
             }
@@ -470,18 +566,18 @@ export class McpRelay {
         return textResult(doc.text.length > max ? `${doc.text.slice(0, max)}\n… [截断，全文 ${doc.bytes} 字节]` : doc.text)
     }
 
-    forwardAsk(args, rpcId, tool) {
+    forwardTool(name, args, rpcId) {
         if (!this.ws) {
             return Promise.resolve(textResult('浏览器执行器未在线：请在 chat-demo「设置 → 数据管理 → Gemini 连接」开启并保持标签页打开。', true))
         }
         return new Promise((resolve) => {
             const timer = setTimeout(() => {
                 this.pending.delete(rpcId)
-                resolve(textResult(`${tool ?? 'chatdemo_ask'} 超时（90 秒）：执行器无响应。`, true))
+                resolve(textResult(`${name} 超时（90 秒）：执行器无响应。`, true))
             }, ASK_TIMEOUT_MS)
             this.pending.set(rpcId, { resolve, timer })
             try {
-                this.ws.send(JSON.stringify({ kind: 'ask', id: rpcId, tool: tool ?? 'chatdemo_ask', args }))
+                this.ws.send(JSON.stringify({ kind: 'tool', id: rpcId, name, args }))
             } catch {
                 clearTimeout(timer)
                 this.pending.delete(rpcId)
@@ -505,7 +601,7 @@ export class McpRelay {
             }
             return
         }
-        if (msg.kind !== 'ask') return
+        if (msg.kind !== 'tool') return
         const entry = this.pending.get(msg.id)
         if (!entry) return
         clearTimeout(entry.timer)

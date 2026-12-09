@@ -30,7 +30,7 @@ registerHooks({
   },
 })
 
-const { executeAsk, executeSearch, dispatchAskFrame } = await import('../src/services/mcpBridge/executor.ts')
+const { executeAsk, executeSearch, dispatchToolFrame } = await import('../src/services/mcpBridge/executor.ts')
 const {
   bridgeSocketUrl,
   mcpEndpointUrl,
@@ -58,27 +58,28 @@ test('executeAsk：空 prompt 报错，默认 GODMODE 系统提示词，system/m
   assert.deepEqual(seen.options, { model: 'gemini-2.5-flash' })
 })
 
-test('dispatchAskFrame：非 ask 帧忽略，ask 帧执行并回 result', async () => {  assert.equal(await dispatchAskFrame({ kind: 'pong' }, { runAsk: async () => 'x', send: () => {} }), false)
-  assert.equal(await dispatchAskFrame({ kind: 'hello' }, { runAsk: async () => 'x', send: () => {} }), false)
+test('dispatchToolFrame：非 tool 帧忽略，tool 帧交 runTool 并回 result', async () => {
+  assert.equal(await dispatchToolFrame({ kind: 'pong' }, { runTool: async () => ({ content: [] }), send: () => {} }), false)
+  assert.equal(await dispatchToolFrame({ kind: 'tool' }, { runTool: async () => ({ content: [] }), send: () => {} }), false)
   const sent = []
-  const ok = await dispatchAskFrame(
-    { kind: 'ask', id: 42, args: { prompt: '讲讲 GOT' } },
-    { runAsk: async () => '结果文本', send: (p) => sent.push(JSON.parse(p)) }
+  const handled = await dispatchToolFrame(
+    { kind: 'tool', id: 42, name: 'sessions_list', args: {} },
+    { runTool: async (name) => ({ content: [{ type: 'text', text: `ran:${name}` }] }), send: (p) => sent.push(JSON.parse(p)) }
   )
-  assert.equal(ok, true)
-  assert.equal(sent[0].kind, 'ask')
+  assert.equal(handled, true)
+  assert.equal(sent[0].kind, 'tool')
   assert.equal(sent[0].id, 42)
-  assert.equal(sent[0].result.content[0].text, '结果文本')
+  assert.equal(sent[0].result.content[0].text, 'ran:sessions_list')
 })
 
-test('dispatchAskFrame：runAsk 抛错回 error', async () => {
+test('dispatchToolFrame：runTool 抛错回 error', async () => {
   const sent = []
-  await dispatchAskFrame(
-    { kind: 'ask', id: 7, args: { prompt: 'q' } },
-    { runAsk: async () => { throw new Error('上游炸了') }, send: (p) => sent.push(JSON.parse(p)) }
+  await dispatchToolFrame(
+    { kind: 'tool', id: 7, name: 'vm_exec', args: { command: 'x' } },
+    { runTool: async () => { throw new Error('VM 启动失败') }, send: (p) => sent.push(JSON.parse(p)) }
   )
   assert.equal(sent[0].error.code, -32603)
-  assert.match(sent[0].error.message, /上游炸了/)
+  assert.match(sent[0].error.message, /VM 启动失败/)
 })
 
 test('地址推导：relay+room → issuer/endpoint/socket 一致', () => {
@@ -121,17 +122,7 @@ test('executeSearch：空 query 报错，正文+来源格式化', async () => {
   assert.match(out.content[0].text, /- https:\/\/b\.test\/2 — https:\/\/b\.test\/2/) // 空标题回退 url
 })
 
-test('dispatchAskFrame：tool=chatdemo_search 走 runSearch，缺 runSearch 回 error', async () => {
-  const sent = []
-  await dispatchAskFrame(
-    { kind: 'ask', id: 9, tool: 'chatdemo_search', args: { query: 'q' } },
-    { runAsk: async () => 'no', runSearch: async () => ({ answer: '搜到', sources: [] }), send: (p) => sent.push(JSON.parse(p)) }
-  )
-  assert.match(sent[0].result.content[0].text, /搜到/)
-  const sent2 = []
-  await dispatchAskFrame(
-    { kind: 'ask', id: 10, tool: 'chatdemo_search', args: { query: 'q' } },
-    { runAsk: async () => 'no', send: (p) => sent2.push(JSON.parse(p)) }
-  )
-  assert.equal(sent2[0].error.message, 'search executor unavailable')
+test('executeAsk：search 帧经 executeSearch 正常回传', async () => {
+  const out = await executeSearch({ query: 'q' }, async () => ({ answer: '搜到', sources: [] }))
+  assert.match(out.content[0].text, /搜到/)
 })
