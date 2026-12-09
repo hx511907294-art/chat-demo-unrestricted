@@ -166,3 +166,10 @@ test('DO：chatdemo_ask 无浏览器执行器返回业务错误（不崩）', as
   assert.equal(out.isError, true)
   assert.match(out.content[0].text, /浏览器执行器未在线/)
 })
+
+test('DO：bridge 匹配原始请求 pathname /r/<room>/bridge（B3 回归：曾因只判 ===/bridge 致 404、执行器永远连不上）', async () => {
+  const d = new McpRelay({ storage: { get: async () => undefined, put: async () => {} }, setWebSocketAlarm() {} })
+  // worker 对 /bridge 转发原始请求，pathname 含房间前缀；无 Upgrade 头应命中 bridge 分支返回 426，而非 404
+  const res = await d.fetch(new Request('https://gemini.fur0.com/r/Q_WOtxoeGVYFovLmiIOwkA/bridge', { method: 'GET' }))
+  assert.equal(res.status, 426, `期望 426（bridge 分支命中），实得 ${res.status}`)
+})

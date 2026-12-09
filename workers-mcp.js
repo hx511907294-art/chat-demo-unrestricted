@@ -441,7 +441,8 @@ export class McpRelay {
         const url = new URL(request.url)
         const path = url.pathname
 
-        if (path === '/bridge') {
+        // worker 对 /bridge 转发的是原始请求（pathname=/r/<room>/bridge），故需 endsWith 匹配
+        if (path === '/bridge' || path.endsWith('/bridge')) {
             if (request.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 })
             const pair = new WebSocketPair()
             const server = pair[0]
