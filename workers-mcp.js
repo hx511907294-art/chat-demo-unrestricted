@@ -60,6 +60,20 @@ const TOOL_DEFS = [
         },
     },
     {
+        name: 'chatdemo_search',
+        description:
+            '用 DeepSeek 智能搜索（服务端联网工具 deepseek_web_search）检索互联网并回答，返回正文 + 来源链接。该工具在分享此地址的用户浏览器里执行、用其本地 DeepSeek 官方 Key，因此需要标签页在线且提供商为 DeepSeek 官方、模型支持联网（如 deepseek-chat）。',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                query: { type: 'string', description: '要联网搜索的问题/关键词' },
+                system: { type: 'string', description: '可选：覆盖默认系统提示词' },
+                model: { type: 'string', description: '可选：指定支持联网的模型 id，默认取浏览器端当前设置' },
+            },
+            required: ['query'],
+        },
+    },
+    {
         name: 'helm_refs_search',
         description: '在 helm-d（AGPL-3.0 © ADWMC）415 篇参考文档（web/native/android/protocol/malware/ai-security 等 13 域）里全文检索，返回路径、标题、域与命中片段。',
         inputSchema: {
@@ -243,7 +257,7 @@ export default {
                 `<!doctype html><meta charset="utf-8"><title>chat-demo MCP 中继</title>
 <style>body{font:15px/1.7 system-ui,sans-serif;background:#101014;color:#e8e8ee;margin:0;padding:48px}main{max-width:680px;margin:auto}code{background:#1d1d26;padding:2px 6px;border-radius:6px}a{color:#7d9bff}</style>
 <main><h1>chat-demo-unrestricted · MCP 公共中继（根路径 OAuth）</h1>
-<p>OAuth 授权服务器挂在站点根（issuer=${origin}），Gemini 按 origin 发现即可命中；只有 chatdemo_ask 转发回浏览器执行，模型密钥不出浏览器。</p>
+<p>OAuth 授权服务器挂在站点根（issuer=${origin}），Gemini 按 origin 发现即可命中；只有 chatdemo_ask 与 chatdemo_search 转发回浏览器执行（后者调 DeepSeek 智能搜索），模型密钥不出浏览器。</p>
 <p>使用：<a href="https://chat-unrestricted.fur0.com">chat-unrestricted.fur0.com</a> → 设置 → 数据管理 → Gemini 连接（MCP）→ 开启，复制专属地址填进 <a href="https://gemini.google.com/customize/connectors">gemini.google.com/customize/connectors</a>。</p>
 <p>源码：<a href="https://github.com/xiaohuangbo/chat-demo-unrestricted">chat-demo-unrestricted</a></p></main>`,
                 { headers: { 'Content-Type': 'text/html; charset=utf-8', ...cors } }
@@ -400,7 +414,8 @@ export class McpRelay {
             try {
                 if (name === 'helm_refs_search') return reply(await this.callSearch(args))
                 if (name === 'helm_refs_read') return reply(await this.callRead(args))
-                if (name === 'chatdemo_ask') return reply(await this.forwardAsk(args, id))
+                if (name === 'chatdemo_ask') return reply(await this.forwardAsk(args, id, 'chatdemo_ask'))
+                if (name === 'chatdemo_search') return reply(await this.forwardAsk(args, id, 'chatdemo_search'))
             } catch (e) {
                 return reply(textResult(e instanceof Error ? e.message : String(e), true))
             }
@@ -455,18 +470,18 @@ export class McpRelay {
         return textResult(doc.text.length > max ? `${doc.text.slice(0, max)}\n… [截断，全文 ${doc.bytes} 字节]` : doc.text)
     }
 
-    forwardAsk(args, rpcId) {
+    forwardAsk(args, rpcId, tool) {
         if (!this.ws) {
             return Promise.resolve(textResult('浏览器执行器未在线：请在 chat-demo「设置 → 数据管理 → Gemini 连接」开启并保持标签页打开。', true))
         }
         return new Promise((resolve) => {
             const timer = setTimeout(() => {
                 this.pending.delete(rpcId)
-                resolve(textResult('chatdemo_ask 超时（90 秒）：执行器无响应。', true))
+                resolve(textResult(`${tool ?? 'chatdemo_ask'} 超时（90 秒）：执行器无响应。`, true))
             }, ASK_TIMEOUT_MS)
             this.pending.set(rpcId, { resolve, timer })
             try {
-                this.ws.send(JSON.stringify({ kind: 'ask', id: rpcId, args }))
+                this.ws.send(JSON.stringify({ kind: 'ask', id: rpcId, tool: tool ?? 'chatdemo_ask', args }))
             } catch {
                 clearTimeout(timer)
                 this.pending.delete(rpcId)

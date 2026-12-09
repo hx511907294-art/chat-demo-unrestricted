@@ -3,6 +3,9 @@ import { existsSync, readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { beforeEach, test } from 'node:test'
 
+// aiRun.ts 现依赖 models.ts（supportsServerTools 守卫），后者经 transport.ts 读编译期常量
+globalThis.__API_ORIGIN__ = 'https://api.deepseek.com'
+
 const src = new URL('../src/', import.meta.url)
 const client = new URL('services/api/client.ts', src)
 const localStream = new URL('services/local/stream.ts', src)

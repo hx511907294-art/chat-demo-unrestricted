@@ -2760,18 +2760,7 @@ const GeminiConnectorSection = () => {
   const bridgeEnabled = useMcpBridge((state) => state.enabled)
   const bridgeRelay = useMcpBridge((state) => state.relay)
   const bridgeRoom = useMcpBridge((state) => state.room)
-  const bridgeStatus = useMcpBridge((state) => state.status)
   const endpoint = mcpEndpointUrl({ enabled: bridgeEnabled, relay: bridgeRelay, room: bridgeRoom, secret: '' })
-  const statusLabel =
-    bridgeStatus === 'online'
-      ? t('settingsMcpStatusOnline')
-      : bridgeStatus === 'connecting'
-        ? t('settingsMcpStatusConnecting')
-        : bridgeStatus === 'executing'
-          ? t('settingsMcpStatusExecuting')
-          : bridgeStatus === 'error'
-            ? t('settingsMcpStatusError')
-            : t('settingsMcpStatusOff')
   return (
     <>
       <div className={styles.groupTitle}>{t('settingsGeminiConnectorTitle')}</div>
@@ -2869,9 +2858,6 @@ const GeminiConnectorSection = () => {
         </div>
       </div>
       <div className={styles.pipeline} data-mcp-note>
-        {t('settingsMcpStatusPrefix')}
-        <strong>{statusLabel}</strong>
-        {' · '}
         {t('settingsMcpNote')}
       </div>
     </>
@@ -2881,6 +2867,7 @@ const GeminiConnectorSection = () => {
 const COMPOSER_BUTTON_LABELS: Record<ComposerButtonId, TranslationKey> = {
   autoJailbreak: 'settingsComposerAutoJailbreak',
   perturb: 'settingsComposerPerturb',
+  mode: 'settingsComposerMode',
   cot: 'settingsComposerCot',
   search: 'settingsComposerSearch',
   deepThink: 'settingsComposerDeepThink',

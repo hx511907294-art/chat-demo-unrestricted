@@ -133,7 +133,7 @@ test('DO：initialize 版本协商 + tools/list 三件套', async () => {
   const init = await d.handleRpc({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } })
   assert.equal(init.result.protocolVersion, '2025-03-26')
   const list = await d.handleRpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' })
-  assert.deepEqual(list.result.tools.map((t) => t.name), ['chatdemo_ask', 'helm_refs_search', 'helm_refs_read'])
+  assert.deepEqual(list.result.tools.map((t) => t.name), ['chatdemo_ask', 'chatdemo_search', 'helm_refs_search', 'helm_refs_read'])
 })
 
 test('DO：helm_refs_search 读公开 JSON（浏览器离线也可）', async () => {

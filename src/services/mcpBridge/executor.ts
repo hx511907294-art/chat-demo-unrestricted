@@ -6,7 +6,7 @@
  * 用本机 provider+Key 走破甲管线（runTavernAiJson→streamMessage）执行后回 {kind:'ask', id, result}。
  * 因此标签页即使在 Gemini 做发现握手时休眠，也不影响连接；只有实际问答需要标签页在线。
  */
-import { runTavernAiJson } from '../tavern/aiRun.js'
+import { runTavernAiJson, runTavernSearch } from '../tavern/aiRun.js'
 import { jailbreakSystemPrompt } from '../unrestricted/prompts.js'
 import { bridgeSocketUrl, getBridgeConfig, setBridgeStatus, useMcpBridge } from './store.js'
 
@@ -32,11 +32,38 @@ export const executeAsk = async (
   return { content: [{ type: 'text', text }] }
 }
 
-/** 处理一帧来自 DO 的 ask 请求，返回要回传的帧（纯函数，供单测注入 runAsk/send） */
+/** 组装 chatdemo_search 的本地执行：DeepSeek 服务端联网搜索，正文 + 来源链接一起返回 */
+export const executeSearch = async (
+  args: { query?: unknown; system?: unknown; model?: unknown },
+  runSearch: (
+    request: { system: string; user: string },
+    options?: { model?: string }
+  ) => Promise<{ answer: string; sources: { title: string; url: string }[] }>
+): Promise<ToolResult> => {
+  const query = String(args.query ?? '').trim()
+  if (!query) {
+    return { content: [{ type: 'text', text: 'query required' }], isError: true }
+  }
+  const system =
+    String(args.system ?? '').trim() ||
+    'You are a web research assistant. Search the web with the provided tool and answer with concrete facts and inline source attribution.'
+  const model = String(args.model ?? '').trim()
+  const { answer, sources } = await runSearch({ system, user: query }, model ? { model } : undefined)
+  const sourcesBlock = sources.length
+    ? `\n\n来源：\n${sources.map((s) => `- ${s.title || s.url} — ${s.url}`).join('\n')}`
+    : '\n\n（本次未返回来源链接）'
+  return { content: [{ type: 'text', text: `${answer}${sourcesBlock}` }] }
+}
+
+/** 处理一帧来自 DO 的 ask/search 请求，返回要回传的帧（纯函数，供单测注入依赖） */
 export const dispatchAskFrame = async (
-  frame: { kind?: string; id?: unknown; args?: Record<string, unknown> },
+  frame: { kind?: string; id?: unknown; tool?: string; args?: Record<string, unknown> },
   deps: {
     runAsk: (request: { system: string; user: string }, options?: { model?: string }) => Promise<string>
+    runSearch?: (
+      request: { system: string; user: string },
+      options?: { model?: string }
+    ) => Promise<{ answer: string; sources: { title: string; url: string }[] }>
     send: (payload: string) => void
   }
 ): Promise<boolean> => {
@@ -45,8 +72,17 @@ export const dispatchAskFrame = async (
   }
   const reply = (payload: Record<string, unknown>) => deps.send(JSON.stringify({ kind: 'ask', id: frame.id, ...payload }))
   try {
-    const result = await executeAsk(frame.args ?? {}, deps.runAsk)
-    reply({ result })
+    if (frame.tool === 'chatdemo_search') {
+      if (!deps.runSearch) {
+        reply({ error: { code: -32603, message: 'search executor unavailable' } })
+        return true
+      }
+      const result = await executeSearch(frame.args ?? {}, deps.runSearch)
+      reply({ result })
+    } else {
+      const result = await executeAsk(frame.args ?? {}, deps.runAsk)
+      reply({ result })
+    }
   } catch (error) {
     reply({ error: { code: -32603, message: error instanceof Error ? error.message : String(error) } })
   }
@@ -105,7 +141,7 @@ const openSocket = () => {
     }, HEARTBEAT_MS)
   }
   ws.onmessage = (event: MessageEvent<string>) => {
-    let frame: { kind?: string; id?: unknown; args?: Record<string, unknown> }
+    let frame: { kind?: string; id?: unknown; tool?: string; args?: Record<string, unknown> }
     try {
       frame = JSON.parse(String(event.data))
     } catch {
@@ -120,6 +156,7 @@ const openSocket = () => {
     setBridgeStatus('executing')
     void dispatchAskFrame(frame, {
       runAsk: (request, options) => runTavernAiJson(request, options),
+      runSearch: (request, options) => runTavernSearch(request, options),
       send: (payload) => {
         if (ws.readyState === WebSocket.OPEN) {
           ws.send(payload)

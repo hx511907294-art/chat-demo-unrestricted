@@ -5,6 +5,7 @@
  */
 import { generateLocalText } from '../local/stream.js'
 import { streamMessage } from '../api/client.js'
+import { supportsServerTools } from '../api/models.js'
 import { isLocalModel } from '../local/catalog.js'
 import { useSettings } from '../settings.js'
 import { createRequestUsageRecorder, noteTavernAiUsage } from '../chat/usageLedger.js'
@@ -111,5 +112,81 @@ export async function runTavernAiJson(
     if (forward) {
       forward.removeEventListener('abort', onAbort)
     }
+  }
+}
+
+/**
+ * 无头联网搜索执行器（2.7.54，供 MCP chatdemo_search 用）：
+ * 复用 streamMessage，带 DeepSeek 服务端工具 deepseek_web_search（+ read_url），
+ * 官方后台联网检索后返回正文与来源链接。仅官方提供商 + 支持服务端工具的模型可用，
+ * 否则抛错由上层转成工具业务错误。不落任何会话。
+ */
+export type SearchRunResult = { answer: string; sources: { title: string; url: string }[] }
+
+export async function runTavernSearch(
+  request: AiJsonRequest,
+  options?: { model?: string; timeoutMs?: number; maxTokens?: number }
+): Promise<SearchRunResult> {
+  const settings = useSettings.getState()
+  if (settings.apiProvider !== 'deepseek') {
+    throw new Error('智能搜索仅支持 DeepSeek 官方提供商')
+  }
+  const model = (options?.model ?? '').trim() || settings.model
+  if (!supportsServerTools(model)) {
+    throw new Error(`模型 ${model} 不支持服务端联网搜索（V4 Pro 无此能力）`)
+  }
+  const apiKey = (settings.apiKey ?? '').trim()
+  if (apiKey === '') {
+    throw new Error('缺少 API Key')
+  }
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), Math.max(options?.timeoutMs ?? TIMEOUT_MS, 10_000))
+  const maxTokens = options?.maxTokens ?? 4096
+  const requestUsage = createRequestUsageRecorder(model, { kind: 'tavern' })
+  try {
+    const events = streamMessage(
+      apiKey,
+      {
+        model,
+        system: request.system,
+        messages: [{ role: 'user', content: request.user }],
+        thinking: { type: 'disabled' },
+        temperature: 0,
+        max_tokens: maxTokens,
+        tools: [
+          { type: 'deepseek_read_url', name: 'deepseek_read_url' },
+          { type: 'deepseek_web_search', name: 'deepseek_web_search' },
+        ],
+      },
+      controller.signal
+    )
+    let answer = ''
+    const sources: { title: string; url: string }[] = []
+    const seen = new Set<string>()
+    for await (const event of events) {
+      requestUsage.observe(event)
+      const anyEvent = event as {
+        type?: string
+        delta?: { type?: string; text?: string }
+        content_block?: { type?: string; content?: unknown }
+      }
+      if (anyEvent.type === 'content_block_delta' && anyEvent.delta?.type === 'text_delta') {
+        answer += String(anyEvent.delta.text ?? '')
+      } else if (anyEvent.type === 'content_block_start' && anyEvent.content_block?.type === 'web_search_tool_result') {
+        const content = Array.isArray(anyEvent.content_block.content) ? (anyEvent.content_block.content as unknown[]) : []
+        for (const raw of content) {
+          const item = raw as { url?: unknown; title?: unknown }
+          const url = typeof item?.url === 'string' ? item.url : ''
+          if (url && !seen.has(url)) {
+            seen.add(url)
+            sources.push({ title: typeof item?.title === 'string' && item.title ? item.title : url, url })
+          }
+        }
+      }
+    }
+    return { answer, sources }
+  } finally {
+    requestUsage.record()
+    clearTimeout(timer)
   }
 }

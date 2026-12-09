@@ -536,7 +536,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           {isMobile || beta ? null : <span className={styles.toolbarBreak} aria-hidden />}
           {/* 前缀续写支持深度思考（官方 Chat Completions），FIM 无思考参数 */}
           {betaMode === 'prefix' ? <ThinkingSlider /> : null}
-          {beta ? null : (
+          {beta || !composerButtons.mode ? null : (
             <ModePicker
               triggerClassName={styles.toggle}
               selectedClassName={styles.selected}

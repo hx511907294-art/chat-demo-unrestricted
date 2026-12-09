@@ -758,6 +758,7 @@ export type PromptSnippet = { id: string; label: string; text: string }
 export type ComposerButtonId =
   | 'autoJailbreak'
   | 'perturb'
+  | 'mode'
   | 'cot'
   | 'search'
   | 'deepThink'
@@ -767,6 +768,7 @@ export type ComposerButtons = Record<ComposerButtonId, boolean>
 export const DEFAULT_COMPOSER_BUTTONS: ComposerButtons = {
   autoJailbreak: true,
   perturb: true,
+  mode: true,
   cot: true,
   search: true,
   deepThink: true,
@@ -776,6 +778,7 @@ export const DEFAULT_COMPOSER_BUTTONS: ComposerButtons = {
 export const COMPOSER_BUTTON_IDS: ComposerButtonId[] = [
   'autoJailbreak',
   'perturb',
+  'mode',
   'cot',
   'search',
   'deepThink',

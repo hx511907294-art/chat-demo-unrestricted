@@ -30,7 +30,7 @@ registerHooks({
   },
 })
 
-const { executeAsk, dispatchAskFrame } = await import('../src/services/mcpBridge/executor.ts')
+const { executeAsk, executeSearch, dispatchAskFrame } = await import('../src/services/mcpBridge/executor.ts')
 const {
   bridgeSocketUrl,
   mcpEndpointUrl,
@@ -58,8 +58,7 @@ test('executeAsk：空 prompt 报错，默认 GODMODE 系统提示词，system/m
   assert.deepEqual(seen.options, { model: 'gemini-2.5-flash' })
 })
 
-test('dispatchAskFrame：非 ask 帧忽略，ask 帧执行并回 result', async () => {
-  assert.equal(await dispatchAskFrame({ kind: 'pong' }, { runAsk: async () => 'x', send: () => {} }), false)
+test('dispatchAskFrame：非 ask 帧忽略，ask 帧执行并回 result', async () => {  assert.equal(await dispatchAskFrame({ kind: 'pong' }, { runAsk: async () => 'x', send: () => {} }), false)
   assert.equal(await dispatchAskFrame({ kind: 'hello' }, { runAsk: async () => 'x', send: () => {} }), false)
   const sent = []
   const ok = await dispatchAskFrame(
@@ -109,4 +108,30 @@ test('ensureRoom 生成、resetRoom 更换、setMcpBridge 持久化并回退默�
   assert.equal(setMcpBridge({ relay: '  ' }), false) // 空回退默认，值未变
   assert.equal(setMcpBridge({ relay: 'https://mine.workers.dev' }), true)
   assert.ok(storage.get('chat-demo:mcp-bridge').includes('mine.workers.dev'))
+})
+
+test('executeSearch：空 query 报错，正文+来源格式化', async () => {
+  assert.equal((await executeSearch({ query: '  ' }, async () => ({ answer: 'x', sources: [] }))).isError, true)
+  const out = await executeSearch(
+    { query: 'DeepSeek 新闻' },
+    async () => ({ answer: '根据搜索结果……', sources: [{ title: 'A站点', url: 'https://a.test/1' }, { title: '', url: 'https://b.test/2' }] })
+  )
+  assert.match(out.content[0].text, /根据搜索结果/)
+  assert.match(out.content[0].text, /- A站点 — https:\/\/a\.test\/1/)
+  assert.match(out.content[0].text, /- https:\/\/b\.test\/2 — https:\/\/b\.test\/2/) // 空标题回退 url
+})
+
+test('dispatchAskFrame：tool=chatdemo_search 走 runSearch，缺 runSearch 回 error', async () => {
+  const sent = []
+  await dispatchAskFrame(
+    { kind: 'ask', id: 9, tool: 'chatdemo_search', args: { query: 'q' } },
+    { runAsk: async () => 'no', runSearch: async () => ({ answer: '搜到', sources: [] }), send: (p) => sent.push(JSON.parse(p)) }
+  )
+  assert.match(sent[0].result.content[0].text, /搜到/)
+  const sent2 = []
+  await dispatchAskFrame(
+    { kind: 'ask', id: 10, tool: 'chatdemo_search', args: { query: 'q' } },
+    { runAsk: async () => 'no', send: (p) => sent2.push(JSON.parse(p)) }
+  )
+  assert.equal(sent2[0].error.message, 'search executor unavailable')
 })
