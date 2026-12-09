@@ -1100,3 +1100,56 @@ test('chat notices preserve custom connection guidance instead of generic networ
   reply.error.localMessage = { key: 'unknownFutureMessage' }
   assert.equal(describeReply(reply).text, translate('commonNetworkErrorToast'))
 })
+
+// —— 2.7.54 一键提供商预设 ——
+test('PROVIDER_PRESETS 结构合法且标签可翻译', async () => {
+  const { PROVIDER_PRESETS } = await import('../src/services/api/provider.ts')
+  const { translate } = await import('../src/i18n/index.ts')
+  assert.equal(PROVIDER_PRESETS.length, 4)
+  const ids = PROVIDER_PRESETS.map((p) => p.id)
+  assert.deepEqual(ids, ['gemini', 'openai', 'anthropic', 'openrouter'])
+  for (const preset of PROVIDER_PRESETS) {
+    assert.match(preset.baseUrl, /^https:\/\//)
+    assert.ok(preset.defaultModel)
+    assert.ok(['chat-completions', 'responses', 'anthropic', 'gemini'].includes(preset.protocol))
+    // 标签必须命中 i18n（未命中会原样返回 key）
+    const label = translate(preset.labelKey)
+    assert.notEqual(label, preset.labelKey)
+  }
+  const gemini = PROVIDER_PRESETS.find((p) => p.id === 'gemini')
+  assert.equal(gemini.protocol, 'gemini')
+  assert.equal(gemini.baseUrl, 'https://generativelanguage.googleapis.com/v1beta')
+  assert.equal(gemini.defaultModel, 'gemini-2.5-flash')
+})
+
+test('应用 Gemini 预设：切 other→填协议地址→补默认模型', async () => {
+  const { PROVIDER_PRESETS } = await import('../src/services/api/provider.ts')
+  const gemini = PROVIDER_PRESETS.find((p) => p.id === 'gemini')
+  settings.setApiProvider('other')
+  settings.setProviderConfig({ protocol: gemini.protocol, baseUrl: gemini.baseUrl })
+  settings.setModel(gemini.defaultModel)
+  const state = settings.useSettings.getState()
+  assert.equal(state.apiProvider, 'other')
+  assert.equal(state.providerConfig.protocol, 'gemini')
+  assert.equal(state.providerConfig.baseUrl, 'https://generativelanguage.googleapis.com/v1beta')
+  assert.equal(state.model, 'gemini-2.5-flash')
+})
+
+test('gemini 协议请求走 streamGenerateContent 且带 x-goog-api-key', async () => {
+  const { buildProviderRequest } = await import('../src/services/api/providerStream.ts')
+  const { providerHeaders } = await import('../src/services/api/provider.ts')
+  const wire = buildProviderRequest(
+    { protocol: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta' },
+    {
+      model: 'gemini-2.5-flash',
+      system: 'SYS',
+      messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],
+      thinking: { type: 'disabled' },
+    }
+  )
+  assert.match(wire.url, /\/v1beta\/models\/gemini-2\.5-flash:streamGenerateContent\?alt=sse$/)
+  assert.equal(wire.body.systemInstruction.parts[0].text, 'SYS')
+  assert.equal(wire.body.contents[0].role, 'user')
+  assert.equal(wire.body.contents[0].parts[0].text, 'hi')
+  assert.deepEqual(providerHeaders({ protocol: 'gemini', baseUrl: 'x' }, 'KEY'), { 'x-goog-api-key': 'KEY' })
+})

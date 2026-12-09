@@ -14,6 +14,12 @@ export const en = {
   apiProtocolResponses: 'OpenAI compatible (Responses)',
   apiProtocolAnthropic: 'Anthropic compatible (Messages)',
   apiProtocolGemini: 'Google Gemini (Generative AI)',
+  apiPresetsLabel: 'Quick presets',
+  apiPresetsHint: 'Pick a common provider to auto-fill protocol and endpoint; you can still edit type/URL manually. Gemini uses the Generative Language API — get a key at https://aistudio.google.com.',
+  apiPresetGemini: 'Gemini',
+  apiPresetOpenai: 'OpenAI',
+  apiPresetAnthropic: 'Anthropic',
+  apiPresetOpenrouter: 'OpenRouter',
   apiEndpoint: 'Enter API endpoint',
   apiEndpointHint:
     'Use a versioned base URL (e.g. /v1 or /v1beta for Gemini). Browser CORS support is required. Changing protocol or URL clears this provider’s key and model. Keys are saved without requiring model-list validation.',
@@ -2042,6 +2048,21 @@ export const en = {
   settingsHelmProfileRedteamMax: 'redteam-max (red-team thick · overlay)',
   settingsHelmProfileGpt6x: 'gpt-6x (CTF scoring · standalone)',
   settingsHelmNote: 'Ported from helm-d (AGPL-3.0 © ADWMC): persona texts are embedded byte-for-byte by a generator script, and auto-jailbreak\'s retry layer is now its deterministic recovery router (failure class → strategy → reframe/deliver/fallback ladder); the lab\'s References tab serves 415 documents (353 domain texts + 9 indexes + 39 upstream docs + top-level documents) plus task routing over search.',
+  settingsMcpTitle: 'MCP exposure (browser executor)',
+  settingsMcpEnableLabel: 'Enable executor',
+  settingsMcpEnableDescription: 'When on, this tab becomes your own MCP server: the Gemini web app reaches it through a zero-config public relay (a dumb pipe that holds no keys). chatdemo_ask runs through the jailbreak pipeline with your locally configured provider and key; helm_refs_search/read serve the same-origin reference library. Model keys and data never leave the browser; the URL itself is the credential and can be reset to revoke at any time. Keep this tab open while calls come in.',
+  settingsMcpEndpointLabel: 'Your private MCP URL (paste into Gemini)',
+  settingsMcpEndpointPlaceholder: 'generated when enabled',
+  settingsMcpRelayLabel: 'Public relay URL (usually leave as-is)',
+  settingsMcpCopy: 'Copy URL',
+  settingsMcpReset: 'Reset room (revokes the old URL)',
+  settingsMcpStatusPrefix: 'Connection: ',
+  settingsMcpStatusOff: 'off',
+  settingsMcpStatusConnecting: 'connecting',
+  settingsMcpStatusOnline: 'online (idle)',
+  settingsMcpStatusExecuting: 'executing',
+  settingsMcpStatusError: 'disconnected/error (retrying)',
+  settingsMcpNote: 'How to use: copy the URL above → gemini.google.com → Settings → Connected Apps → Add a custom app → paste; the OAuth handshake is fully automatic (the relay is just a dumb pipe). The author deploys workers-mcp.js once (zero environment variables, only one Durable Object binding) and every user gets a private URL without deploying anything.',
   variantTitle: 'Variant race',
   variantSubtitle:
     'Generate 11 / 22 / 33 obfuscated variants and race them, keeping the best score',
@@ -3055,6 +3076,11 @@ export const en = {
     'NanoVM gains a PyBot toolchain: a pure-Python rule-based chatbot (~640k lines, no weights). After installing the bundled snapshot, pybot -i chats continuously, while pybot -p and piped input answer one-shot; the interactive session supports /reset and /exit, with ~6–8 s startup and 2–5 s per turn',
   // —— Tavern mode (SillyTavern port, 2.7.45) ——
   changelogV2752Title: 'v2.7.52 · 2026-12',
+  changelogV2754Title: 'v2.7.54 · 2026-12',
+  changelogV2754Gemini:
+    'Google Gemini promoted to a first-class provider: Settings → Data Management gains a "Quick presets" chip row (Gemini / OpenAI / Anthropic / OpenRouter) — one click switches to the Other provider and auto-fills the wire protocol and versioned base URL (Gemini is https://generativelanguage.googleapis.com/v1beta) plus a usable default model, no more typing /v1beta by hand or picking the wrong protocol. Daily chat and the tavern group chat share the same providerStream pipeline, so Gemini\'s streamGenerateContent SSE, systemInstruction, functionCall/functionResponse tool round-trips and thoughtSignature are all reused with zero provider-specific branches. E2E verified: clicking the Gemini chip auto-fills the baseUrl, sending a message hits the generativelanguage endpoint with an x-goog-api-key header, the body carries systemInstruction, and the reply renders; the preset table shape and the Gemini request construction are each pinned by unit tests.',
+  changelogV2754Mcp:
+    'MCP exposure rebuilt as **full-frontend + public relay**: workers-mcp.js is now a dumb pipe with zero environment variables, zero secrets and zero logic — it forwards every HTTP request Gemini makes to /r/<room>/** over a WebSocket into the user\'s browser, keyed only by a 128-bit room id. The OAuth 2.1 authorization server (DCR/authorize/PKCE/token rotation/RFC9728 discovery, WebCrypto HMAC self-signed) and the MCP server (initialize/tools/list/tools/call) are implemented entirely in the browser (src/services/mcpBridge/server.ts), and all three tools execute locally: chatdemo_ask runs the jailbreak pipeline with the locally configured provider and key (runTavernAiJson → streamMessage), helm_refs_search/read serve the same-origin helm-references.json. Model keys and reference data never leave the browser. Trust model = capability URL (same as share links): the URL is the credential, one-click copy in settings, reset the room anytime to revoke instantly; the author deploys the relay once (one Durable Object binding) and every user gets a private URL with no deployment and no configuration. Settings → Jailbreak → MCP exposure: enabling auto-generates the room, shows the private URL with copy, reset, an advanced relay field and a live status badge; auto-reconnect on reload, exponential backoff, 25s heartbeat. Tests: mcp-server 11 (full OAuth flow, PKCE mismatch, refresh, CLI bypass, version negotiation, all tools, expiry), workers-mcp 8 (routing, header redaction, WWW-Authenticate injection, offline passthrough), mcp-bridge 5, and E2E mcp-e2e-2754 with 16 checks injecting relay frames through a fake WebSocket to drive the real in-browser server end to end (chatdemo_ask actually traversing streamMessage to a mocked upstream).',
   changelogV2753Title: 'v2.7.53 · 2026-12',
   changelogV2753Refs:
     'Mobile adaptation for the jailbreak lab: the reference library and PoC bench now use container queries (container-type: inline-size) to detect the narrow state — the real APK WebView\'s CSS viewport can be far wider than the visible area, so @media breakpoints are unreliable and the content region\'s own inline width is the only trustworthy measure (same approach as the tavern editor). In the narrow state the reference list and reader stack vertically and become either/or (selecting a doc jumps to the body with a "Back to list" bar on top), the task-route chips scroll horizontally at their real width instead of eating the first screen, and the PoC recipe and target-URL inputs stack full-width. Tapping "Lab" in the mobile sider drawer now auto-closes the drawer (previously it stayed open covering the entire lab, inconsistent with the Docs button).',

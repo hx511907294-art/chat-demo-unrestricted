@@ -1,7 +1,7 @@
 import { Select } from '../base/Select.js'
 import { fetchRemoteModels } from '../../services/api/models.js'
 import { ApiError } from '../../services/api/transport.js'
-import { providerIdentity, type ApiProtocol } from '../../services/api/provider.js'
+import { providerIdentity, PROVIDER_PRESETS, type ApiProtocol, type ProviderPreset } from '../../services/api/provider.js'
 import { useEffect, useState } from 'react'
 import { IconEditOutline16 } from '../base/icons.js'
 import {
@@ -80,6 +80,18 @@ export const ApiKeyField = ({ editor }: { editor: ApiKeyEditor }) => {
       setModel(modelId)
     }
   }
+  // 一键预设：切到「其他提供商」，填好协议与基础地址，再补一个可用默认模型
+  // （setProviderConfig 会清空 otherModel，故必须在其后 setModel）
+  const applyPreset = (preset: ProviderPreset) => {
+    try {
+      setApiProvider('other')
+      setProviderConfig({ protocol: preset.protocol, baseUrl: preset.baseUrl })
+      setModel(preset.defaultModel)
+      setConfigError('')
+    } catch (error) {
+      setConfigError(error instanceof Error ? error.message : String(error))
+    }
+  }
   const fetchModels = async () => {
     const identity = providerIdentity(config)
     const requestRevision = revision
@@ -145,6 +157,20 @@ export const ApiKeyField = ({ editor }: { editor: ApiKeyEditor }) => {
       {provider === 'other' ? (
         <div className={styles.cell}>
           <div className={styles.apiKey}>
+            <div className={styles.label}>{t('apiPresetsLabel')}</div>
+            <div className={styles.providerButtons} role="group" aria-label={t('apiPresetsLabel')}>
+              {PROVIDER_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={config.protocol === preset.protocol && config.baseUrl.replace(/\/$/, '') === preset.baseUrl}
+                  onClick={() => applyPreset(preset)}
+                >
+                  {t(preset.labelKey)}
+                </button>
+              ))}
+            </div>
+            <p className={styles.providerHint}>{t('apiPresetsHint')}</p>
             <div className={styles.label}>{t('apiProtocolType')}</div>
             <p className={styles.providerHint}>{t('apiProtocolDescription')}</p>
             <Select<ApiProtocol>

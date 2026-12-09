@@ -36,6 +36,7 @@ import { useDocs, closeDocs } from '../services/docs/docsStore.js'
 import { useBackHandler } from '../services/nativeBack.js'
 import { ErrorBoundary } from '../components/base/ErrorBoundary.js'
 import { closeLab, useLab } from '../services/lab/labStore.js'
+import { syncBridge } from '../services/mcpBridge/executor.js'
 import { Toast } from '../components/base/Toast.js'
 import { showToast } from '../components/base/toastState.js'
 import { onUploadNotice } from '../services/attachments.js'
@@ -220,6 +221,10 @@ export const App = () => {
   // 文件数、存储空间达到上限时，附件上只显示「上传失败」，原因用 toast 说明
   useEffect(() => onUploadNotice(showToast), [])
   useEffect(bindChatPersistence, [])
+  // 2.7.55 MCP 浏览器执行器：持久化开启后，刷新即自动回连 Worker（无需进设置页）
+  useEffect(() => {
+    syncBridge()
+  }, [])
 
   // 搜索结果面板只属于当前会话
   useEffect(closeSearchPanel, [activeId])

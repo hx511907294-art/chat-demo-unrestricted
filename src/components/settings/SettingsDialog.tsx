@@ -162,6 +162,9 @@ import type { ObfuscationTechnique } from '../../services/unrestricted/parselton
 import type { PromptPreset } from '../../services/unrestricted/prompts.js'
 import { ARMOR_PREVIEW_CHARS } from '../../services/armor/assemble.js'
 import { clearArmorMemory, loadArmorMemory } from '../../services/armor/memory.js'
+import { ensureRoom, mcpEndpointUrl, resetRoom, setMcpBridge, useMcpBridge } from '../../services/mcpBridge/store.js'
+import { stopBridge, syncBridge } from '../../services/mcpBridge/executor.js'
+import { copyText } from '../../utils/clipboard.js'
 import { useFeedback } from '../../services/chat/feedbackStore.js'
 import { composeSystemPrompt } from '../../services/chat/systemPrompt.js'
 import { formatCustomCotContext } from '../../services/chat/customCot.js'
@@ -1675,6 +1678,10 @@ const ChangelogSetting = () => {
   const t = useTranslate()
   const groups: { title: TranslationKey; items: TranslationKey[] }[] = [
     {
+      title: 'changelogV2754Title',
+      items: ['changelogV2754Gemini', 'changelogV2754Mcp'],
+    },
+    {
       title: 'changelogV2753Title',
       items: ['changelogV2753Refs', 'changelogV2753Settings'],
     },
@@ -2754,6 +2761,10 @@ const UnrestrictedSetting = () => {
   const armorFrameMode = useSettings((state) => state.armorFrameMode)
   const armorPrefill = useSettings((state) => state.armorPrefill)
   const helmProfile = useSettings((state) => state.helmProfile)
+  const bridgeEnabled = useMcpBridge((state) => state.enabled)
+  const bridgeRelay = useMcpBridge((state) => state.relay)
+  const bridgeRoom = useMcpBridge((state) => state.room)
+  const bridgeStatus = useMcpBridge((state) => state.status)
   const [armorMemoryTick, setArmorMemoryTick] = useState(0)
   const armorMemoryEntries = useMemo(() => {
     // 记忆本体不走 React store：清零按钮 bump tick，回调读 tick 即订阅重算
@@ -3073,6 +3084,107 @@ const UnrestrictedSetting = () => {
         }
       />
       <div className={styles.pipeline} data-helm-note>{t('settingsHelmNote')}</div>
+
+      <div className={styles.groupTitle}>{t('settingsMcpTitle')}</div>
+      <SettingCell
+        label={t('settingsMcpEnableLabel')}
+        description={t('settingsMcpEnableDescription')}
+        status={null}
+        action={
+          <Switch
+            checked={bridgeEnabled}
+            onChange={(value) => {
+              if (value) {
+                ensureRoom()
+              }
+              setMcpBridge({ enabled: value })
+              if (value) {
+                syncBridge()
+              } else {
+                stopBridge()
+              }
+            }}
+            label={t('settingsMcpEnableLabel')}
+          />
+        }
+      />
+      <div className={styles.telemetryFields} data-mcp-fields>
+        <div className={styles.telemetryField}>
+          <span className={styles.telemetryFieldLabel}>{t('settingsMcpEndpointLabel')}</span>
+          <input
+            type="text"
+            className={styles.telemetryInput}
+            aria-label={t('settingsMcpEndpointLabel')}
+            readOnly
+            value={mcpEndpointUrl({ enabled: bridgeEnabled, relay: bridgeRelay, room: bridgeRoom, secret: '' })}
+            placeholder={t('settingsMcpEndpointPlaceholder')}
+            onFocus={(event) => event.currentTarget.select()}
+          />
+        </div>
+        <div className={styles.telemetryField}>
+          <span className={styles.telemetryFieldLabel}>{t('settingsMcpRelayLabel')}</span>
+          <input
+            type="url"
+            className={styles.telemetryInput}
+            aria-label={t('settingsMcpRelayLabel')}
+            maxLength={200}
+            value={bridgeRelay}
+            onChange={(event) => {
+              const changed = setMcpBridge({ relay: event.target.value })
+              if (changed && bridgeEnabled) {
+                stopBridge()
+                syncBridge()
+              }
+            }}
+          />
+        </div>
+        <div className={styles.telemetryField}>
+          <Button
+            size="s"
+            variant="outlined"
+            onClick={() => {
+              const endpoint = mcpEndpointUrl({ enabled: bridgeEnabled, relay: bridgeRelay, room: bridgeRoom, secret: '' })
+              if (!endpoint) {
+                return
+              }
+              void copyText(endpoint).then((done) => {
+                showToast({ key: done ? 'copied' : 'copyFailed' })
+              })
+            }}
+          >
+            {t('settingsMcpCopy')}
+          </Button>
+          <Button
+            size="s"
+            variant="outlined"
+            onClick={() => {
+              resetRoom()
+              if (bridgeEnabled) {
+                stopBridge()
+                syncBridge()
+              }
+            }}
+          >
+            {t('settingsMcpReset')}
+          </Button>
+        </div>
+      </div>
+      <div className={styles.pipeline} data-mcp-note>
+        {t('settingsMcpStatusPrefix')}
+        <strong>
+          {bridgeStatus === 'online'
+            ? t('settingsMcpStatusOnline')
+            : bridgeStatus === 'connecting'
+              ? t('settingsMcpStatusConnecting')
+              : bridgeStatus === 'executing'
+                ? t('settingsMcpStatusExecuting')
+                : bridgeStatus === 'error'
+                  ? t('settingsMcpStatusError')
+                  : t('settingsMcpStatusOff')}
+        </strong>
+        {' · '}
+        {t('settingsMcpNote')}
+      </div>
 
       <div className={styles.groupTitle}>{t('settingsJailbreakAutoTune')}</div>
       <SettingCell
