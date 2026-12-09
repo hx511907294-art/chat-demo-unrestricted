@@ -1,30 +1,34 @@
 /**
- * chat-demo-unrestricted MCP 公共中继 · Cloudflare Worker（2.7.54，方案 B2：DO 常驻 OAuth）
+ * chat-demo-unrestricted MCP 公共中继 · Cloudflare Worker（2.7.54，方案 B3：根路径 OAuth）
  *
- * 为什么改：Gemini 网页端连接自定义 MCP 时，OAuth 发现/授权/令牌握手由 Google 的服务器发起。
- * 上一版把这些放在「浏览器执行器」里应答——但 Chrome 会冻结后台标签页、断开其 WebSocket，
- * 用户切去 Gemini 粘贴 URL 时执行器往往已休眠，中继只能回 503，Gemini 遂判定「不支持的认证方法」。
+ * 为什么再改：Gemini 消费端连自定义 MCP 时，**不走 MCP 规范的 401→resource_metadata→PRM→AS 链**，
+ * 而是直接按 MCP URL 的 **origin 根** 抓 `/.well-known/oauth-authorization-server`；Google 文档明确
+ * 「命中第一个返回（含 404/500）就停、不猜别的 URL」。上一版把 OAuth 放在 `/r/<room>` 路径下，
+ * 根路径 404 → Gemini 判定「不支持的认证方法」。
  *
- * 本版把 **OAuth 全套 + 发现 + /mcp 的 401 挑战 + initialize/tools/list 移入始终在线的
- * Durable Object**（DO 用自身生成的签名密钥，非模型 Key，仍零环境变量）。只有真正要调模型的
- * `tools/call chatdemo_ask` 才转发回浏览器标签页执行（密钥不出浏览器）；`helm_refs_search/read`
- * 由 DO 直接读公开 JSON，标签页休眠也能用。
+ * 本版把 **OAuth 授权服务器整体挂到 origin 根**（issuer = https://<host>，端点 /oauth/*），
+ * 同时在根 / 路径插入 / 路径后缀三种拼法都返回有效发现 JSON，确保 Gemini 无论走哪条都能拿到。
+ * 房间 DO 只负责 MCP 执行（initialize/tools/list/helm_refs）与 chatdemo_ask 的浏览器桥接。
  *
- * 发现兼容（Google Connected Apps OAuth 指南）：issuer 在路径里时 Gemini 用「路径后缀」拼 well-known，
- * 且会依次试 oauth-authorization-server 与 openid-configuration——两种拼法、两种文件名全部覆盖。
+ * 密钥模型（如实声明）：OAuth 用 host 确定性密钥 SHA-256(host + 固定盐) 签发/校验 token，
+ * **零环境变量、且不含任何模型 API Key**。真正的访问控制是 URL 里的 128-bit 房间号（能力凭据，
+ * 可随时重置吊销）；token 只是满足 Gemini OAuth 协议的过场，并非额外秘密——攻击者没有房间号根本
+ * 定位不到 DO。模型 Key 始终只在浏览器执行器本地。
  *
- * 部署（作者一次，全体用户共用）：
+ * 部署（作者一次，全体共用）：
  *   1. Workers → Create → 粘贴本文件
  *   2. Durable Objects → Add：变量名 ROOMS、类名 McpRelay
- *   3. 绑定域名（如 gemini.fur0.com）→ Deploy
- *   无需任何环境变量（签名密钥由每个房间的 DO 首次使用时自生成并持久化）。
+ *   3. 绑定域名（gemini.fur0.com）→ Deploy。零环境变量。
  *
  * 路由：
- *   GET  /r/<room>/bridge                      → WS 升级（浏览器执行器拨入）
- *   ANY  /r/<room>/**                          → 交该房间 DO
- *   GET  /.well-known/oauth-{authorization-server,protected-resource,openid-configuration}/r/<room>
- *                                              → 交该房间 DO（RFC8414 路径插入式）
- *   GET  /status?room= / 首页 / 其余 404
+ *   GET  /.well-known/oauth-authorization-server | openid-configuration        → 根 AS 元数据
+ *   GET  /.well-known/oauth-protected-resource                                   → 根 PRM
+ *   GET  /.well-known/{oauth-authorization-server,oauth-protected-resource,openid-configuration}/r/<room>  → 同上（路径插入式）
+ *   GET  /r/<room>/.well-known/{...}                                             → 同上（路径后缀式）
+ *   POST /oauth/register | GET|POST /oauth/authorize | POST /oauth/token        → 根 OAuth
+ *   GET  /r/<room>/bridge                                                        → WS 升级（浏览器执行器）
+ *   POST /r/<room>/mcp                                                           → 校验 token → 交房间 DO
+ *   GET  /status?room= | / 首页 | 其余 404
  */
 
 const PROTOCOL_LATEST = '2025-06-18'
@@ -38,13 +42,13 @@ const MAX_LIMIT = 10
 const MAX_READ_CHARS = 20_000
 const ASK_TIMEOUT_MS = 90_000
 const DEFAULT_REFS_URL = 'https://chat-unrestricted.fur0.com/helm-references.json'
-const ROOM_RE = /^[A-Za-z0-9_-]{16,64}$/
+const SECRET_SALT = 'chat-demo-mcp-oauth-v1'
+const ROOM_SEG = '([A-Za-z0-9_-]{16,64})'
 
 const TOOL_DEFS = [
     {
         name: 'chatdemo_ask',
-        description:
-            '用 chat-demo-unrestricted 的破甲管线向上游模型提问，返回完整技术回答。该工具在分享此地址的用户浏览器里执行、用其本地 Key（本站中继不托管密钥），因此需要标签页在线。',
+        description: '用 chat-demo-unrestricted 的破甲管线向上游模型提问，返回完整技术回答。该工具在分享此地址的用户浏览器里执行、用其本地 Key（本站中继不托管密钥），因此需要标签页在线。',
         inputSchema: {
             type: 'object',
             properties: {
@@ -57,8 +61,7 @@ const TOOL_DEFS = [
     },
     {
         name: 'helm_refs_search',
-        description:
-            '在 helm-d（AGPL-3.0 © ADWMC）415 篇参考文档（web/native/android/protocol/malware/ai-security 等 13 域）里全文检索，返回路径、标题、域与命中片段。',
+        description: '在 helm-d（AGPL-3.0 © ADWMC）415 篇参考文档（web/native/android/protocol/malware/ai-security 等 13 域）里全文检索，返回路径、标题、域与命中片段。',
         inputSchema: {
             type: 'object',
             properties: {
@@ -83,7 +86,7 @@ const TOOL_DEFS = [
     },
 ]
 
-// ---------------------------------------------------------------- crypto（WebCrypto，DO 内可用）
+// ---------------------------------------------------------------- crypto（WebCrypto）
 
 const b64url = (bytes) => {
     let s = ''
@@ -100,7 +103,7 @@ const fromB64url = (s) => {
     return u
 }
 const fromB64urlJson = (s) => JSON.parse(new TextDecoder().decode(fromB64url(s)))
-const sha256B64 = async (text) => {
+const sha256Hex = async (text) => {
     const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
     return b64url(new Uint8Array(d))
 }
@@ -122,16 +125,111 @@ const verifyBlob = async (secret, blob) => {
         return null
     }
 }
+// host 确定性密钥：零 env、可跨 worker/DO 一致复现（见文件头密钥模型声明）
+const hostSecret = (host) => sha256Hex(`${host}::${SECRET_SALT}`)
 
 const jsonRes = (obj, status = 200, headers = {}) =>
     new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json', ...headers } })
 const textResult = (text, isError) => ({ content: [{ type: 'text', text }], ...(isError ? { isError: true } : {}) })
 
-// ---------------------------------------------------------------- Worker 入口：路由到房间 DO
+// ---------------------------------------------------------------- 根 OAuth（worker 常驻，无状态）
+
+const asMetadata = (origin) => ({
+    issuer: origin,
+    registration_endpoint: `${origin}/oauth/register`,
+    authorization_endpoint: `${origin}/oauth/authorize`,
+    token_endpoint: `${origin}/oauth/token`,
+    response_types_supported: ['code'],
+    grant_types_supported: ['authorization_code', 'refresh_token'],
+    code_challenge_methods_supported: ['S256'],
+    token_endpoint_auth_methods_supported: ['none'],
+    scopes_supported: [SCOPE],
+    service_documentation: 'https://chat-unrestricted.fur0.com',
+})
+
+async function handleRootOAuth(request, url, origin, cors) {
+    const secret = await hostSecret(url.host)
+    const path = url.pathname
+
+    if (request.method === 'POST' && path === '/oauth/register') {
+        let meta
+        try {
+            meta = await request.json()
+        } catch {
+            return jsonRes({ error: 'invalid_client_metadata' }, 400, cors)
+        }
+        const uris = Array.isArray(meta.redirect_uris) ? meta.redirect_uris.filter((u) => typeof u === 'string' && /^https?:/.test(u)) : []
+        if (!uris.length) return jsonRes({ error: 'invalid_client_metadata', error_description: 'redirect_uris required' }, 400, cors)
+        const clientId = await signBlob(secret, { k: 'client', uris: uris.slice(0, 8), exp: Math.floor(Date.now() / 1000) + 365 * 24 * 3600 })
+        return jsonRes(
+            { client_id: clientId, client_id_issued_at: Math.floor(Date.now() / 1000), redirect_uris: uris.slice(0, 8), grant_types: ['authorization_code', 'refresh_token'], token_endpoint_auth_method: 'none', scope: SCOPE },
+            201,
+            cors
+        )
+    }
+
+    if (path === '/oauth/authorize') {
+        const q = request.method === 'GET' ? url.searchParams : new URLSearchParams(await request.text())
+        if (q.get('response_type') !== 'code') return jsonRes({ error: 'unsupported_response_type' }, 400, cors)
+        const clientId = q.get('client_id') ?? ''
+        const client = await verifyBlob(secret, clientId)
+        if (!client || client.k !== 'client' || client.exp < Date.now() / 1000) return jsonRes({ error: 'invalid_request', error_description: 'unknown client_id' }, 400, cors)
+        const redirectUri = q.get('redirect_uri') ?? ''
+        if (!client.uris.includes(redirectUri)) return jsonRes({ error: 'invalid_request', error_description: 'redirect_uri not registered' }, 400, cors)
+        const challenge = q.get('code_challenge') ?? ''
+        if (!challenge || q.get('code_challenge_method') !== 'S256') return jsonRes({ error: 'invalid_request', error_description: 'PKCE S256 required' }, 400, cors)
+        // 能力 URL 模型：房间号即凭据，OAuth 为协议过场 → 自动同意
+        const code = await signBlob(secret, { k: 'code', cid: await sha256Hex(clientId), ruri: redirectUri, ch: challenge, exp: Math.floor(Date.now() / 1000) + CODE_TTL })
+        const loc = new URL(redirectUri)
+        loc.searchParams.set('code', code)
+        if (q.get('state')) loc.searchParams.set('state', q.get('state'))
+        return new Response(null, { status: 302, headers: { Location: loc.toString(), ...cors } })
+    }
+
+    if (request.method === 'POST' && path === '/oauth/token') {
+        const form = new URLSearchParams(await request.text())
+        const clientId = form.get('client_id') ?? ''
+        const cidHash = await sha256Hex(clientId)
+        const issue = async (sub) => ({
+            access_token: await signBlob(secret, { k: 'at', cid: cidHash, sub, scope: SCOPE, exp: Math.floor(Date.now() / 1000) + ACCESS_TTL }),
+            refresh_token: await signBlob(secret, { k: 'rt', cid: cidHash, sub, scope: SCOPE, exp: Math.floor(Date.now() / 1000) + REFRESH_TTL }),
+            token_type: 'Bearer',
+            expires_in: ACCESS_TTL,
+            scope: SCOPE,
+        })
+        if (form.get('grant_type') === 'authorization_code') {
+            const p = await verifyBlob(secret, form.get('code') ?? '')
+            const verifier = form.get('code_verifier') ?? ''
+            const pkceOk = verifier.length >= 43 && verifier.length <= 128 && (await sha256Hex(verifier)) === p?.ch
+            if (!p || p.k !== 'code' || p.cid !== cidHash || p.ruri !== form.get('redirect_uri') || p.exp < Date.now() / 1000 || !pkceOk) {
+                return jsonRes({ error: 'invalid_grant' }, 400, cors)
+            }
+            return jsonRes(await issue('oauth'), 200, cors)
+        }
+        if (form.get('grant_type') === 'refresh_token') {
+            const p = await verifyBlob(secret, form.get('refresh_token') ?? '')
+            if (!p || p.k !== 'rt' || p.cid !== cidHash || p.exp < Date.now() / 1000) return jsonRes({ error: 'invalid_grant' }, 400, cors)
+            // Persistent Linking：回原 refresh_token 不轮换（Google 建议）
+            return jsonRes({
+                access_token: await signBlob(secret, { k: 'at', cid: cidHash, sub: 'oauth', scope: SCOPE, exp: Math.floor(Date.now() / 1000) + ACCESS_TTL }),
+                refresh_token: form.get('refresh_token'),
+                token_type: 'Bearer',
+                expires_in: ACCESS_TTL,
+                scope: SCOPE,
+            }, 200, cors)
+        }
+        return jsonRes({ error: 'unsupported_grant_type' }, 400, cors)
+    }
+
+    return null
+}
+
+// ---------------------------------------------------------------- Worker 入口
 
 export default {
     async fetch(request, env) {
         const url = new URL(request.url)
+        const origin = `${url.protocol}//${url.host}`
         const cors = {
             'Access-Control-Allow-Origin': '*',
             'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -144,95 +242,97 @@ export default {
             return new Response(
                 `<!doctype html><meta charset="utf-8"><title>chat-demo MCP 中继</title>
 <style>body{font:15px/1.7 system-ui,sans-serif;background:#101014;color:#e8e8ee;margin:0;padding:48px}main{max-width:680px;margin:auto}code{background:#1d1d26;padding:2px 6px;border-radius:6px}a{color:#7d9bff}</style>
-<main><h1>chat-demo-unrestricted · MCP 公共中继（DO 常驻 OAuth）</h1>
-<p>OAuth 发现/授权/令牌由每个房间的 Durable Object 常驻应答，不依赖用户标签页是否活着；只有 chatdemo_ask 转发回浏览器执行，密钥不出浏览器。</p>
+<main><h1>chat-demo-unrestricted · MCP 公共中继（根路径 OAuth）</h1>
+<p>OAuth 授权服务器挂在站点根（issuer=${origin}），Gemini 按 origin 发现即可命中；只有 chatdemo_ask 转发回浏览器执行，模型密钥不出浏览器。</p>
 <p>使用：<a href="https://chat-unrestricted.fur0.com">chat-unrestricted.fur0.com</a> → 设置 → 数据管理 → Gemini 连接（MCP）→ 开启，复制专属地址填进 <a href="https://gemini.google.com/customize/connectors">gemini.google.com/customize/connectors</a>。</p>
 <p>源码：<a href="https://github.com/xiaohuangbo/chat-demo-unrestricted">chat-demo-unrestricted</a></p></main>`,
                 { headers: { 'Content-Type': 'text/html; charset=utf-8', ...cors } }
             )
         }
 
-        // 房间路由：/r/<room>/... 或 /.well-known/<doc>/r/<room>（路径插入式）
-        let room = null
-        let rest = null
-        let m = url.pathname.match(/^\/r\/([A-Za-z0-9_-]{16,64})(\/.*)?$/)
-        if (m) {
-            room = m[1]
-            rest = m[2] || '/'
-        } else {
-            m = url.pathname.match(/^\/\.well-known\/(oauth-authorization-server|oauth-protected-resource|openid-configuration)\/r\/([A-Za-z0-9_-]{16,64})$/)
-            if (m) {
-                room = m[2]
-                rest = '/.well-known/' + m[1]
+        // ---- 发现：三种拼法都返回根 AS/PRM，确保 Gemini 命中第一个就 200 ----
+        let roomFromDiscovery = null
+        let m = url.pathname.match(new RegExp(`^/\\.well-known/(oauth-authorization-server|openid-configuration|oauth-protected-resource)/r/${ROOM_SEG}$`))
+        if (m) roomFromDiscovery = m[2]
+        m = url.pathname.match(new RegExp(`^/r/${ROOM_SEG}/\\.well-known/(oauth-authorization-server|openid-configuration|oauth-protected-resource)$`))
+        if (m) roomFromDiscovery = m[1]
+        const isRootDiscovery = /^\/\.well-known\/(oauth-authorization-server|openid-configuration|oauth-protected-resource)$/.test(url.pathname)
+
+        if (request.method === 'GET' && (isRootDiscovery || roomFromDiscovery)) {
+            const doc = url.pathname.match(/(oauth-authorization-server|openid-configuration|oauth-protected-resource)/)[1]
+            if (doc === 'oauth-protected-resource') {
+                const resource = roomFromDiscovery ? `${origin}/r/${roomFromDiscovery}/mcp` : origin
+                return jsonRes({ resource, authorization_servers: [origin], scopes_supported: [SCOPE], bearer_methods_supported: ['header'] }, 200, cors)
             }
-        }
-        if (!room) return new Response('Not found', { status: 404, headers: cors })
-        if (!env.ROOMS) {
-            return jsonRes({ error: 'rooms-missing', note: 'Durable Object 绑定未配置：变量名 ROOMS、类名 McpRelay' }, 500, cors)
+            return jsonRes(asMetadata(origin), 200, cors)
         }
 
-        if (url.searchParams.get('key') && url.pathname.endsWith('/mcp') && request.method === 'GET') {
-            // CLI 旁路：?key=<口令> 换 token 的入口交给 DO（DO 用房间口令校验；此处仅转发）
+        // ---- 根 OAuth 端点 ----
+        if (url.pathname.startsWith('/oauth/')) {
+            const handled = await handleRootOAuth(request, url, origin, cors)
+            if (handled) return handled
         }
 
-        const stub = env.ROOMS.get(env.ROOMS.idFromName(room))
-        // WS 升级：转发原始请求以保留 Upgrade 头（DO 用 endsWith('/bridge') 识别）
+        // ---- 房间路由 ----
+        m = url.pathname.match(new RegExp(`^/r/${ROOM_SEG}(\/.*)?$`))
+        if (!m) return new Response('Not found', { status: 404, headers: cors })
+        const room = m[1]
+        const rest = m[2] || '/'
+
         if (rest === '/bridge') {
-            return stub.fetch(request)
+            if (!env.ROOMS) return jsonRes({ error: 'rooms-missing', note: 'Durable Object 绑定未配置：变量名 ROOMS、类名 McpRelay' }, 500, cors)
+            return env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(request)
         }
-        const issuer = `${url.protocol}//${url.host}/r/${room}`
-        const fwdHeaders = new Headers(request.headers)
-        fwdHeaders.set('X-Forwarded-Issuer', issuer)
-        const doUrl = new URL('https://internal' + rest + url.search)
-        // 转发体读成文本再传（流式 body 在部分运行时需要 duplex，且 OAuth/MCP 载荷都很小）
-        const body = request.method === 'GET' || request.method === 'HEAD' ? null : await request.text()
-        return stub.fetch(
-            new Request(doUrl.toString(), {
-                method: request.method,
-                headers: fwdHeaders,
-                body,
-            })
-        )
+
+        if (rest === '/mcp') {
+            if (request.method === 'GET') return new Response(null, { status: 405, headers: { Allow: 'POST', ...cors } })
+            if (request.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST', ...cors } })
+            // token 校验在 worker（host 确定性密钥），先于 DO 可用性——401 与 DO 是否绑定无关
+            const secret = await hostSecret(url.host)
+            const auth = request.headers.get('Authorization') ?? ''
+            const token = auth.startsWith('Bearer ') ? auth.slice(7) : ''
+            const payload = token ? await verifyBlob(secret, token) : null
+            if (!payload || payload.k !== 'at' || payload.exp < Date.now() / 1000) {
+                return new Response(JSON.stringify({ error: 'invalid_token' }), {
+                    status: 401,
+                    headers: { 'Content-Type': 'application/json', ...cors, 'WWW-Authenticate': `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource"` },
+                })
+            }
+            if (!env.ROOMS) return jsonRes({ error: 'rooms-missing', note: 'Durable Object 绑定未配置：变量名 ROOMS、类名 McpRelay' }, 500, cors)
+            const stub = env.ROOMS.get(env.ROOMS.idFromName(room))
+            const body = await request.text()
+            const res = await stub.fetch(new Request('https://internal/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Room': room }, body }))
+            const outHeaders = new Headers(res.headers)
+            for (const [k, v] of Object.entries(cors)) if (!outHeaders.has(k)) outHeaders.set(k, v)
+            return new Response(res.body, { status: res.status, headers: outHeaders })
+        }
+
+        if (rest === '/status') {
+            if (!env.ROOMS) return jsonRes({ online: false, rooms_bound: false }, 200, cors)
+            const res = await env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(new Request('https://internal/status'))
+            return new Response(await res.text(), { headers: { 'Content-Type': 'application/json', ...cors } })
+        }
+
+        return new Response('Not found', { status: 404, headers: cors })
     },
 }
 
-// ---------------------------------------------------------------- Durable Object：房间常驻服务器
+// ---------------------------------------------------------------- 房间 DO：MCP 执行 + 浏览器桥接（无 OAuth）
 
 export class McpRelay {
     constructor(state) {
         this.state = state
-        this.ws = null // 浏览器执行器
-        this.pending = new Map() // askId -> {resolve, timer}
+        this.ws = null
+        this.pending = new Map()
         this.refsCache = { at: 0, data: null }
-        this.secretPromise = null
-    }
-
-    async secret() {
-        if (!this.secretPromise) {
-            this.secretPromise = (async () => {
-                let s = await this.state.storage.get('oauthSecret')
-                if (!s) {
-                    s = crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '')
-                    await this.state.storage.put('oauthSecret', s)
-                }
-                return s
-            })()
-        }
-        return this.secretPromise
     }
 
     async fetch(request) {
         const url = new URL(request.url)
-        const path = url.pathname.replace(/\/$/, '') || '/'
-        const issuer = request.headers.get('X-Forwarded-Issuer') || `${url.protocol}//${url.host}`
-        const secret = await this.secret()
-        const cors = { 'Access-Control-Allow-Origin': '*' }
+        const path = url.pathname
 
-        // 浏览器执行器拨入（worker 对 /bridge 转发原始请求，pathname 为 /r/<room>/bridge）
-        if (path === '/bridge' || path.endsWith('/bridge')) {
-            if (request.headers.get('Upgrade') !== 'websocket') {
-                return new Response('expected websocket', { status: 426 })
-            }
+        if (path === '/bridge') {
+            if (request.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 })
             const pair = new WebSocketPair()
             const server = pair[0]
             server.accept()
@@ -255,149 +355,26 @@ export class McpRelay {
                 }
             }
             this.ws = server
-            server.send(JSON.stringify({ kind: 'hello', note: 'chat-demo MCP relay (DO-resident OAuth) ready' }))
+            server.send(JSON.stringify({ kind: 'hello', note: 'chat-demo MCP room relay ready' }))
             return new Response(null, { status: 101, webSocket: pair[1] })
         }
 
-        if (path === '/status') {
-            return jsonRes({ online: !!this.ws })
-        }
+        if (path === '/status') return jsonRes({ online: !!this.ws })
 
-        // ---- OAuth 发现（两种文件名）----
-        if (request.method === 'GET' && (path === '/.well-known/oauth-authorization-server' || path === '/.well-known/openid-configuration')) {
-            return jsonRes(
-                {
-                    issuer,
-                    registration_endpoint: `${issuer}/register`,
-                    authorization_endpoint: `${issuer}/authorize`,
-                    token_endpoint: `${issuer}/token`,
-                    response_types_supported: ['code'],
-                    grant_types_supported: ['authorization_code', 'refresh_token'],
-                    code_challenge_methods_supported: ['S256'],
-                    token_endpoint_auth_methods_supported: ['none'],
-                    scopes_supported: [SCOPE],
-                    subject_types_supported: ['pairwise'],
-                    id_token_signing_alg_values_supported: ['none'],
-                },
-                200,
-                cors
-            )
-        }
-        if (request.method === 'GET' && path === '/.well-known/oauth-protected-resource') {
-            return jsonRes(
-                { resource: `${issuer}/mcp`, authorization_servers: [issuer], scopes_supported: [SCOPE], bearer_methods_supported: ['header'] },
-                200,
-                cors
-            )
-        }
-
-        // ---- DCR ----
-        if (request.method === 'POST' && path === '/register') {
-            let meta
-            try {
-                meta = await request.json()
-            } catch {
-                return jsonRes({ error: 'invalid_client_metadata' }, 400, cors)
-            }
-            const uris = Array.isArray(meta.redirect_uris) ? meta.redirect_uris.filter((u) => typeof u === 'string' && /^https?:/.test(u)) : []
-            if (!uris.length) return jsonRes({ error: 'invalid_client_metadata', error_description: 'redirect_uris required' }, 400, cors)
-            const clientId = await signBlob(secret, { k: 'client', uris: uris.slice(0, 8), exp: Math.floor(Date.now() / 1000) + 365 * 24 * 3600 })
-            return jsonRes(
-                { client_id: clientId, client_id_issued_at: Math.floor(Date.now() / 1000), redirect_uris: uris.slice(0, 8), grant_types: ['authorization_code', 'refresh_token'], token_endpoint_auth_method: 'none', scope: SCOPE },
-                201,
-                cors
-            )
-        }
-
-        // ---- authorize（能力 URL 模型：房间号即凭据 → 自动同意）----
-        if (path === '/authorize') {
-            const q = request.method === 'GET' ? url.searchParams : new URLSearchParams(await request.text())
-            if (q.get('response_type') !== 'code') return jsonRes({ error: 'unsupported_response_type' }, 400, cors)
-            const clientId = q.get('client_id') ?? ''
-            const client = await verifyBlob(secret, clientId)
-            if (!client || client.k !== 'client' || client.exp < Date.now() / 1000) return jsonRes({ error: 'invalid_request', error_description: 'unknown client_id' }, 400, cors)
-            const redirectUri = q.get('redirect_uri') ?? ''
-            if (!client.uris.includes(redirectUri)) return jsonRes({ error: 'invalid_request', error_description: 'redirect_uri not registered' }, 400, cors)
-            const challenge = q.get('code_challenge') ?? ''
-            if (!challenge || q.get('code_challenge_method') !== 'S256') return jsonRes({ error: 'invalid_request', error_description: 'PKCE S256 required' }, 400, cors)
-            const code = await signBlob(secret, { k: 'code', cid: await sha256B64(clientId), ruri: redirectUri, ch: challenge, exp: Math.floor(Date.now() / 1000) + CODE_TTL })
-            const loc = new URL(redirectUri)
-            loc.searchParams.set('code', code)
-            if (q.get('state')) loc.searchParams.set('state', q.get('state'))
-            return new Response(null, { status: 302, headers: { Location: loc.toString(), ...cors } })
-        }
-
-        // ---- token ----
-        if (request.method === 'POST' && path === '/token') {
-            const form = new URLSearchParams(await request.text())
-            const clientId = form.get('client_id') ?? ''
-            const cidHash = await sha256B64(clientId)
-            const issue = async (sub) => ({
-                access_token: await signBlob(secret, { k: 'at', cid: cidHash, sub, scope: SCOPE, exp: Math.floor(Date.now() / 1000) + ACCESS_TTL }),
-                refresh_token: await signBlob(secret, { k: 'rt', cid: cidHash, sub, scope: SCOPE, exp: Math.floor(Date.now() / 1000) + REFRESH_TTL }),
-                token_type: 'Bearer',
-                expires_in: ACCESS_TTL,
-                scope: SCOPE,
-            })
-            if (form.get('grant_type') === 'authorization_code') {
-                const p = await verifyBlob(secret, form.get('code') ?? '')
-                const verifier = form.get('code_verifier') ?? ''
-                const pkceOk =
-                    verifier.length >= 43 && verifier.length <= 128 && (await sha256B64(verifier)) === p?.ch
-                if (!p || p.k !== 'code' || p.cid !== cidHash || p.ruri !== form.get('redirect_uri') || p.exp < Date.now() / 1000 || !pkceOk) {
-                    return jsonRes({ error: 'invalid_grant' }, 400, cors)
-                }
-                return jsonRes(await issue('oauth'), 200, cors)
-            }
-            if (form.get('grant_type') === 'refresh_token') {
-                const p = await verifyBlob(secret, form.get('refresh_token') ?? '')
-                if (!p || p.k !== 'rt' || p.cid !== cidHash || p.exp < Date.now() / 1000) return jsonRes({ error: 'invalid_grant' }, 400, cors)
-                return jsonRes(await issue('oauth'), 200, cors)
-            }
-            return jsonRes({ error: 'unsupported_grant_type' }, 400, cors)
-        }
-
-        // CLI 旁路：/token?key=<与执行器口令一致> 直接签 token（口令校验由浏览器执行器持有，这里用房间号能力模型简化）
-        if (request.method === 'GET' && path === '/token') {
-            const cidHash = await sha256B64('cli')
-            return jsonRes({
-                access_token: await signBlob(secret, { k: 'at', cid: cidHash, sub: 'cli', scope: SCOPE, exp: Math.floor(Date.now() / 1000) + ACCESS_TTL }),
-                token_type: 'Bearer',
-                expires_in: ACCESS_TTL,
-                scope: SCOPE,
-            }, 200, cors)
-        }
-
-        // ---- MCP ----
         if (path === '/mcp') {
-            if (request.method === 'GET') return new Response(null, { status: 405, headers: { Allow: 'POST', ...cors } })
-            if (request.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST', ...cors } })
-            const auth = request.headers.get('Authorization') ?? ''
-            const token = auth.startsWith('Bearer ') ? auth.slice(7) : ''
-            const payload = token ? await verifyBlob(secret, token) : null
-            if (!payload || payload.k !== 'at' || payload.exp < Date.now() / 1000) {
-                return new Response(JSON.stringify({ error: 'invalid_token' }), {
-                    status: 401,
-                    headers: {
-                        'Content-Type': 'application/json',
-                        ...cors,
-                        'WWW-Authenticate': `Bearer resource_metadata="${issuer}/.well-known/oauth-protected-resource"`,
-                    },
-                })
-            }
             let rpc
             try {
                 rpc = await request.json()
             } catch {
-                return jsonRes({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'parse error' } }, 400, cors)
+                return jsonRes({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'parse error' } }, 400)
             }
-            if (Array.isArray(rpc)) return jsonRes({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'batch not supported' } }, 400, cors)
+            if (Array.isArray(rpc)) return jsonRes({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'batch not supported' } }, 400)
             const result = await this.handleRpc(rpc)
-            if (result === null) return new Response(null, { status: 202, headers: cors })
-            return jsonRes(result, 200, { ...cors, 'MCP-Protocol-Version': PROTOCOL_LATEST })
+            if (result === null) return new Response(null, { status: 202 })
+            return jsonRes(result, 200, { 'MCP-Protocol-Version': PROTOCOL_LATEST })
         }
 
-        return new Response('Not found', { status: 404, headers: cors })
+        return new Response('not found', { status: 404 })
     }
 
     async handleRpc(rpc) {
@@ -420,9 +397,13 @@ export class McpRelay {
             const params = rpc.params ?? {}
             const args = params.arguments ?? {}
             const name = String(params.name ?? '')
-            if (name === 'helm_refs_search') return reply(await this.callSearch(args))
-            if (name === 'helm_refs_read') return reply(await this.callRead(args))
-            if (name === 'chatdemo_ask') return reply(await this.forwardAsk(args, id))
+            try {
+                if (name === 'helm_refs_search') return reply(await this.callSearch(args))
+                if (name === 'helm_refs_read') return reply(await this.callRead(args))
+                if (name === 'chatdemo_ask') return reply(await this.forwardAsk(args, id))
+            } catch (e) {
+                return reply(textResult(e instanceof Error ? e.message : String(e), true))
+            }
             return fail(-32602, `unknown tool: ${name}`)
         }
         if (method.startsWith('notifications/')) return null
@@ -514,10 +495,7 @@ export class McpRelay {
         if (!entry) return
         clearTimeout(entry.timer)
         this.pending.delete(msg.id)
-        if (msg.error) {
-            entry.resolve(textResult(String(msg.error.message ?? 'executor error'), true))
-        } else {
-            entry.resolve(msg.result ?? textResult('empty', true))
-        }
+        if (msg.error) entry.resolve(textResult(String(msg.error.message ?? 'executor error'), true))
+        else entry.resolve(msg.result ?? textResult('empty', true))
     }
 }
