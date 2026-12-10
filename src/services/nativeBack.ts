@@ -10,13 +10,37 @@ type BackHandler = () => boolean
 
 const handlers: BackHandler[] = []
 
+// 2.7.56：Telegram BackButton 需要知道「现在有没有可弹的层」——栈变化时广播
+const stackListeners = new Set<() => void>()
+
+const notifyBackStack = () => {
+  for (const listener of stackListeners) {
+    try {
+      listener()
+    } catch {
+      /* 单个监听抛错不阻断 */
+    }
+  }
+}
+
+export const backStackDepth = (): number => handlers.length
+
+export const subscribeBackStack = (listener: () => void): (() => void) => {
+  stackListeners.add(listener)
+  return () => {
+    stackListeners.delete(listener)
+  }
+}
+
 export const registerBackHandler = (handler: BackHandler): (() => void) => {
   handlers.push(handler)
+  notifyBackStack()
   return () => {
     const index = handlers.indexOf(handler)
     if (index >= 0) {
       handlers.splice(index, 1)
     }
+    notifyBackStack()
   }
 }
 

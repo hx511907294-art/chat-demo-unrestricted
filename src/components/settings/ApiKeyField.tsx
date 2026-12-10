@@ -13,6 +13,10 @@ import {
 import { useIsMobile } from '../../app/viewport.js'
 import { IconButton } from '../base/IconButton.js'
 import { useApiKeyForm } from './useApiKeyForm.js'
+import { setApiKey } from '../../services/settings.js'
+import { isTelegramApp } from '../../services/telegram/sdk.js'
+import { parseKeyFromQr, scanQrText } from '../../services/telegram/actions.js'
+import { showToast } from '../base/toastState.js'
 import { useTranslate } from '../../i18n/index.js'
 import styles from './Settings.module.css'
 
@@ -233,6 +237,27 @@ export const ApiKeyField = ({ editor }: { editor: ApiKeyEditor }) => {
                 tooltip={t('apiKeyEdit')}
                 onClick={() => setEditing(true)}
               />
+              {isTelegramApp() ? (
+                <IconButton
+                  tone="primary"
+                  icon={<IconEditOutline16 />}
+                  tooltip={t('tgQrImport')}
+                  onClick={() => {
+                    void scanQrText().then((scanned) => {
+                      const parsed = parseKeyFromQr(scanned)
+                      if (parsed === null) {
+                        if (scanned !== null) {
+                          showToast({ key: 'tgQrNoKey', type: 'error' })
+                        }
+                        return
+                      }
+                      // 扫码是用户主动的配置动作：直接落 Key（跳过在线校验往返）
+                      setApiKey(parsed)
+                      editor.setEditing(false)
+                    })
+                  }}
+                />
+              ) : null}
             </div>
           ) : (
             <div className={styles.apiKeyInput}>

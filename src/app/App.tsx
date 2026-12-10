@@ -20,7 +20,9 @@ import { closeSearchPanel } from '../components/search/searchPanelState.js'
 import { SessionView } from '../components/session/SessionView.js'
 import { MobileHeader } from '../components/session/MobileHeader.js'
 import { Welcome } from '../components/session/Welcome.js'
-import { ensureApiKey } from '../components/settings/settingsDialogState.js'
+import { ensureApiKey, openSettings } from '../components/settings/settingsDialogState.js'
+import { consumeOpenParam } from '../services/telegram/vmJump.js'
+import { setClosingConfirmation } from '../services/telegram/actions.js'
 import { SettingsDialog } from '../components/settings/SettingsDialog.js'
 import { ToolApprovalDialog } from '../components/agent/ToolApprovalDialog.js'
 import { StatsDialog } from '../components/session/StatsDialog.js'
@@ -92,6 +94,19 @@ export const App = () => {
   useBackHandler(docsOpen && !shareRoute, closeDocs)
   useBackHandler(labOpen && !shareRoute, closeLab)
   useBackHandler(tavernOpen && !shareRoute, () => useTavernView.getState().closeTavern())
+  // 2.7.56 TMA 深链：外部浏览器跳转按钮落地 ?open=<vm>，这里消费并直达对应设置区
+  useEffect(() => {
+    const target = consumeOpenParam()
+    if (target === 'webvm' || target === 'nanovm') {
+      openSettings('nanovm')
+    } else if (target === 'unkernel') {
+      openSettings('unkernel')
+    }
+  }, [])
+  // 流式生成期间开启 Mini App 关闭确认，防误滑丢回答（非 TMA 空操作）
+  useEffect(() => {
+    setClosingConfirmation(streaming)
+  }, [streaming])
   const mainRef = useRef<HTMLElement>(null)
   const gestureRef = useRef<{
     startX: number

@@ -39,6 +39,8 @@ import { useTavernView } from '../../services/tavern/tavernStore.js'
 import { openDeveloperTools } from '../session/developerToolsState.js'
 import { closeDocs, openDocs, useDocs } from '../../services/docs/docsStore.js'
 import { toggleNanoVM, toggleWebVM, useNanoVM } from '../../services/nanovm/session.js'
+import { isTelegramApp } from '../../services/telegram/sdk.js'
+import { openVmExternal } from '../../services/telegram/vmJump.js'
 import { useNanoVMConfig } from '../../services/nanovm/config.js'
 import { useWebVMConfig } from '../../services/webvm/config.js'
 import { useUnkernelConfig } from '../../services/unkernel/config.js'
@@ -323,7 +325,12 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
               type="button"
               className={clsx(styles.settings, unkernelOpen && styles.settingsActive)}
               onClick={() => {
-                openUnkernel()
+                // 2.7.56 TMA：容器跑不了 UnkernelLinux（SW/GB 镜像），跳外部浏览器深链
+                if (isTelegramApp()) {
+                  openVmExternal('unkernel')
+                } else {
+                  openUnkernel()
+                }
                 if (mobile) {
                   closeMobileSider()
                 }
@@ -358,7 +365,12 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
                   nanoVMOpen && activeVm === 'webvm' && styles.settingsActive
                 )}
                 onClick={() => {
-                  toggleWebVM()
+                  // 2.7.56 TMA：WebVM 需 crossOriginIsolated，容器不可得 → 跳外部浏览器
+                  if (isTelegramApp()) {
+                    openVmExternal('webvm')
+                  } else {
+                    toggleWebVM()
+                  }
                   if (mobile) {
                     closeMobileSider()
                   }

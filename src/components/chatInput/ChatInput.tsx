@@ -57,6 +57,8 @@ import { acceptFilesAttr, useUploads } from '../../services/attachments.js'
 import { DraftAttachments } from './DraftAttachments.js'
 import { useVoiceInput } from './useVoiceInput.js'
 import { VoiceButton } from './VoiceButton.js'
+import { isTelegramApp } from '../../services/telegram/sdk.js'
+import { hapticImpact } from '../../services/telegram/actions.js'
 import { ParseltongueButton } from './ParseltonguePanel.js'
 import { CustomCotButton } from './CustomCotPanel.js'
 import { ModelPicker } from './ModelPicker.js'
@@ -235,6 +237,8 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     if ((needsApiKey && !ensureApiKey()) || !sendMessage(sessionId)) {
       return
     }
+    // 2.7.56 TMA：发送成功给一次中等触感（非容器内静默）
+    hapticImpact('medium')
     stopReadAloud()
     if (isMobile) {
       textareaRef.current?.blur()
@@ -572,6 +576,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         ) : null}
         <div className={styles.right}>
           <ContextRing sessionId={sessionId} streaming={streaming} onOpen={openStats} />
+          {isTelegramApp() ? null : (
           <VoiceButton
             status={voice.status}
             disabled={!voice.available}
@@ -588,6 +593,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
               }
             }}
           />
+          )}
           {beta ? null : androidApp ? (
             <Tooltip content={t('chatInputMoreActions')}>
               <button

@@ -191,6 +191,9 @@ import { TavernSettings } from './TavernSettings.js'
 import { WorkspaceSetting } from './WorkspaceSetting.js'
 import { UpdateCard } from './UpdateCard.js'
 import { NanoVMConsole } from '../nanovm/NanoVMConsole.js'
+import { TgVmNotice } from '../telegram/TgBits.js'
+import { isTelegramApp } from '../../services/telegram/sdk.js'
+import { addToHomeScreen, hapticImpact, saveFileViaTelegram } from '../../services/telegram/actions.js'
 import { WebVMConsole } from '../webvm/WebVMConsole.js'
 import { UnkernelConsole } from '../unkernel/UnkernelConsole.js'
 import { LocalModelSettings } from '../local/LocalModelSettings.js'
@@ -492,12 +495,12 @@ const SettingsContent = () => {
       return (
         <>
           <NanoVMConsole />
-          <WebVMConsole />
+          {isTelegramApp() ? <TgVmNotice vm="webvm" /> : <WebVMConsole />}
         </>
       )
     }
     if (value === 'unkernel') {
-      return <UnkernelConsole />
+      return isTelegramApp() ? <TgVmNotice vm="unkernel" /> : <UnkernelConsole />
     }
     if (value === 'tavern') {
       return <TavernSettings />
@@ -522,6 +525,25 @@ const SettingsContent = () => {
 
               <ApiKeyField editor={apiKeyEditor} />
               <GeminiConnectorSection />
+              {isTelegramApp() ? (
+                <SettingCell
+                  label={t('tgAddToHomeScreen')}
+                  status={null}
+                  action={
+                    <Button
+                      variant="outlined"
+                      size="m"
+                      className={styles.cellButton}
+                      onClick={() => {
+                        hapticImpact('light')
+                        addToHomeScreen()
+                      }}
+                    >
+                      {t('tgAddToHomeScreen')}
+                    </Button>
+                  }
+                />
+              ) : null}
               <ApiKeyGuide />
               <ApiKeyStorageSetting />
               <ImportHistory historyImport={historyImport} disabled={historyBusy} />
@@ -1685,6 +1707,10 @@ const TelemetrySettings = () => {
 const ChangelogSetting = () => {
   const t = useTranslate()
   const groups: { title: TranslationKey; items: TranslationKey[] }[] = [
+    {
+      title: 'changelogV2756Title',
+      items: ['changelogV2756Tma', 'changelogV2756Vm'],
+    },
     {
       title: 'changelogV2755Title',
       items: ['changelogV2755Issue18', 'changelogV2755Grok', 'changelogV2755Toolbar', 'changelogV2755Ui'],
@@ -2918,6 +2944,11 @@ const GeminiConnectorSection = () => {
           <p className={styles.providerHint} data-mcp-note>
             {t('settingsMcpNote')}
           </p>
+          {isTelegramApp() ? (
+            <p className={styles.providerHint} data-mcp-copilot-note>
+              {t('settingsMcpCopilotNote')}
+            </p>
+          ) : null}
         </div>
       </div>
     </>
@@ -4019,12 +4050,16 @@ const ExportHistory = ({ disabled }: { disabled: boolean }) => {
     setStatus(null)
     try {
       const { name, blob } = await exportHistory()
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = name
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+      // 2.7.56 TMA：优先原生 downloadFile 弹窗（iOS WebView 里 <a download> 常无效），
+      // 失败/无 SDK 自动退回锚点下载
+      saveFileViaTelegram(blob, name, () => {
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = name
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(url), 10_000)
+      })
     } catch (error) {
       setStatus(errorStatus('historyExportFailed', error))
     } finally {

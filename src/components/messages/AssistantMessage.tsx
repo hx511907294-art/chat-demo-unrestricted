@@ -26,7 +26,7 @@ import type { AssistantMessage as AssistantMessageType } from '../../services/ch
 import { applySTMs, getEnabledModules } from '../../services/unrestricted/stm.js'
 import { openSettings } from '../settings/settingsDialogState.js'
 import { IconButton } from '../base/IconButton.js'
-import { IconChevronRightOutline14, IconShareOutline16 } from '../base/icons.js'
+import { IconChevronRightOutline14, IconSendOutline16, IconShareOutline16 } from '../base/icons.js'
 import { requestShareSelect } from '../share/shareSelectState.js'
 import { Button } from '../base/Button.js'
 import { showToast } from '../base/toastState.js'
@@ -36,6 +36,8 @@ import { SiteThumbnails } from '../search/SiteLogo.js'
 import { toggleSearchPanel, useSearchPanel } from '../search/searchPanelState.js'
 import { ReadAloudButton } from './ReadAloudButton.js'
 import { CopyButton } from './CopyButton.js'
+import { isTelegramApp } from '../../services/telegram/sdk.js'
+import { hapticImpact, shareTextToTelegram } from '../../services/telegram/actions.js'
 import { RoundCostButton } from './RoundCostButton.js'
 import { InjectedCot } from './InjectedCot.js'
 import { ToolCallCards } from '../agent/ToolCallCards.js'
@@ -284,6 +286,17 @@ export const AssistantMessage = memo(function AssistantMessage({
           ) : null}
           <div className={clsx(styles.actions, isLast && styles.alwaysShow)}>
             {copyText ? <CopyButton text={copyText} /> : null}
+            {copyText && isTelegramApp() ? (
+              <IconButton
+                icon={<IconSendOutline16 />}
+                tooltip={t('tgShareToTelegram')}
+                tooltipPlacement="bottom"
+                onClick={() => {
+                  hapticImpact('light')
+                  shareTextToTelegram(copyText)
+                }}
+              />
+            ) : null}
             <IconButton
               icon={<IconShareOutline16 />}
               tooltip={t('shareEntry')}

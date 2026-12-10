@@ -1100,6 +1100,8 @@
 
 .actionRow {
   display: flex;
+  /* 2.7.56 修移动端竖排塌缩：窄屏下允许动作组整体换行到文字下方 */
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 12px 0;
@@ -1111,7 +1113,11 @@
 
 .actionText {
   display: flex;
-  flex: 1;
+  /* flex-basis 从 0% 提到 200px：0% 会让文字列在按钮（auto 基线 ~220px）
+     之后只分到剩余宽度，390 视口下塌成 48px 一字一行。200px 的账：桌面设置列
+     实测 432px = 200 + 12 + 220，恰好仍放单行；手机 280px 放不下 → 配合上面
+     的 wrap 让按钮组整体换到文字下方，文字列独占满行宽 */
+  flex: 1 1 200px;
   flex-direction: column;
   gap: 4px;
   min-width: 0;

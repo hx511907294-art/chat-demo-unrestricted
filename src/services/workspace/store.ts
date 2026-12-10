@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { saveFileViaTelegram } from '../telegram/actions.js'
 import {
   isNativeApp as nativeApp,
   opfsClear,
@@ -787,12 +788,16 @@ export const isOpfsMode = (): boolean => useWorkspace.getState().mode === 'opfs'
 /** 保存普通文件到磁盘 */
 export const downloadWorkspaceFile = (file: WorkspaceFile) => {
   const blob = new Blob([workspaceFileBytes(file)], { type: file.mime })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = file.path.split('/').pop() ?? file.path
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  const name = file.path.split('/').pop() ?? file.path
+  // 2.7.56 TMA：优先原生下载弹窗，其余环境/失败退回锚点
+  saveFileViaTelegram(blob, name, () => {
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = name
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  })
 }
 
 /** 简单的按行 diff：仅文本文件有意义 */

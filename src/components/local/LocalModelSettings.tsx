@@ -7,6 +7,7 @@ import { showToast } from '../base/toastState.js'
 import { ParamControl } from '../settings/ParamControls.js'
 import { modelLabel } from '../../services/api/models.js'
 import { isWebllmModel, webllmModelId, webllmSelection } from '../../services/local/catalog.js'
+import { isTelegramApp } from '../../services/telegram/sdk.js'
 import {
   deleteModel,
   disposeEngine,
@@ -219,6 +220,11 @@ export const LocalModelSettings = () => {
     <div className={nanoStyles.console}>
       <div className={nanoStyles.groupTitle}>{t('localModelsTitle')}</div>
       <div className={nanoStyles.hint}>{t('localModelsHint')}</div>
+      {isTelegramApp() ? (
+        <div className={nanoStyles.hint} data-tg-local-note>
+          {t('tgLocalNote')}
+        </div>
+      ) : null}
 
       <div className={nanoStyles.card}>
         <div className={styles.statusRow}>

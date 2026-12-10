@@ -1928,6 +1928,19 @@ export const zh = {
   settingsGrokConnectorLink: '打开 Grok 连接管理页',
   settingsMcpTokenLabel: '静态密钥（Grok 表头用）',
   settingsMcpTokenCopy: '复制密钥',
+  tgOpenExternal: '在外部浏览器打开',
+  tgVmNoticeWebvm:
+    'Mini App 容器跑不了 WebVM：Android WebView 默认关闭跨源隔离（需宿主白名单 API，Telegram 未开放），iOS 没有 Service Worker。点下方按钮在系统浏览器打开本站——同一域名同一数据，会话与工作区互通。',
+  tgVmNoticeUnkernel:
+    'Mini App 容器跑不了 UnkernelLinux：GB 级镜像依赖 Service Worker 分块缓存，iOS 容器没有 SW，Android 容器每次重下也不现实。点下方按钮在系统浏览器打开本站。',
+  settingsMcpCopilotNote:
+    '前台副驾：Mini App 切后台即冻结 WebView，执行器只在窗口打开期间在线（回前台自动重连）。需要常驻执行器请用桌面浏览器或 APK。',
+  tgShareToTelegram: '分享到 Telegram',
+  tgQrImport: '扫码导入',
+  tgQrNoKey: '二维码里没有识别到密钥',
+  tgLocalNote:
+    'Mini App 容器内 WebGPU 与模型缓存不可用，本地模型暂不可选；云端提供商不受影响。',
+  tgAddToHomeScreen: '添加到手机桌面',
   settingsSnippetsTitle: '提示词片段',
   settingsSnippetsIntro:
     '保存常用指令片段（如「回复保持 1–2 句」「聚焦当前场景」）。开启后输入栏出现「片段」下拉，选中即把文本追加到当前输入框末尾、不自动发送——标准聊天与酒馆通用，手机端尤其顺手。',
@@ -2914,6 +2927,11 @@ export const zh = {
     'NanoVM 工具链新增 PyBot 超级专家系统：纯 Python 规则聊天机器人（约 64 万行，无模型权重），安装内置快照后可用 pybot -i 连续对话、pybot -p 单次提问或管道输入；交互模式支持 /reset 与 /exit，实测加载约 6–8 秒、每轮 2–5 秒',
   // —— 酒馆模式（SillyTavern 移植，2.7.45）——
   changelogV2752Title: 'v2.7.52 · 2026-12',
+  changelogV2756Title: 'v2.7.56 · 2026-12',
+  changelogV2756Tma:
+    'Telegram Mini App（小程序）适配落地——按 2.7.56 调研结论把本站做成「另一功能集」而非同一构建目标：运行时探测 window.Telegram.WebApp（URL 带 tgWebApp* 参数或 UA 特征），**只在容器内注入官方 SDK**，浏览器/PWA/APK 零副作用。① VM 分层：WebVM/Unkernel 在 Mini App 里跑不了（Android WebView 默认关跨源隔离、iOS 无 Service Worker），侧栏按钮与设置区替换为「在外部浏览器打开」跳转卡——Telegram openLink 直达本站 ?open=webvm/unkernel 深链，同域名同数据无缝接力（与 APK 壳把外域导航交给系统 Intent 同一哲学）；NanoVM 纯 WASM 留在应用内。② MCP 执行器改**前台副驾**：activated/deactivated（+visibilitychange 兜底）联动，切后台主动断桥防僵尸半开连接、回前台自动重连，连接器面板附说明；WebLLM/语音识别在容器内不可用（WebGPU 矩阵不可靠、双引擎无 Web Speech），本地模型区加提示、麦克风入口隐藏。③ 全量组件深度构建：themeParams 七色映射进 --dsw-alias-* 设计令牌 + colorScheme 灌入既有 __dshNightMode 通道（零侵入复用 APK 深浅色管线）+ setHeaderColor 染 Telegram 头部；BackButton 接既有返回手势栈（有层可弹才 show，点击倒序弹层）；CloudStorage 云同步整组设置（分块 ≤3800 字符、时间戳仲裁、启动拉取覆盖即 reload、运行中 1.5s 防抖推送，**密钥类键永不进云**）；SecureStorage（iOS Keychain/Android Keystore）托管 API Key 双向迁移；导出 JSON/工作区文件优先原生 downloadFile 弹窗失败退锚点；回答一键「分享到 Telegram」（switchInlineQuery）；扫码导入 API Key（裸 key 或含 key/token 参数的 URL）；发送成功中等触感、开关触感；流式期间 enableClosingConfirmation 防误滑丢回答；「添加到手机桌面」按钮。10 项单测（编解码往返/分块上限/畸形拒绝/排除表/扫码解析/深链消费一次/能力位降级/返回栈联动）+ E2E 19/19（假 WebApp 注入：零外部脚本、主题令牌、openLink、通知卡、副驾监听、云分块且 payload 无密钥、SecureStorage 镜像、语音隐藏、返回键 show/hide）。',
+  changelogV2756Vm:
+    '修复真机 APK 反馈的虚拟机页移动端 UI 塌缩：「导入单个文件」卡片里说明文字被挤成一字一行的竖排（按钮叠在长文中间）。根因是行内容器的 flex 分配——文字列 flex-basis 为 0%，两个导入按钮的自然宽度（约 220px）在窄行里先占满，文字列只分到剩下的 48px，于是每个 CJK 字符独占一行、卡片被拉成近 300px 高。修法：行容器加 flex-wrap，文字列基线提到 200px——手机 280px 行放不下「200+间距+220」，按钮组整体换行到文字下方，文字列独占满行宽；桌面设置列实测恰为 432px=200+12+220，单行布局与修复前逐像素一致。E2E 双视口 6/6（手机文字列 280px 满行、标题单行、按钮下换行、无横向溢出；桌面保持同行；零页面错误），并全页扫描确认无其他窄文本列残留。',
   changelogV2755Title: 'v2.7.55 · 2026-12',
   changelogV2755Issue18:
     '继续修 issue #18（ApofisDark 反馈）：世界书词条的「主关键词 / 次级关键词」与小卡片的「Tags」此前每次按键都即时归一（split 逗号 → trim → 剔空项 → 重新 join），打出一个逗号时它后面的空格立刻被吃掉、想接着打第二个词时前一串又被重新拼回来，光标位置跟着跳——和 2.7.54 修过的「书名」是同一个病。三处统一改成草稿态输入、失焦才解析提交（回车则提交并主动失焦），解析仍走原来的 KEY/TAG 上限与去空逻辑，store 依旧是单一真源；与 2.7.51 短链地址、2.7.54 书名同一套成熟方案，第四次复用。E2E 验证：打字过程中逗号与空格保留、光标不跳、失焦后按逗号切分并裁空格、回车等同失焦提交。',
