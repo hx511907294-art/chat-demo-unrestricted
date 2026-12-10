@@ -409,6 +409,26 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     </>
   )
 
+  // issue #19 后续（ApofisDark）：工具 chip 全部合入同一个 flex-wrap 流后，
+  // 分隔线只在右侧确实还有可见 chip 时才渲染，避免隐藏全部按钮后
+  // 模型选择器后面孤零零挂着一根竖线。
+  const hasAdvancedChips =
+    composerButtons.cot ||
+    composerButtons.search ||
+    composerButtons.deepThink ||
+    composerButtons.presetReply ||
+    (composerButtons.snippets && snippets.length > 0)
+  const dividerVisible =
+    betaMode === 'prefix' ||
+    (!beta &&
+      (composerButtons.autoJailbreak ||
+        composerButtons.perturb ||
+        composerButtons.mode ||
+        hasAdvancedChips))
+  // 手机端第二排（自动越狱/扰动/带标签开关）：整排都隐藏时不再渲染空行，省一截纵向空间
+  const mobileSecondRow =
+    !beta && (composerButtons.autoJailbreak || composerButtons.perturb || hasAdvancedChips)
+
   return (
     <div
       className={clsx(styles.wrapper, sessionId === null ? styles.home : styles.session)}
@@ -511,11 +531,11 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       ) : null}
       <div className={styles.functionRow}>
         {/*
-          桌面端：第一排模型 / 自动越狱 / 扰动，第二排在 toolbarBreak 之后放模式、
-          思维链、智能搜索、深度思考与预设回答。
-          手机端：第一排仍是模型 / 模式 / 自动越狱 / 扰动的横向滚动条，
-          思维链 / 智能搜索 / 深度思考 / 预设回答单独成排（.advanced），带文字标签，
-          和发送按钮那一排上下相邻——不再藏在滚动条最右端。
+          issue #19 后续：桌面端不再有「强制换行」的第二排——模型 / 角色 / 越狱 / 扰动 /
+          模式 / 思维链 / 智能搜索 / 深度思考 / 预设回答 / 片段全部流进同一个
+          flex-wrap 容器，隐藏用不到的按钮时工具条自动收拢成更少的行。
+          手机端仍是滚动第一排（模型 / 模式）+ 带文字标签的第二排；
+          第二排整体隐藏时直接不渲染（见 mobileSecondRow）。
         */}
         <div className={styles.toggles}>
           {betaMode ? (
@@ -525,15 +545,13 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           ) : null}
           <ModelPicker />
           {beta ? null : <RolePicker sessionId={sessionId} />}
-          <span className={styles.toolbarDivider} aria-hidden />
+          {dividerVisible ? <span className={styles.toolbarDivider} aria-hidden /> : null}
           {isMobile || beta ? null : (
             <>
               {jailbreakToggle}
               {parseltongueToggle}
             </>
           )}
-          {/* 桌面端在此换行：下面的模式与三个开关占第二排 */}
-          {isMobile || beta ? null : <span className={styles.toolbarBreak} aria-hidden />}
           {/* 前缀续写支持深度思考（官方 Chat Completions），FIM 无思考参数 */}
           {betaMode === 'prefix' ? <ThinkingSlider /> : null}
           {beta || !composerButtons.mode ? null : (
@@ -545,7 +563,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           )}
           {isMobile || beta ? null : advanced}
         </div>
-        {isMobile && !beta ? (
+        {isMobile && mobileSecondRow ? (
           <div className={styles.advanced}>
             {jailbreakToggle}
             {parseltongueToggle}

@@ -34,6 +34,7 @@ const { executeAsk, executeSearch, dispatchToolFrame } = await import('../src/se
 const {
   bridgeSocketUrl,
   mcpEndpointUrl,
+  mcpStaticToken,
   roomIssuer,
   setMcpBridge,
   getBridgeConfig,
@@ -125,4 +126,25 @@ test('executeSearch：空 query 报错，正文+来源格式化', async () => {
 test('executeAsk：search 帧经 executeSearch 正常回传', async () => {
   const out = await executeSearch({ query: 'q' }, async () => ({ answer: '搜到', sources: [] }))
   assert.match(out.content[0].text, /搜到/)
+})
+
+// ---- 2.7.55：Grok 静态密钥（与 worker staticRoomToken 同公式）----
+
+test('mcpStaticToken：host+room 确定性派生，与 worker 端公式逐字节一致', async () => {
+  const relay = 'https://gemini.fur0.com'
+  const room = 'Q_WOtxoeGVYFovLmiIOwkA'
+  const token = await mcpStaticToken({ enabled: true, relay, room, secret: '' })
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${'gemini.fur0.com'}::${room}::chat-demo-mcp-static-v1`))
+  let bin = ''
+  for (const b of new Uint8Array(d)) {
+    bin += String.fromCharCode(b)
+  }
+  const expect = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  assert.equal(token, expect)
+  assert.equal(token.length, 43)
+  // 房间号或 host 变化 → 密钥变化；relay 带尾斜杠不影响
+  assert.notEqual(token, await mcpStaticToken({ enabled: true, relay, room: 'AAAAAAAAAAAAAAAAAAAAAAAAAAA', secret: '' }))
+  assert.equal(await mcpStaticToken({ enabled: true, relay: relay + '/', room, secret: '' }), token)
+  assert.equal(await mcpStaticToken({ enabled: true, relay: 'not-a-url', room, secret: '' }), '')
+  assert.equal(await mcpStaticToken({ enabled: true, relay, room: '', secret: '' }), '')
 })

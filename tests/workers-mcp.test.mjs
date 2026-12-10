@@ -124,6 +124,37 @@ test('worker：OPTIONS 204、未知 404、缺 ROOMS 的 /mcp 500 rooms-missing',
   assert.equal(JSON.parse(await noDo.text()).error, 'rooms-missing')
 })
 
+// ---- 2.7.55：Grok 静态表头密钥（grok.com Connect Apps 的鉴权方式）----
+
+const staticTokenFor = async (host, room) => {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${host}::${room}::chat-demo-mcp-static-v1`))
+  let bin = ''
+  for (const b of new Uint8Array(d)) {
+    bin += String.fromCharCode(b)
+  }
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+test('/mcp 静态密钥 → 过鉴权并转发 DO；错密钥/别的房间的密钥仍 401', async () => {
+  const token = await staticTokenFor('gemini.fur0.com', ROOM)
+  const stub = makeStub()
+  const res = await call(`/r/${ROOM}/mcp`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: '{}' }, { ROOMS: stub })
+  assert.equal(res.status, 200)
+  assert.equal(stub.seen.length, 1)
+  const wrong = await call(`/r/${ROOM}/mcp`, { method: 'POST', headers: { Authorization: `Bearer ${token}x` }, body: '{}' }, { ROOMS: makeStub() })
+  assert.equal(wrong.status, 401)
+  const otherRoom = await staticTokenFor('gemini.fur0.com', 'AAAAAAAAAAAAAAAAAAAAAAAAAAA')
+  const cross = await call(`/r/${ROOM}/mcp`, { method: 'POST', headers: { Authorization: `Bearer ${otherRoom}` }, body: '{}' }, { ROOMS: makeStub() })
+  assert.equal(cross.status, 401)
+})
+
+test('/mcp 静态密钥无需 DO 绑定也先过 401 检查（rooms-missing 仅对合法凭据返回 500）', async () => {
+  const token = await staticTokenFor('gemini.fur0.com', ROOM)
+  const res = await call(`/r/${ROOM}/mcp`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: '{}' }, {})
+  assert.equal(res.status, 500)
+  assert.equal(JSON.parse(await res.text()).error, 'rooms-missing')
+})
+
 // ---- 房间 DO：MCP 执行 ----
 
 const makeDo = () => new McpRelay({ storage: { get: async () => undefined, put: async () => {} }, setWebSocketAlarm() {} })

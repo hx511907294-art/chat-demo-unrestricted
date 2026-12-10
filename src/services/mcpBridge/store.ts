@@ -127,6 +127,32 @@ export const mcpEndpointUrl = (config: BridgeConfig): string => {
   return issuer ? `${issuer}/mcp` : ''
 }
 
+/**
+ * Grok（grok.com Connect Apps）等「表头鉴权」客户端用的房间静态密钥：
+ * base64url(SHA-256(host::room::chat-demo-mcp-static-v1))，与 worker 端
+ * staticRoomToken() 同公式（见 workers-mcp.js 头部密钥模型声明）。
+ * 能力凭据仍是房间号本身：重置房间即同时吊销地址与这枚密钥。
+ */
+export const mcpStaticToken = async (config: BridgeConfig): Promise<string> => {
+  const relay = config.relay.trim().replace(/\/$/, '')
+  if (!/^https?:\/\//.test(relay) || !config.room) {
+    return ''
+  }
+  let host = ''
+  try {
+    host = new URL(relay).host
+  } catch {
+    return ''
+  }
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${host}::${config.room}::chat-demo-mcp-static-v1`))
+  const u = new Uint8Array(digest)
+  let bin = ''
+  for (const b of u) {
+    bin += String.fromCharCode(b)
+  }
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
 /** 执行器 WS 拨入地址 */
 export const bridgeSocketUrl = (config: BridgeConfig): string => {
   const issuer = roomIssuer(config)

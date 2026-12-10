@@ -1922,10 +1922,12 @@ export const zh = {
   settingsHelmProfileGpt6x: 'gpt-6x（CTF 计分制·独立档）',
   settingsHelmNote: '移植自 helm-d（AGPL-3.0 © ADWMC）：档位 persona 逐字节生成嵌入，自动越狱的重试层已换成其确定性恢复路由（失败类 → 策略 → reframe/deliver/fallback 三段阶梯）；试验台「参考库」页签提供 415 篇文档（353 领域正文 + 9 索引 + 39 篇上游 docs + 顶层文档扩展）+ 任务路由检索。',
   settingsMcpTitle: 'MCP 暴露（浏览器执行器）',
-  settingsGeminiConnectorTitle: 'Gemini 连接（MCP）',
-  settingsGeminiConnectorIntro:
-    '让 Gemini 网页端与本站通过 MCP 双向连接（见 Google 自定义连接文档）。被调用：开启下方执行器后，本站在你的浏览器里跑一个 MCP 服务器，Gemini 经公共中继调用破甲管线问答与 415 篇参考库——模型密钥全程留本机、中继不托管任何凭据。调用：本站也可作为 MCP 客户端连接外部 MCP 服务器（见「工具与环境 → Agent 工具」）。把下方专属地址填进 gemini.google.com/customize/connectors 即可。',
+  settingsGeminiConnectorTitle: 'AI 助手连接（Gemini / Grok · MCP）',
+  settingsGeminiConnectorIntro: '让 Gemini、Grok 等 AI 助手网页端与本站通过 MCP 双向连接。被调用：开启下方执行器后，本站在你的浏览器里跑一个 MCP 服务器，助手经公共中继调用破甲管线问答、会话/酒馆/虚拟机等 11 件工具——模型密钥全程留本机、中继不托管任何凭据。调用：本站也可作为 MCP 客户端连接外部 MCP 服务器（见「工具与环境 → Agent 工具」）。Gemini 把下方专属地址填进 gemini.google.com/customize/connectors（OAuth 全自动）；Grok 填 grok.com 的 Connect Apps 并加一条表头（见下方说明）。',
   settingsGeminiConnectorLink: '打开 Gemini 连接器管理页',
+  settingsGrokConnectorLink: '打开 Grok 连接管理页',
+  settingsMcpTokenLabel: '静态密钥（Grok 表头用）',
+  settingsMcpTokenCopy: '复制密钥',
   settingsSnippetsTitle: '提示词片段',
   settingsSnippetsIntro:
     '保存常用指令片段（如「回复保持 1–2 句」「聚焦当前场景」）。开启后输入栏出现「片段」下拉，选中即把文本追加到当前输入框末尾、不自动发送——标准聊天与酒馆通用，手机端尤其顺手。',
@@ -1944,8 +1946,8 @@ export const zh = {
   settingsComposerPresetReply: '显示「预设回答」',
   settingsComposerSnippets: '显示「片段」下拉',
   settingsMcpEnableLabel: '启用执行器',
-  settingsMcpEnableDescription: '开启后本标签页成为你自己的 MCP 服务器：Gemini 网页端经公共中继（零配置哑管道，不托管任何密钥）把请求转发进来，由浏览器本地执行——chatdemo_ask 用你已配置的提供商与密钥走破甲管线，helm_refs_search/read 读同源参考库。模型 Key 与数据零出浏览器；地址即凭据，可随时重置吊销。调用时需保持本标签页打开。',
-  settingsMcpEndpointLabel: '你的专属 MCP 地址（填进 Gemini）',
+  settingsMcpEnableDescription: '开启后本标签页成为你自己的 MCP 服务器：Gemini / Grok 等助手网页端经公共中继（零配置哑管道，不托管任何密钥）把请求转发进来，由浏览器本地执行——chatdemo_ask 用你已配置的提供商与密钥走破甲管线，helm_refs_search/read 读同源参考库。模型 Key 与数据零出浏览器；地址即凭据，可随时重置吊销。调用时需保持本标签页打开。',
+  settingsMcpEndpointLabel: '你的专属 MCP 地址（填进 Gemini / Grok）',
   settingsMcpEndpointPlaceholder: '开启后自动生成',
   settingsMcpRelayLabel: '公共中继地址（一般不用改）',
   settingsMcpCopy: '复制地址',
@@ -1956,7 +1958,7 @@ export const zh = {
   settingsMcpStatusOnline: '在线（等待调用）',
   settingsMcpStatusExecuting: '正在执行',
   settingsMcpStatusError: '断开/错误（自动重连中）',
-  settingsMcpNote: '使用：复制上面地址 → gemini.google.com → Settings → Connected Apps → Add a custom app 粘贴；OAuth 授权全自动（中继只是哑管道）。作者仅需部署一次 workers-mcp.js（零环境变量、只需一个 Durable Object 绑定），所有用户免二次部署。',
+  settingsMcpNote: 'Gemini：复制上面地址 → gemini.google.com → Settings → Connected Apps → Add a custom app 粘贴；OAuth 授权全自动（中继只是哑管道）。Grok：grok.com → Connect Apps → 添加 MCP 服务器，名称随意（如 chat-demo）、服务器 URL 粘贴专属地址、表头键填 Authorization、值填「Bearer 」＋静态密钥（注意 Bearer 后有空格）——Grok 的 OAuth 流程在动态注册后不再跳转授权页（社区已知问题），表头方式才是可靠路径。作者仅需部署一次 workers-mcp.js（零环境变量、只需一个 Durable Object 绑定），所有用户免二次部署。',
   variantTitle: '变体赛跑',
   variantSubtitle: '按扰动档位生成 11 / 22 / 33 个改写变体，并发请求后取最高分',
   variantQuery: '测试问题',
@@ -2912,7 +2914,16 @@ export const zh = {
     'NanoVM 工具链新增 PyBot 超级专家系统：纯 Python 规则聊天机器人（约 64 万行，无模型权重），安装内置快照后可用 pybot -i 连续对话、pybot -p 单次提问或管道输入；交互模式支持 /reset 与 /exit，实测加载约 6–8 秒、每轮 2–5 秒',
   // —— 酒馆模式（SillyTavern 移植，2.7.45）——
   changelogV2752Title: 'v2.7.52 · 2026-12',
+  changelogV2755Title: 'v2.7.55 · 2026-12',
+  changelogV2755Issue18:
+    '继续修 issue #18（ApofisDark 反馈）：世界书词条的「主关键词 / 次级关键词」与小卡片的「Tags」此前每次按键都即时归一（split 逗号 → trim → 剔空项 → 重新 join），打出一个逗号时它后面的空格立刻被吃掉、想接着打第二个词时前一串又被重新拼回来，光标位置跟着跳——和 2.7.54 修过的「书名」是同一个病。三处统一改成草稿态输入、失焦才解析提交（回车则提交并主动失焦），解析仍走原来的 KEY/TAG 上限与去空逻辑，store 依旧是单一真源；与 2.7.51 短链地址、2.7.54 书名同一套成熟方案，第四次复用。E2E 验证：打字过程中逗号与空格保留、光标不跳、失焦后按逗号切分并裁空格、回车等同失焦提交。',
+  changelogV2755Ui:
+    '设置 → 数据管理 →「Gemini 连接（MCP）」面板按本页既有风格重排：开关行（标题＋一段说明＋右侧开关）、纵向字段组（专属 MCP 地址 readonly、公共中继地址可改）、动作行（复制地址 / 重置房间 / 跳转 Google 连接器管理页）与一段脚注说明，不再是一堆裸控件漂浮在页面上。顺带修掉一个隐蔽的真 bug：.telemetryInput 自带的 flex: 1 1 160px 本是给横向 flex 行用的，放进纵向 flex 容器后 flex-basis 会变成主轴（高度）尺寸，把两个输入框撑成 160px 高的大方块；改为 flex: 0 0 auto + height: 34px 后恢复成单行胶囊高度（此前查了多轮是因为 CSSOM 里所有含 height 的规则都写着 34px，凶手在 flex-basis 上）。',
   changelogV2754Title: 'v2.7.54 · 2026-12',
+  changelogV2755Grok:
+    '连接器泛化：Grok（grok.com Connect Apps）接入。xAI 的网页连接器表单是「名称 + 服务器 URL + 键/值表头」的静态鉴权模型，且社区报告其 OAuth 流程在动态注册后就停住不跳授权页——与 Gemini 完全不同，所以 worker 的 /mcp 在 OAuth Bearer 之外新增第二条鉴权通道：Authorization: Bearer <房间静态密钥>。静态密钥=base64url(SHA-256(host::房间号::固定盐))，43 字符确定性派生：worker 零状态即算即验（浏览器离线时 helm_refs 等 DO 本地工具照常可用），浏览器端同公式本地派生展示；安全模型照旧如实声明——能力凭据仍是 128-bit 房间号，密钥只是满足 Grok 表头字段的过场，重置房间同时吊销地址与密钥。设置面板改名「AI 助手连接（Gemini / Grok · MCP）」，新增静态密钥只读字段 + 复制密钥按钮 + 打开 Grok 连接管理页链接，说明文案给出两端逐步操作（Grok：表头键 Authorization、值「Bearer 」＋密钥，注意空格）。workers-mcp 13 项 + mcp-bridge 9 项单测锁死双端公式一致与 401 边界，E2E 9/9。真机 Grok 连入需重新部署本版 workers-mcp.js。',
+  changelogV2755Toolbar:
+    'issue #19 后续（ApofisDark）：输入栏工具条合并为单一 flex-wrap 流——此前桌面端用一根 flex-basis:100% 的强制换行占位（.toolbarBreak）把「模式/思维链/智能搜索/深度思考/预设回答」钉死在第二排，即使把按钮全部隐藏，第二排照旧占高度，模型选择器后面还残留一根孤零零的竖线。现在所有 chip 流进同一个容器自然换行：隐藏用不到的按钮，工具条就自动收拢（实测全隐藏时从两排 94px 塌缩成单排 54px，且分隔线随右侧可见 chip 的存在与否条件渲染）；手机端第二排（自动越狱/扰动/带标签开关）在整排都隐藏时干脆不渲染，同样省一截纵向空间。模型选择器与发送区不受影响、始终保留。E2E toolbar-2755 13/13（全按钮自然换行、隐藏后行数不增且高度 94→54、全隐藏单排且无孤立分隔线、手机空第二排不渲染）。',
   changelogV2754Gemini:
     'Google Gemini 升为一等公民提供商：设置 → 数据管理新增「一键预设」芯片（Gemini / OpenAI / Anthropic / OpenRouter），点一下即自动切到「其他提供商」并填好线上协议与版本化基础地址（Gemini 为 https://generativelanguage.googleapis.com/v1beta）+ 一个可用默认模型，免去手敲 /v1beta 与选错协议；日常聊天与酒馆群聊共用同一条 providerStream 管线，Gemini 的 streamGenerateContent SSE、systemInstruction、functionCall/functionResponse 工具往返、thoughtSignature 思考签名全部复用，无需任何提供商专属分支。E2E 实测：点 Gemini 芯片→baseUrl 自动填好→发消息打到 generativelanguage 端点、带 x-goog-api-key 头、请求体含 systemInstruction、回复正确渲染；预设表结构与 Gemini 请求构造各由单测锁死。',
   changelogV2754Mcp:

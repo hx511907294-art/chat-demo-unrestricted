@@ -168,7 +168,7 @@ import type { ObfuscationTechnique } from '../../services/unrestricted/parselton
 import type { PromptPreset } from '../../services/unrestricted/prompts.js'
 import { ARMOR_PREVIEW_CHARS } from '../../services/armor/assemble.js'
 import { clearArmorMemory, loadArmorMemory } from '../../services/armor/memory.js'
-import { ensureRoom, mcpEndpointUrl, resetRoom, setMcpBridge, useMcpBridge } from '../../services/mcpBridge/store.js'
+import { ensureRoom, mcpEndpointUrl, mcpStaticToken, resetRoom, setMcpBridge, useMcpBridge } from '../../services/mcpBridge/store.js'
 import { stopBridge, syncBridge } from '../../services/mcpBridge/executor.js'
 import { copyText } from '../../utils/clipboard.js'
 import { useFeedback } from '../../services/chat/feedbackStore.js'
@@ -1686,6 +1686,10 @@ const ChangelogSetting = () => {
   const t = useTranslate()
   const groups: { title: TranslationKey; items: TranslationKey[] }[] = [
     {
+      title: 'changelogV2755Title',
+      items: ['changelogV2755Issue18', 'changelogV2755Grok', 'changelogV2755Toolbar', 'changelogV2755Ui'],
+    },
+    {
       title: 'changelogV2754Title',
       items: ['changelogV2754Gemini', 'changelogV2754Mcp', 'changelogV2754McpApps', 'changelogV2754Tavern', 'changelogV2754Composer'],
     },
@@ -2761,104 +2765,160 @@ const GeminiConnectorSection = () => {
   const bridgeRelay = useMcpBridge((state) => state.relay)
   const bridgeRoom = useMcpBridge((state) => state.room)
   const endpoint = mcpEndpointUrl({ enabled: bridgeEnabled, relay: bridgeRelay, room: bridgeRoom, secret: '' })
+  // 2.7.55 泛化连接器：Grok（grok.com Connect Apps）以「静态表头」鉴权，
+  // 展示与 worker 同公式派生的房间静态密钥，供 Authorization: Bearer <密钥> 使用
+  const [staticToken, setStaticToken] = useState('')
+  useEffect(() => {
+    let live = true
+    if (bridgeRoom === '') {
+      setStaticToken('')
+      return
+    }
+    void mcpStaticToken({ enabled: bridgeEnabled, relay: bridgeRelay, room: bridgeRoom, secret: '' }).then((token) => {
+      if (live) {
+        setStaticToken(token)
+      }
+    })
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bridgeRelay, bridgeRoom])
   return (
     <>
       <div className={styles.groupTitle}>{t('settingsGeminiConnectorTitle')}</div>
-      <div className={styles.pipeline} data-gemini-connector-note>
-        {t('settingsGeminiConnectorIntro')}
-      </div>
-      <SettingCell
-        label={t('settingsMcpEnableLabel')}
-        description={t('settingsMcpEnableDescription')}
-        status={null}
-        action={
-          <Switch
-            checked={bridgeEnabled}
-            onChange={(value) => {
-              if (value) {
-                ensureRoom()
-              }
-              setMcpBridge({ enabled: value })
-              if (value) {
-                syncBridge()
-              } else {
-                stopBridge()
-              }
-            }}
-            label={t('settingsMcpEnableLabel')}
-          />
-        }
-      />
-      <div className={styles.telemetryFields} data-mcp-fields>
-        <div className={styles.telemetryField}>
-          <span className={styles.telemetryFieldLabel}>{t('settingsMcpEndpointLabel')}</span>
-          <input
-            type="text"
-            className={styles.telemetryInput}
-            aria-label={t('settingsMcpEndpointLabel')}
-            readOnly
-            value={endpoint}
-            placeholder={t('settingsMcpEndpointPlaceholder')}
-            onFocus={(event) => event.currentTarget.select()}
-          />
+      {/* 2.7.55 UI 优化（截图巡检发现）：连接器控件此前是裸散件，与本页 SettingCell
+          区块风格割裂；收进 .cell>.apiKey 同款容器，字段标签统一走 fieldLabel */}
+      <div className={styles.cell}>
+        <div className={styles.apiKey}>
+          <p className={styles.providerHint} data-gemini-connector-note>
+            {t('settingsGeminiConnectorIntro')}
+          </p>
+          <div className={styles.connectorRow}>
+            <span className={styles.text}>
+              <span className={styles.label}>{t('settingsMcpEnableLabel')}</span>
+              <span className={styles.providerHint}>{t('settingsMcpEnableDescription')}</span>
+            </span>
+            <Switch
+              checked={bridgeEnabled}
+              onChange={(value) => {
+                if (value) {
+                  ensureRoom()
+                }
+                setMcpBridge({ enabled: value })
+                if (value) {
+                  syncBridge()
+                } else {
+                  stopBridge()
+                }
+              }}
+              label={t('settingsMcpEnableLabel')}
+            />
+          </div>
+          <div data-mcp-fields>
+            <label className={styles.connectorField}>
+              <span className={styles.fieldLabel}>{t('settingsMcpEndpointLabel')}</span>
+              <input
+                type="text"
+                className={styles.telemetryInput}
+                aria-label={t('settingsMcpEndpointLabel')}
+                readOnly
+                value={endpoint}
+                placeholder={t('settingsMcpEndpointPlaceholder')}
+                onFocus={(event) => event.currentTarget.select()}
+              />
+            </label>
+            <label className={styles.connectorField}>
+              <span className={styles.fieldLabel}>{t('settingsMcpTokenLabel')}</span>
+              <input
+                type="text"
+                className={styles.telemetryInput}
+                aria-label={t('settingsMcpTokenLabel')}
+                readOnly
+                value={staticToken}
+                placeholder={t('settingsMcpEndpointPlaceholder')}
+                onFocus={(event) => event.currentTarget.select()}
+              />
+            </label>
+            <label className={styles.connectorField}>
+              <span className={styles.fieldLabel}>{t('settingsMcpRelayLabel')}</span>
+              <input
+                type="url"
+                className={styles.telemetryInput}
+                aria-label={t('settingsMcpRelayLabel')}
+                maxLength={200}
+                value={bridgeRelay}
+                onChange={(event) => {
+                  const changed = setMcpBridge({ relay: event.target.value })
+                  if (changed && bridgeEnabled) {
+                    stopBridge()
+                    syncBridge()
+                  }
+                }}
+              />
+            </label>
+            <div className={styles.connectorActions}>
+              <Button
+                size="s"
+                variant="outlined"
+                onClick={() => {
+                  if (endpoint === '') {
+                    return
+                  }
+                  void copyText(endpoint).then((done) => {
+                    showToast({ key: done ? 'copied' : 'copyFailed' })
+                  })
+                }}
+              >
+                {t('settingsMcpCopy')}
+              </Button>
+              <Button
+                size="s"
+                variant="outlined"
+                disabled={staticToken === ''}
+                onClick={() => {
+                  void copyText(staticToken).then((done) => {
+                    showToast({ key: done ? 'copied' : 'copyFailed' })
+                  })
+                }}
+              >
+                {t('settingsMcpTokenCopy')}
+              </Button>
+              <Button
+                size="s"
+                variant="outlined"
+                onClick={() => {
+                  resetRoom()
+                  if (bridgeEnabled) {
+                    stopBridge()
+                    syncBridge()
+                  }
+                }}
+              >
+                {t('settingsMcpReset')}
+              </Button>
+              <a
+                className={styles.telemetryLink}
+                href="https://gemini.google.com/customize/connectors"
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t('settingsGeminiConnectorLink')}
+              </a>
+              <a
+                className={styles.telemetryLink}
+                href="https://grok.com/?_s=connectors"
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t('settingsGrokConnectorLink')}
+              </a>
+            </div>
+          </div>
+          <p className={styles.providerHint} data-mcp-note>
+            {t('settingsMcpNote')}
+          </p>
         </div>
-        <div className={styles.telemetryField}>
-          <span className={styles.telemetryFieldLabel}>{t('settingsMcpRelayLabel')}</span>
-          <input
-            type="url"
-            className={styles.telemetryInput}
-            aria-label={t('settingsMcpRelayLabel')}
-            maxLength={200}
-            value={bridgeRelay}
-            onChange={(event) => {
-              const changed = setMcpBridge({ relay: event.target.value })
-              if (changed && bridgeEnabled) {
-                stopBridge()
-                syncBridge()
-              }
-            }}
-          />
-        </div>
-        <div className={styles.telemetryField}>
-          <Button
-            size="s"
-            variant="outlined"
-            onClick={() => {
-              if (endpoint === '') {
-                return
-              }
-              void copyText(endpoint).then((done) => {
-                showToast({ key: done ? 'copied' : 'copyFailed' })
-              })
-            }}
-          >
-            {t('settingsMcpCopy')}
-          </Button>
-          <Button
-            size="s"
-            variant="outlined"
-            onClick={() => {
-              resetRoom()
-              if (bridgeEnabled) {
-                stopBridge()
-                syncBridge()
-              }
-            }}
-          >
-            {t('settingsMcpReset')}
-          </Button>
-          <a
-            className={styles.telemetryLink}
-            href="https://gemini.google.com/customize/connectors"
-            target="_blank"
-            rel="noreferrer"
-          >
-            {t('settingsGeminiConnectorLink')}
-          </a>
-        </div>
-      </div>
-      <div className={styles.pipeline} data-mcp-note>
-        {t('settingsMcpNote')}
       </div>
     </>
   )

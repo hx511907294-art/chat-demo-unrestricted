@@ -1167,6 +1167,35 @@
   gap: 8px 12px;
 }
 
+/* 2.7.55 UI：连接器面板字段纵向堆叠（标签在上、输入占满），与本页其余区块同风格 */
+.connectorField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  /* .telemetryInput 自带 flex: 1 1 160px 是给横向行用的；在纵向容器里
+     flex-basis 会变成主轴高度，把输入拉成 160px 高块。此处清掉 flex。 */
+  .telemetryInput {
+    flex: 0 0 auto;
+    width: 100%;
+    height: 34px;
+  }
+}
+
+.connectorRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.connectorActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
 .telemetryLink {
   color: var(--dsw-alias-brand-text);
   font-size: 13px;

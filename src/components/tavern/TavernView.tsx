@@ -237,6 +237,14 @@ const CardEditor = ({ card: initial, onClose }: { card: TavernCard; onClose: () 
   const [renameTo, setRenameTo] = useState('')
   const [diffOpen, setDiffOpen] = useState(false)
   const [statusOpen, setStatusOpen] = useState(false)
+  // issue #18（同 Keys 病根）：标签输入此前每键 split+trim，尾随逗号/空格被即时吞掉。草稿态、失焦解析。
+  const [tagsDraft, setTagsDraft] = useState(initial.tags.join(', '))
+  const parseTags = (raw: string): string[] =>
+    raw
+      .split(',')
+      .map((item) => item.trim().slice(0, TAVERN_LIMITS.TAG))
+      .filter((item) => item !== '')
+      .slice(0, TAVERN_LIMITS.TAGS)
   const avatarRef = useRef<HTMLInputElement>(null)
   const patch = (part: Partial<TavernCard>) =>
     setDraft((prev) => ({ ...prev, ...part, updatedAt: Date.now() }))
@@ -524,17 +532,20 @@ const CardEditor = ({ card: initial, onClose }: { card: TavernCard; onClose: () 
           <span>{t('tavernCardTags')}</span>
           <input
             className={styles.input}
-            value={draft.tags.join(', ')}
+            value={tagsDraft}
             placeholder={t('tavernTagsPlaceholder')}
-            onChange={(event) =>
-              patch({
-                tags: event.target.value
-                  .split(',')
-                  .map((item) => item.trim().slice(0, TAVERN_LIMITS.TAG))
-                  .filter((item) => item !== '')
-                  .slice(0, TAVERN_LIMITS.TAGS),
-              })
-            }
+            onChange={(event) => setTagsDraft(event.target.value)}
+            onBlur={() => {
+              const tags = parseTags(tagsDraft)
+              patch({ tags })
+              setTagsDraft(tags.join(', '))
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                event.currentTarget.blur()
+              }
+            }}
           />
         </label>
         {(
@@ -891,6 +902,22 @@ const EntryRow = ({
   const t = useTranslate()
   const [open, setOpen] = useState(false)
   const patch = (part: Partial<LoreEntry>) => onChange({ ...entry, ...part })
+  // issue #18 追加反馈：Keys / Secondary keys 此前每次按键都 split+trim+filter，
+  // 尾随逗号/空格被即时吞掉，无法直接输入多词关键词。改草稿态字符串、失焦才解析回数组；
+  // entryId 变化（切换编辑的条目）时重新同步草稿。
+  const [keysDraft, setKeysDraft] = useState(entry.keys.join(', '))
+  const [secondaryDraft, setSecondaryDraft] = useState(entry.secondaryKeys.join(', '))
+  useEffect(() => {
+    setKeysDraft(entry.keys.join(', '))
+    setSecondaryDraft(entry.secondaryKeys.join(', '))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entry.id])
+  const parseKeys = (raw: string): string[] =>
+    raw
+      .split(',')
+      .map((item) => item.trim().slice(0, TAVERN_LIMITS.KEY))
+      .filter((item) => item !== '')
+      .slice(0, TAVERN_LIMITS.KEYS_PER_ENTRY)
   return (
     <div className={styles.entryRow}>
       <div className={styles.entryHead}>
@@ -934,34 +961,38 @@ const EntryRow = ({
             <span className={styles.fieldLabel}>{t('tavernBookEntryKeys')}</span>
             <input
               className={styles.input}
-              value={entry.keys.join(', ')}
+              value={keysDraft}
               placeholder="cat, dog"
-              onChange={(event) =>
-                patch({
-                  keys: event.target.value
-                    .split(',')
-                    .map((item) => item.trim().slice(0, TAVERN_LIMITS.KEY))
-                    .filter((item) => item !== '')
-                    .slice(0, TAVERN_LIMITS.KEYS_PER_ENTRY),
-                })
-              }
+              onChange={(event) => setKeysDraft(event.target.value)}
+              onBlur={() => {
+                patch({ keys: parseKeys(keysDraft) })
+                setKeysDraft(parseKeys(keysDraft).join(', '))
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  event.currentTarget.blur()
+                }
+              }}
             />
           </label>
           <label className={styles.labeledField}>
             <span className={styles.fieldLabel}>{t('tavernBookEntrySecondary')}</span>
             <input
               className={styles.input}
-              value={entry.secondaryKeys.join(', ')}
+              value={secondaryDraft}
               placeholder="cat, dog"
-              onChange={(event) =>
-                patch({
-                  secondaryKeys: event.target.value
-                    .split(',')
-                    .map((item) => item.trim().slice(0, TAVERN_LIMITS.KEY))
-                    .filter((item) => item !== '')
-                    .slice(0, TAVERN_LIMITS.KEYS_PER_ENTRY),
-                })
-              }
+              onChange={(event) => setSecondaryDraft(event.target.value)}
+              onBlur={() => {
+                patch({ secondaryKeys: parseKeys(secondaryDraft) })
+                setSecondaryDraft(parseKeys(secondaryDraft).join(', '))
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  event.currentTarget.blur()
+                }
+              }}
             />
           </label>
           <label className={styles.labeledField}>
