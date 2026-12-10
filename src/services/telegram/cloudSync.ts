@@ -130,7 +130,8 @@ export const startCloudSync = (): void => {
     return
   }
   const cloud = tg()?.CloudStorage
-  if (!cloud || typeof localStorage === 'undefined') {
+  // 部分端会挂一个空壳对象：按方法存在性判定，而非对象存在性
+  if (!cloud || typeof cloud.getKeys !== 'function' || typeof cloud.setItems !== 'function' || typeof localStorage === 'undefined') {
     return
   }
   started = true

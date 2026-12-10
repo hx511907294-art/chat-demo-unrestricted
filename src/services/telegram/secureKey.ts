@@ -37,7 +37,7 @@ const mirror = (itemName: string, value: string | null) => {
 /** 启动密钥托管接线（幂等；非 TMA 空操作） */
 export const startSecureKey = (): void => {
   const secure = tg()?.SecureStorage
-  if (started || !secure || typeof localStorage === 'undefined') {
+  if (started || !secure || typeof secure.getItem !== 'function' || typeof secure.setItem !== 'function' || typeof localStorage === 'undefined') {
     return
   }
   started = true

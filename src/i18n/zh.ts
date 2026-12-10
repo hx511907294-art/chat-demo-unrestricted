@@ -1253,6 +1253,9 @@ export const zh = {
   exportAllLabel: '导出所有历史对话',
   historyExportDescription:
     '包含所有历史对话及本地图片原件；其他附件仅保留文件信息，不包含 API Key。',
+  importAllLabel: '导入全部数据',
+  importAllDescription:
+    '从全量快照 ZIP 恢复全部设置、酒馆库、记忆卡、角色、聊天历史与工作区（复用各独立导入器的格式与校验；快照未含的 API Key 保留本机值）。',
   exportAllDownload: '下载',
   sshEnvSectionTitle: 'SSH 环境',
   sshEnvEnableLabel: '启用 SSH 环境工具',
@@ -1941,6 +1944,29 @@ export const zh = {
   tgLocalNote:
     'Mini App 容器内 WebGPU 与模型缓存不可用，本地模型暂不可选；云端提供商不受影响。',
   tgAddToHomeScreen: '添加到手机桌面',
+  tgShareEncrypted: '生成加密链接',
+  tgShareLinkCopied: '加密链接已复制——粘到任意聊天即可，内容只有打开链接的人能解密',
+  tgShareTooLong: '内容过长，加密链接会超出可用长度；请改用「导出全量快照」',
+  tgShareEncryptedBusy: '加密中…',
+  tgDecryptTitle: '加密分享',
+  tgDecryptLoading: '正在取回密文并解密…',
+  tgDecryptError: '无法解密该内容（链接过期或密钥缺失）：{reason}',
+  tgDecryptOpenApp: '打开主站',
+  snapshotTitle: '全量备份 / 恢复',
+  snapshotDescription:
+    '把全部设置与开关、酒馆整库（角色卡/世界书/模板/正则/预设/人设）、记忆卡、角色、聊天历史与工作区文件打包成单个 ZIP——内部复用与独立导出相同的格式，桌面与手机 APK 之间一键镜像。',
+  snapshotIncludeKeys: '包含 API Key 等凭据',
+  snapshotIncludeKeysHint: '默认不含；导入端也会保留本机已有但快照缺失的 Key，跨设备恢复不抹凭据。',
+  snapshotExport: '全量快照',
+  snapshotExportButton: '导出全量快照',
+  snapshotExportBusy: '打包中…',
+  snapshotExportFailed: '快照导出失败：{message}',
+  snapshotImportButton: '导入全量快照',
+  snapshotImportConfirm: '确认覆盖导入',
+  snapshotImportBusy: '导入中…',
+  snapshotImportHint: '将覆盖当前全部设置、工作区与聊天历史；快照中未包含的 API Key 保留本机值。完成后自动刷新页面。',
+  snapshotImported: '已导入 {settings} 项设置、{workspace} 个工作区文件、{chats} 段会话',
+  snapshotImportFailed: '快照导入失败：{message}',
   settingsSnippetsTitle: '提示词片段',
   settingsSnippetsIntro:
     '保存常用指令片段（如「回复保持 1–2 句」「聚焦当前场景」）。开启后输入栏出现「片段」下拉，选中即把文本追加到当前输入框末尾、不自动发送——标准聊天与酒馆通用，手机端尤其顺手。',
@@ -2928,6 +2954,9 @@ export const zh = {
   // —— 酒馆模式（SillyTavern 移植，2.7.45）——
   changelogV2752Title: 'v2.7.52 · 2026-12',
   changelogV2756Title: 'v2.7.56 · 2026-12',
+  changelogV2756TgShare: 'Telegram 加密分享（无 Worker 版，2.7.56 末修订）：每条回答一键生成**自包含加密链接**——AES-256-GCM 加密（随机 256-bit 密钥、IV 前置）后，密文与密钥全部装进 URL 的 #片段（?tgdec=1#k=…&e=…），一键复制、粘到任意聊天即分享；片段不参与任何 HTTP 请求，**没有任何服务器经手过明文、密文或密钥**，端到端强度反超此前的 bot worker 方案（worker 版 shareMessage+/share+/open 因 Cloudflare 边缘按 TLS 指纹拦死 Telegram webhook 投递而整体移除，详见 3.111）。收件人打开链接即整页短路到独立解密卡片（本地 WebCrypto 还原、复制、去主站），非 Telegram 环境同样可用；超长内容（>120k 字符 URL）拒绝并引导用全量快照；旧 worker ref 链接给明确失效态。代价如实声明：URL 长、链接无法撤回过期。5 项单测 + E2E 9/9（含全程零 worker 域请求断言）。',
+  changelogV2756Snapshot:
+    '实现 issue #20（ApofisDark 追加）：全量快照一键导出/导入 +「导入全部数据」快捷入口。单个 ZIP 打包四类数据——全部设置与开关（采样滑条/破甲/注入计数/composer 可见性/提示词片段/输出正则/API 配置，共约 190 个 localStorage 键，酒馆整库、记忆卡、角色与档案本就在其中）、工作区文件（复用 exportWorkspace JSON，二进制 base64 内联）、聊天历史（嵌套复用 exportHistory 的 ZIP 格式，含压缩摘要与附件原件）；snapshot.json 记录格式版本与是否含凭据。默认剔除 api-key/other-api-key/mcp-bridge 三个凭据键，可用开关显式包含；导入端对「快照没带的凭据键」绝不清除——跨设备恢复不抹本机 Key，其余键按快照整组替换。导入顺序 settings→workspace(replace)→chats(串行备份队列)→自动刷新，让所有 store 从恢复后的持久层干净重建（与云同步同策略）。Mini App 内导出走原生 downloadFile 弹窗（iOS WebView 里 <a download> 常无效），文件由用户自行转发（末修订：原「POST 给 bot worker 代发 sendDocument」方案随 worker 一并移除，见下一条）。测试：snapshot.test.mjs 4 项（ZIP 四部件逐字节往返、凭据保护替换语义、CREDENTIAL_KEYS、worker /backup 全分支含 FormData sendDocument）+ E2E snapshot-2756 17/17（导出下载→解包校验→改本机→导入→恢复/保留/清除三态、TMA 上传拦截含门槛头与 toast）；bot worker 测试 6 项。',
   changelogV2756Tma:
     'Telegram Mini App（小程序）适配落地——按 2.7.56 调研结论把本站做成「另一功能集」而非同一构建目标：运行时探测 window.Telegram.WebApp（URL 带 tgWebApp* 参数或 UA 特征），**只在容器内注入官方 SDK**，浏览器/PWA/APK 零副作用。① VM 分层：WebVM/Unkernel 在 Mini App 里跑不了（Android WebView 默认关跨源隔离、iOS 无 Service Worker），侧栏按钮与设置区替换为「在外部浏览器打开」跳转卡——Telegram openLink 直达本站 ?open=webvm/unkernel 深链，同域名同数据无缝接力（与 APK 壳把外域导航交给系统 Intent 同一哲学）；NanoVM 纯 WASM 留在应用内。② MCP 执行器改**前台副驾**：activated/deactivated（+visibilitychange 兜底）联动，切后台主动断桥防僵尸半开连接、回前台自动重连，连接器面板附说明；WebLLM/语音识别在容器内不可用（WebGPU 矩阵不可靠、双引擎无 Web Speech），本地模型区加提示、麦克风入口隐藏。③ 全量组件深度构建：themeParams 七色映射进 --dsw-alias-* 设计令牌 + colorScheme 灌入既有 __dshNightMode 通道（零侵入复用 APK 深浅色管线）+ setHeaderColor 染 Telegram 头部；BackButton 接既有返回手势栈（有层可弹才 show，点击倒序弹层）；CloudStorage 云同步整组设置（分块 ≤3800 字符、时间戳仲裁、启动拉取覆盖即 reload、运行中 1.5s 防抖推送，**密钥类键永不进云**）；SecureStorage（iOS Keychain/Android Keystore）托管 API Key 双向迁移；导出 JSON/工作区文件优先原生 downloadFile 弹窗失败退锚点；回答一键「分享到 Telegram」（switchInlineQuery）；扫码导入 API Key（裸 key 或含 key/token 参数的 URL）；发送成功中等触感、开关触感；流式期间 enableClosingConfirmation 防误滑丢回答；「添加到手机桌面」按钮。10 项单测（编解码往返/分块上限/畸形拒绝/排除表/扫码解析/深链消费一次/能力位降级/返回栈联动）+ E2E 19/19（假 WebApp 注入：零外部脚本、主题令牌、openLink、通知卡、副驾监听、云分块且 payload 无密钥、SecureStorage 镜像、语音隐藏、返回键 show/hide）。',
   changelogV2756Vm:

@@ -22,6 +22,8 @@ import { MobileHeader } from '../components/session/MobileHeader.js'
 import { Welcome } from '../components/session/Welcome.js'
 import { ensureApiKey, openSettings } from '../components/settings/settingsDialogState.js'
 import { consumeOpenParam } from '../services/telegram/vmJump.js'
+import { detectDecryptLink } from '../components/telegram/TgDecryptView.js'
+import { TgDecryptView } from '../components/telegram/TgDecryptView.js'
 import { setClosingConfirmation } from '../services/telegram/actions.js'
 import { SettingsDialog } from '../components/settings/SettingsDialog.js'
 import { ToolApprovalDialog } from '../components/agent/ToolApprovalDialog.js'
@@ -295,6 +297,11 @@ export const App = () => {
     return <ShareView route={shareRoute} />
   }
 
+  // 加密分享深链（?tgdec=1&ref=…#k=…）：整页短路到解密视图
+  const decryptLink = detectDecryptLink()
+  if (decryptLink !== null) {
+    return <TgDecryptView target={decryptLink} />
+  }
   return (
     <>
       <div ref={frameRef} className={styles.frame}>

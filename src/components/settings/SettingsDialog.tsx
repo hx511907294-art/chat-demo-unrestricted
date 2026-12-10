@@ -191,6 +191,7 @@ import { TavernSettings } from './TavernSettings.js'
 import { WorkspaceSetting } from './WorkspaceSetting.js'
 import { UpdateCard } from './UpdateCard.js'
 import { NanoVMConsole } from '../nanovm/NanoVMConsole.js'
+import { exportSnapshot, importSnapshot } from '../../services/snapshot.js'
 import { TgVmNotice } from '../telegram/TgBits.js'
 import { isTelegramApp } from '../../services/telegram/sdk.js'
 import { addToHomeScreen, hapticImpact, saveFileViaTelegram } from '../../services/telegram/actions.js'
@@ -407,6 +408,10 @@ const SettingsContent = () => {
     ensurePromptPresetsMigrated()
   }, [])
   const navigationRef = useRef<HTMLDivElement>(null)
+  // issue #20：数据页「导入全部数据」快捷入口——直接喂给全量快照导入器
+  const snapshotImportRef = useRef<HTMLInputElement>(null)
+  const [snapshotImportBusy, setSnapshotImportBusy] = useState(false)
+  const [snapshotImportError, setSnapshotImportError] = useState('')
   // 手机端导航横向滚动：打开较后的分组时把选中项滚到可视区域
   useEffect(() => {
     navigationRef.current
@@ -548,6 +553,51 @@ const SettingsContent = () => {
               <ApiKeyStorageSetting />
               <ImportHistory historyImport={historyImport} disabled={historyBusy} />
               <ExportHistory disabled={historyBusy} />
+              <BackupSnapshotSection disabled={historyBusy} />
+              <input
+                ref={snapshotImportRef}
+                type="file"
+                accept=".zip,application/zip,application/x-zip-compressed"
+                hidden
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  event.target.value = ''
+                  if (!file) {
+                    return
+                  }
+                  setSnapshotImportBusy(true)
+                  setSnapshotImportError('')
+                  void importSnapshot(file)
+                    .then(() => {
+                      window.setTimeout(() => window.location.reload(), 600)
+                    })
+                    .catch((error: unknown) => {
+                      setSnapshotImportBusy(false)
+                      setSnapshotImportError(error instanceof Error ? error.message : String(error))
+                    })
+                }}
+              />
+              <SettingCell
+                label={t('importAllLabel')}
+                description={t('importAllDescription')}
+                status={null}
+                action={
+                  <Button
+                    variant="outlined"
+                    size="m"
+                    className={styles.cellButton}
+                    disabled={historyBusy || snapshotImportBusy}
+                    onClick={() => snapshotImportRef.current?.click()}
+                  >
+                    {snapshotImportBusy ? t('snapshotImportBusy') : t('importAllLabel')}
+                  </Button>
+                }
+              />
+              {snapshotImportError ? (
+                <p className={styles.providerHint} data-import-all-error>
+                  {t('snapshotImportFailed', { message: snapshotImportError })}
+                </p>
+              ) : null}
               <SettingCell
                 label={t('settingsResetAll')}
                 description={t('settingsResetAllDescription')}
@@ -1709,7 +1759,7 @@ const ChangelogSetting = () => {
   const groups: { title: TranslationKey; items: TranslationKey[] }[] = [
     {
       title: 'changelogV2756Title',
-      items: ['changelogV2756Tma', 'changelogV2756Vm'],
+      items: ['changelogV2756Snapshot', 'changelogV2756TgShare', 'changelogV2756Tma', 'changelogV2756Vm'],
     },
     {
       title: 'changelogV2755Title',
@@ -4039,6 +4089,143 @@ const ImportHistory = ({
 }
 
 /** 将全部会话及图片导出为 ZIP 文件并下载 */
+/**
+ * issue #20：全量快照——一键把「所有设置/开关 + 酒馆库 + 记忆卡 + 角色 + 聊天历史 +
+ * 工作区文件」打包成单个 ZIP（内部复用既有导出格式），并可整包导回；
+ * Mini App 里另有一键发送到 Telegram bot 会话（worker /backup → sendDocument）。
+ * 导入为两段式确认按钮，成功后自动刷新让全部 store 从恢复后的持久层重建。
+ */
+const BackupSnapshotSection = ({ disabled }: { disabled: boolean }) => {
+  const t = useTranslate()
+  const [includeKeys, setIncludeKeys] = useState(false)
+  const [busy, setBusy] = useState<'' | 'export' | 'upload' | 'import'>('')
+  const [status, setStatus] = useState<Status>(null)
+  const [confirmImport, setConfirmImport] = useState(false)
+  const [meta, setMeta] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  const capture = async (): Promise<{ name: string; blob: Blob }> => exportSnapshot({ includeKeys })
+
+  const onExport = async () => {
+    setBusy('export')
+    setStatus(null)
+    try {
+      const { name, blob } = await capture()
+      setMeta(`${name} · ${(blob.size / 1048576).toFixed(1)} MB`)
+      saveFileViaTelegram(blob, name, () => {
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement('a')
+        link.href = url
+        link.download = name
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(url), 10_000)
+      })
+    } catch (error) {
+      setStatus(errorStatus('snapshotExportFailed', error))
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const onImport = async (file: File) => {
+    setBusy('import')
+    setStatus(null)
+    try {
+      const summary = await importSnapshot(file)
+      showToast({
+        key: 'snapshotImported',
+        params: { settings: summary.settings, workspace: summary.workspace, chats: summary.chats },
+      })
+      window.setTimeout(() => window.location.reload(), 900)
+    } catch (error) {
+      setStatus(errorStatus('snapshotImportFailed', error))
+    } finally {
+      setBusy('')
+      setConfirmImport(false)
+    }
+  }
+
+  return (
+    <>
+      <div className={styles.groupTitle}>{t('snapshotTitle')}</div>
+      <div className={styles.cell}>
+        <div className={styles.connectorRow}>
+          <span className={styles.text}>
+            <span className={styles.label}>{t('snapshotExport')}</span>
+            <span className={styles.providerHint}>{t('snapshotDescription')}</span>
+          </span>
+        </div>
+        <div className={styles.connectorRow}>
+          <span className={styles.text}>
+            <span className={styles.label}>{t('snapshotIncludeKeys')}</span>
+            <span className={styles.providerHint}>{t('snapshotIncludeKeysHint')}</span>
+          </span>
+          <Switch
+            checked={includeKeys}
+            onChange={(value) => {
+              setIncludeKeys(value)
+            }}
+            label={t('snapshotIncludeKeys')}
+          />
+        </div>
+        <div className={styles.connectorActions} data-snapshot-actions>
+          <Button
+            size="s"
+            variant="outlined"
+            disabled={disabled || busy !== ''}
+            onClick={() => void onExport()}
+          >
+            <IconDownloadOutline16 />
+            {busy === 'export' ? t('snapshotExportBusy') : t('snapshotExportButton')}
+          </Button>
+          <Button
+            size="s"
+            variant={confirmImport ? 'dangerOutlined' : 'outlined'}
+            disabled={disabled || busy !== ''}
+            onClick={() => {
+              if (!confirmImport) {
+                setConfirmImport(true)
+                return
+              }
+              inputRef.current?.click()
+            }}
+          >
+            <IconUploadOutline14 />
+            {busy === 'import' ? t('snapshotImportBusy') : confirmImport ? t('snapshotImportConfirm') : t('snapshotImportButton')}
+          </Button>
+          <input
+            ref={inputRef}
+            type="file"
+            accept=".zip,application/zip,application/x-zip-compressed"
+            hidden
+            onChange={(event) => {
+              const file = event.target.files?.[0]
+              event.target.value = ''
+              if (file) {
+                void onImport(file)
+              }
+            }}
+          />
+        </div>
+        {confirmImport && busy === '' ? (
+          <p className={styles.providerHint}>{t('snapshotImportHint')}</p>
+        ) : null}
+        {meta && busy === '' && status === null ? (
+          <p className={styles.providerHint} data-snapshot-meta>
+            {meta}
+          </p>
+        ) : null}
+        {status ? (
+          <p className={styles.providerHint} data-snapshot-status>
+            {t(status.key, status.params)}
+            {status.reason ? `（${t(status.reason)}）` : ''}
+          </p>
+        ) : null}
+      </div>
+    </>
+  )
+}
+
 const ExportHistory = ({ disabled }: { disabled: boolean }) => {
   const t = useTranslate()
   const empty = useChatStore((state) => state.sessions.length === 0)

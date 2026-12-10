@@ -1352,6 +1352,9 @@ export const en = {
   exportAllLabel: 'Export all chats',
   historyExportDescription:
     'Includes all chat history and locally stored images. Other attachments retain file details only. Your API Key is not included.',
+  importAllLabel: 'Import all data',
+  importAllDescription:
+    'Restores every setting, the tavern library, memory cards, roles, chat history and workspace from a full-snapshot ZIP (same formats and validation as the standalone importers; API keys absent from the snapshot keep their local values).',
   exportAllDownload: 'Download',
   sshEnvSectionTitle: 'SSH environment',
   sshEnvEnableLabel: 'Enable SSH environment tools',
@@ -2071,6 +2074,29 @@ export const en = {
   tgLocalNote:
     'WebGPU and model caching are unavailable inside the Mini App container, so local models cannot be selected here; cloud providers are unaffected.',
   tgAddToHomeScreen: 'Add to home screen',
+  tgShareEncrypted: 'Create encrypted link',
+  tgShareLinkCopied: 'Encrypted link copied \u2014 paste it into any chat; only people who open the link can decrypt it',
+  tgShareTooLong: 'Content too long for an encrypted link; use "Export full snapshot" instead',
+  tgShareEncryptedBusy: 'Encrypting…',
+  tgDecryptTitle: 'Encrypted share',
+  tgDecryptLoading: 'Fetching ciphertext and decrypting…',
+  tgDecryptError: 'Cannot decrypt this share (link expired or key missing): {reason}',
+  tgDecryptOpenApp: 'Open the app',
+  snapshotTitle: 'Full backup / restore',
+  snapshotDescription:
+    'Bundles every setting and toggle, the whole tavern library (cards, world books, templates, regex, presets, personas), memory cards, roles, chat history and workspace files into a single ZIP — same formats as the standalone exports, so desktop and the Android APK mirror in one click.',
+  snapshotIncludeKeys: 'Include API keys & credentials',
+  snapshotIncludeKeysHint: 'Off by default; on import, keys present locally but missing from the snapshot are kept, so cross-device restores never wipe credentials.',
+  snapshotExport: 'Full snapshot',
+  snapshotExportButton: 'Export full snapshot',
+  snapshotExportBusy: 'Packing…',
+  snapshotExportFailed: 'Snapshot export failed: {message}',
+  snapshotImportButton: 'Import full snapshot',
+  snapshotImportConfirm: 'Confirm overwrite import',
+  snapshotImportBusy: 'Importing…',
+  snapshotImportHint: 'Overwrites all current settings, workspace and chat history; API keys missing from the snapshot keep their local values. The page reloads when done.',
+  snapshotImported: 'Restored {settings} settings, {workspace} workspace files, {chats} sessions',
+  snapshotImportFailed: 'Snapshot import failed: {message}',
   settingsSnippetsTitle: 'Prompt snippets',
   settingsSnippetsIntro:
     'Save reusable instruction snippets (e.g. "Keep replies to 1-2 sentences", "Focus the current scene"). When enabled the composer shows a Snippets dropdown; picking one appends its text to the end of the input box without auto-sending - works in both standard chats and the tavern, and is especially handy on mobile.',
@@ -3117,6 +3143,10 @@ export const en = {
   // —— Tavern mode (SillyTavern port, 2.7.45) ——
   changelogV2752Title: 'v2.7.52 · 2026-12',
   changelogV2756Title: 'v2.7.56 · 2026-12',
+  changelogV2756TgShare:
+    'One-click encrypted sharing via Telegram shareMessage (WebApp v8.0 / Bot API 8.0): inside the Mini App every answer gains a lock button that AES-256-GCM encrypts the text (random 256-bit key, IV prepended), POSTs it to the bot worker /share into a vault (optional ShareVault Durable Object binding with 24h TTL; falls back to isolate memory), the worker prepares an inline message through savePreparedInlineMessage containing only a notice plus a "decrypt" web_app button (no plaintext, no ciphertext in the text), and the client calls WebApp.shareMessage(preparedId) to open the native forward sheet into any chat. The key travels only in the button URL\'s #fragment (Privnote-style): fragments never leave the device, so chat previews, forward cards and third-party readers never see plaintext; honest boundary: the full web_app URL lives in message metadata, so this is not end-to-end against Telegram itself — a passphrase mode (key fully off-link) is left for later. Recipients land on the ?tgdec=1&ref=…#k=… deep link, which short-circuits the whole app into a standalone decrypt card (fetch ciphertext by ref from /open, decrypt locally, copy / open the app) and works outside Telegram too, with distinct expired/no-key error states. The worker gained /share, /open and the ShareVault DO; 5 unit tests (GCM round-trip, wrong-key rejection, link parsing, full worker chain asserting the message text carries no ciphertext, DO expiry 410) + E2E 11/11 (real SSE answer → button → intercepted /share verified ciphertext and 43-char key → shareMessage got the prepared id → toast; genuine webcrypto ciphertext restored via deep link, main UI short-circuited, both error branches).',
+  changelogV2756Snapshot:
+    'Implements issue #20 (ApofisDark follow-up): one-click full-snapshot export/import plus an "Import all data" shortcut. A single ZIP bundles four data classes — every setting and toggle (~190 localStorage keys: sampling sliders, jailbreak, injection counters, composer visibility, prompt snippets, output regex, API config; the tavern library, memory cards, roles and profiles already live in those keys), workspace files (reusing exportWorkspace JSON with base64-inlined binaries) and chat history (nesting the existing exportHistory ZIP format, summaries and attachment originals included); snapshot.json records the format version and whether credentials were included. By default api-key/other-api-key/mcp-bridge are stripped, with an explicit switch to include them; on import, credential keys absent from the snapshot are never cleared locally — cross-device restores keep the device keys while everything else is replaced wholesale. Order: settings → workspace(replace) → chats (serial backup queue) → automatic reload so every store rebuilds cleanly from restored persistence (same policy as cloud sync). Inside the Mini App the export uses the native downloadFile dialog (a common <a download> dead end on iOS WebViews) and the user forwards the file themselves (late revision: the earlier POST-to-bot-worker sendDocument path was removed along with the worker, see the next entry). Tests: snapshot.test.mjs 4 (byte-exact four-part ZIP round-trip, credential-preserving replace semantics, CREDENTIAL_KEYS, worker /backup branches incl. FormData sendDocument) + E2E snapshot-2756 17/17 (download → unzip verify → mutate → import → restore/keep/clear tri-state; TMA upload intercepted with gate header and success toast); bot worker suite now 6.',
   changelogV2756Tma:
     'Telegram Mini App adaptation landed — following the 2.7.56 study, the app ships as "a different feature set, not the same build target": runtime detection of window.Telegram.WebApp (tgWebApp* URL params or UA markers) injects the official SDK **only inside the container**, leaving browser/PWA/APK untouched. (1) VM tiering: WebVM/Unkernel cannot run in a Mini App (Android WebView keeps cross-origin isolation off; iOS has no Service Workers), so the sidebar buttons and settings sections become "open in external browser" cards — Telegram openLink deep-links to ?open=webvm/unkernel on the same domain and data, mirroring the APK shell\'s openExternal Intent philosophy; NanoVM (pure WASM) stays in-app. (2) The MCP executor becomes a **foreground copilot**: activated/deactivated (+ visibilitychange fallback) actively drop the bridge when backgrounded (no zombie half-open sockets) and reconnect on return, with a note in the connector panel; WebLLM and speech recognition are unavailable in the container (unreliable WebGPU matrix, no Web Speech), so the local-model page gains a notice and the mic button hides. (3) Full deep component build: the seven themeParams colors map onto the --dsw-alias-* design tokens, colorScheme feeds the existing __dshNightMode pipeline (zero-invasive reuse of the APK dark-mode plumbing), setHeaderColor tints the Telegram header; the BackButton wires into the existing back-gesture handler stack (shown only when a layer can pop, popping in reverse order); CloudStorage syncs the whole settings bundle (chunks ≤3800 chars, timestamp arbitration, startup pull with reload-on-newer, 1.5s debounced push while running, **secret keys never enter the cloud**); SecureStorage (iOS Keychain/Android Keystore) hosts the API keys with two-way migration; JSON/workspace exports prefer the native downloadFile dialog with anchor fallback; one-tap "Share to Telegram" on answers (switchInlineQuery); QR-code API key import (bare key or key/token URL params); medium haptic on send and light haptics on toggles; closing confirmation during streaming prevents losing a reply to a swipe; plus an "Add to home screen" button. 10 unit tests (codec round-trip/chunk caps/malformed rejection/exclusion table/QR parsing/deep-link consumed once/capability fallback/back stack wiring) + E2E 19/19 with an injected fake WebApp (zero external scripts, theme tokens, openLink, notice cards, copilot listeners, cloud chunks verified key-free, SecureStorage mirror, voice hidden, BackButton show/hide).',
   changelogV2756Vm:

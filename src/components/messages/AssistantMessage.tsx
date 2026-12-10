@@ -26,7 +26,7 @@ import type { AssistantMessage as AssistantMessageType } from '../../services/ch
 import { applySTMs, getEnabledModules } from '../../services/unrestricted/stm.js'
 import { openSettings } from '../settings/settingsDialogState.js'
 import { IconButton } from '../base/IconButton.js'
-import { IconChevronRightOutline14, IconSendOutline16, IconShareOutline16 } from '../base/icons.js'
+import { IconChevronRightOutline14, IconLinkOutline16, IconSendOutline16, IconShareOutline16 } from '../base/icons.js'
 import { requestShareSelect } from '../share/shareSelectState.js'
 import { Button } from '../base/Button.js'
 import { showToast } from '../base/toastState.js'
@@ -38,6 +38,8 @@ import { ReadAloudButton } from './ReadAloudButton.js'
 import { CopyButton } from './CopyButton.js'
 import { isTelegramApp } from '../../services/telegram/sdk.js'
 import { hapticImpact, shareTextToTelegram } from '../../services/telegram/actions.js'
+import { buildEncryptedShareUrl } from '../../services/telegram/share.js'
+import { copyText as copyToClipboard } from '../../utils/clipboard.js'
 import { RoundCostButton } from './RoundCostButton.js'
 import { InjectedCot } from './InjectedCot.js'
 import { ToolCallCards } from '../agent/ToolCallCards.js'
@@ -294,6 +296,25 @@ export const AssistantMessage = memo(function AssistantMessage({
                 onClick={() => {
                   hapticImpact('light')
                   shareTextToTelegram(copyText)
+                }}
+              />
+            ) : null}
+            {copyText && isTelegramApp() ? (
+              <IconButton
+                icon={<IconLinkOutline16 />}
+                tooltip={t('tgShareEncrypted')}
+                tooltipPlacement="bottom"
+                onClick={() => {
+                  hapticImpact('light')
+                  void buildEncryptedShareUrl(copyText).then((result) => {
+                    if (!result.ok) {
+                      showToast({ key: 'tgShareTooLong', type: 'error' })
+                      return
+                    }
+                    void copyToClipboard(result.url).then((done) => {
+                      showToast({ key: done ? 'tgShareLinkCopied' : 'copyFailed' })
+                    })
+                  })
                 }}
               />
             ) : null}

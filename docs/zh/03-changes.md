@@ -2084,3 +2084,28 @@ if (toolUse) { ... } else {
 - **MCP 前台副驾**（`copilot.ts`）：`activated`→`syncBridge()`、`deactivated`→`stopBridge()`，并挂 `visibilitychange` 兜底（老端无 8.0 事件）——切后台主动断桥防僵尸半连接，回前台自动重连；连接器面板出现 `settingsMcpCopilotNote` 说明。WebLLM 区加 `tgLocalNote` 提示、输入栏麦克风入口隐藏（双引擎无 Web Speech）。
 - **组件级深度构建**：`theme.ts` 把 themeParams 七色映射到 `--dsw-alias-*` 令牌（bg/text/hint/link/button/button-text/secondary 组）、colorScheme 写入既有 `__dshNightMode` 通道复用 APK 深浅色管线、`setHeaderColor/setBackgroundColor` 染 Telegram 头部，`themeChanged/themeParamsChanged` 热更；`back.ts` 把 `BackButton` 接到 `nativeBack.ts` 的处理器栈（新增 `backStackDepth/subscribeBackStack`——有层可弹才 show，点击 fireNativeBack 倒序弹层）；`cloudSync.ts` 分块云同步（`cd:<i>` ≤3800 字符 + count + stamp，启动拉取云端更新即覆盖本地 reload，运行中 1.5s 防抖推送，`CLOUD_EXCLUDED` 排除 api-key/other-api-key/mcp-bridge——密钥永不上云）；`secureKey.ts` SecureStorage（Keychain/Keystore）双向迁移镜像 apiKey/otherApiKey；`actions.ts` 统一封装 `saveFileViaTelegram`（downloadFile 失败退锚点，ExportHistory 与工作区下载接入）、`shareTextToTelegram`（switchInlineQuery，回答操作行新增分享钮）、`scanQrText+parseKeyFromQr`（密钥区扫码导入，裸 key 或 key/api-key/token URL 参数，直接落 Key 跳过在线校验）、`hapticImpact`（发送中等触感）、`setClosingConfirmation`（流式期间防误滑）、`addToHomeScreen`（数据区按钮）。
 - **验证**：`node --test` 1002（telegram.test.mjs 10：编解码往返/分块上限/畸形拒绝/排除表/扫码解析三态/深链消费一次/能力位无 SDK 全降级/返回栈深度与订阅）；E2E tg-2756 **19/19**（注入假 WebApp：ready/expand 且零 telegram.org 脚本、themeParams→计算样式+setHeaderColor+暗色、侧栏与通知卡 openLink=?open=webvm、副驾说明、加桌调用、扫码落 Key、SecureStorage 镜像、云分块且 payload 无 sk-、监听注册、语音隐藏、BackButton show→点击→hide、零页面错误）。如实边界：假 SDK 验证的是接线与数据流；真机 Telegram 的 downloadFile 对 blob: URL 的接受度、CloudStorage 延迟与 iOS 持久性需按 §3.107 附录清单实机回归。
+
+### 3.109 issue #20 全量快照：一键导出/导入 + Telegram 上传（2.7.56）
+
+- **ZIP 布局**（[snapshot.ts](src/services/snapshot.ts)）：`snapshot.json`（kind/version/createdAt/includeKeys）+ `settings.json`（全部 `chat-demo:*` localStorage 键——采样/破甲/注入/composer 可见性/片段/正则/酒馆整库/记忆卡/角色档案约 190 项）+ `workspace.json`（复用 `exportWorkspace` v2 归档）+ `chats.zip`（嵌套复用 `exportHistory` 的历史 ZIP，含压缩摘要与附件原件）。各部件零新格式，独立导出器怎么存就怎么打包。
+- **凭据语义**：`CREDENTIAL_KEYS`（api-key/other-api-key/mcp-bridge）默认剔除，UI 开关可含；`applySnapshotSettings` 对「快照没带的凭据键」跳过删除、对「快照没带的普通键」删除——跨设备恢复不抹本机 Key，其余整组替换。
+- **导入次序**：settings → `importWorkspace(replace)` → `importHistory`（走既有串行备份队列与原子替换）→ 自动 reload，store 从恢复后的持久层干净重建（与云同步同策略）。失败在写之前抛出，本机不动。
+- **UI**：设置 → 数据管理新增「全量备份 / 恢复」区块（导出全量快照 / 两段式确认导入 / 含凭据开关 / 大小元信息）+「导入全部数据」快捷入口（隐藏 file input 直喂导入器）；Mini App 内另有「发送到 Telegram」。
+- **Telegram 上传**：ZIP POST 到 bot worker `/backup?chat_id=<initDataUnsafe.user.id>`（门槛头 `x-chat-demo-backup: v1`、PK 魔数、45MB 上限），worker 用 `sendDocument` 发进用户与 bot 的会话——token 只在 worker，前端零泄露。
+- **验证**：snapshot.test.mjs 4 项 + telegram-bot 6 项（/backup 全分支）；E2E snapshot-2756 17/17（真实下载解包逐部件校验、恢复/保留/清除三态、TMA 上传拦截含头与 toast、零页面错误）。
+
+### 3.110 Telegram shareMessage 一键加密分享（2.7.56）
+
+- **机制**（WebApp v8.0 / Bot API 8.0）：`shareMessage` 的参数不是普通消息 id，而是 `savePreparedInlineMessage` 返回的**一次性 prepared id**——bot 服务端先预备任意 InlineQueryResult，Mini App 调 `Telegram.WebApp.shareMessage(id)` 弹系统转发面板选聊天。社区 SDK 文档一致确认（tma-js-sdk / telegram_web_app / skills-ws 参考页）。
+- **加密模型**（Privnote 式，[share.ts](src/services/telegram/share.ts)）：明文 AES-256-GCM（随机 256-bit 密钥、IV 前置拼入密文）→ POST worker `/share`（门槛头 `x-chat-demo-share: v1`）→ 密文入保险库（`ShareVault` DO 可选绑定，24h TTL，未绑定退回 isolate 内存 Map）→ worker 以 `savePreparedInlineMessage` 预备「🔐 提示语 + web_app 按钮」消息，按钮 URL = `本站?tgdec=1&ref=<12字节随机>#k=<密钥>` → 前端 `shareMessage(preparedId)` 完成分享。消息正文零明文零密文；密钥只出现在按钮 URL 片段——片段不参与任何 web 请求，聊天预览/转发卡片/第三方读 bot 均不可见。**诚实边界**：web_app 按钮完整 URL（含片段）存于 Telegram 消息元数据，对 Telegram 本身非端到端；口令模式（密钥完全离链、收件人手输）为后续项。
+- **解密视图**（[TgDecryptView.tsx](src/components/telegram/TgDecryptView.tsx)）：`App` 顶层 `detectDecryptLink()` 命中即整页短路——按 ref POST `/open` 取密文（404=过期/不存在）→ 片段取 k → WebCrypto 本地解密 → 纯文本卡片 + 复制 + 打开主站；缺片段密钥与取回失败各有独立错误态。非 Telegram 浏览器/桌面同样可用（链接即入口）。
+- **UI**：Mini App 内每条回答操作行新增 🔐 IconButton（shareTextToTelegram 明文快捷旁），一键流：加密→上传→shareMessage→toast；12s 无回调按成功收尾防按钮卡死。
+- **验证**：telegram-share.test.mjs 5 项（GCM 中文长文往返、错钥 reject、深链解析三态、worker /share→savePreparedInlineMessage→/open→404 全链路含「正文不含密文」断言、ShareVault DO put/get/过期 410/缺失 404）；E2E tgshare-2756 11/11（SSE 造真实回答→点按钮→拦截 /share 校验密文与 43 字符密钥→假 WebApp 收到 prepared id→成功 toast；node webcrypto 真密文经深链在页内还原、主界面未渲染、错误分支两态、零页面错误）。`node --test` 1016 / lint / tsc / build 通过。如实边界：真机 shareMessage 面板行为与 savePreparedInlineMessage 对 web_app 按钮的支持面需线上验证（预备消息 ttl 86400、id 单次使用）。
+
+### 3.111 去 Worker 化：自包含加密链接与纯下载快照（2.7.56）
+
+- **背景**：bot worker 上线排障发现 Cloudflare 边缘（workers.dev 与自定义域名皆然）按 TLS 指纹把 Telegram 服务器的 webhook 投递拦成 403——worker 代码与出站链路完好（`/debug` 的 `hookHits` 全空证明请求从未到达），skip/allow 规则均无法根治。与其继续和 WAF 缠斗，直接把「服务端依赖」归零。
+- **加密分享 → 自包含链接**（[share.ts](src/services/telegram/share.ts) 重写）：`buildEncryptedShareUrl(text)` 生成 `?tgdec=1#k=<43字符密钥>&e=<iv‖AES-GCM密文>`，一键复制、粘到任意聊天即可。密文与密钥全在 URL **片段**——片段不参与任何 HTTP 请求，**没有任何服务器（本站、Telegram、中间层）经手过明文、密文或密钥**，端到端强度反超 worker 版。代价：URL 长（base64 膨胀 4/3，>120k 字符拒绝并提示改用快照）、无法撤回过期（链接即一切）。解密视图优先走片段内嵌密文，旧 worker `ref` 链接给出明确失效态；`shareMessage`/`/share`/`/open`/`fetchShareCipher` 全部移除。
+- **快照导出**：`uploadSnapshotToTelegram`（worker /backup 代发 sendDocument）删除，Mini App 内回到原生 downloadFile 下载 → 用户自行转发；「发送到 Telegram」按钮移除。
+- **bot 侧**：`workers-telegram-bot.js` 与 `tests/telegram-bot.test.mjs` 从仓库删除（已部署的 worker 可在 Cloudflare 直接删掉；tg-bot.fur0.com 域名解绑可选）。bot 保留为 BotFather 原生入口：菜单按钮直达 Mini App、资料页中英简介、`t.me/deepseek_unrestricted_bot/deepseek_unrestricted` 直链——无自动回复。若日后想要 /start 自动介绍，零 worker 方案是 GitHub Actions 定时轮询（5 分钟延迟），需要时再加。
+- **验证**：telegram-share.test.mjs 重写为 5 项（GCM 往返、错钥拒绝、**生成→解析→本地还原全链路零网络**、超长拒绝、新旧深链解析）；E2E tgshare 9/9（SSE 真回答→按钮→剪贴板 URL 格式断言→**全程零 worker 域请求**→打开还原明文→篡改密文 GCM 失败态→旧 ref 失效态）；E2E snapshot 16/16（按钮移除断言）。`node --test` 1010 / lint / tsc / build 通过。

@@ -75,10 +75,10 @@ export type TgWebApp = {
   }) => boolean
   closeScanQrPopup?: () => void
   switchInlineQuery?: (query: string, chatTypes?: string[]) => void
+  /** WebApp v8.0：参数是 savePreparedInlineMessage 返回的一次性 prepared id */
   shareMessage?: (
-    botId: number,
-    messageId: string,
-    callback?: (error: string | null, result?: { url: string }) => void,
+    preparedMessageId: string,
+    callback?: (error: string | null, result?: { url?: string }) => void,
   ) => void
   addToHomeScreen?: () => void
   enableClosingConfirmation?: () => void
