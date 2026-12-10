@@ -148,6 +148,28 @@ test('/mcp 静态密钥 → 过鉴权并转发 DO；错密钥/别的房间的密
   assert.equal(cross.status, 401)
 })
 
+test('/mcp 表头键 grok（值为裸密钥，无 Bearer）→ 过鉴权并转发；错值/带 Bearer 前缀仍 401', async () => {
+  const token = await staticTokenFor('gemini.fur0.com', ROOM)
+  const stub = makeStub()
+  const res = await call(`/r/${ROOM}/mcp`, { method: 'POST', headers: { grok: token }, body: '{}' }, { ROOMS: stub })
+  assert.equal(res.status, 200)
+  assert.equal(stub.seen.length, 1)
+  const wrong = await call(`/r/${ROOM}/mcp`, { method: 'POST', headers: { grok: token.slice(0, 42) + 'x' }, body: '{}' }, { ROOMS: makeStub() })
+  assert.equal(wrong.status, 401)
+  // 用户若照抄旧教程把 "Bearer " 塞进值里 → 401（值必须是裸密钥）
+  const prefixed = await call(`/r/${ROOM}/mcp`, { method: 'POST', headers: { grok: `Bearer ${token}` }, body: '{}' }, { ROOMS: makeStub() })
+  assert.equal(prefixed.status, 401)
+  // 空键名大小写不敏感（HTTP 头本就 case-insensitive）
+  const upper = await call(`/r/${ROOM}/mcp`, { method: 'POST', headers: { Grok: token }, body: '{}' }, { ROOMS: makeStub() })
+  assert.equal(upper.status, 200)
+})
+
+test('OPTIONS 预检允许 grok 表头（CORS Access-Control-Allow-Headers）', async () => {
+  const res = await call(`/r/${ROOM}/mcp`, { method: 'OPTIONS' })
+  assert.equal(res.status, 204)
+  assert.match(res.headers.get('Access-Control-Allow-Headers'), /\bgrok\b/)
+})
+
 test('/mcp 静态密钥无需 DO 绑定也先过 401 检查（rooms-missing 仅对合法凭据返回 500）', async () => {
   const token = await staticTokenFor('gemini.fur0.com', ROOM)
   const res = await call(`/r/${ROOM}/mcp`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: '{}' }, {})

@@ -17,8 +17,10 @@
  *
  * 2.7.55 追加：泛化连接器以支持 **Grok（grok.com Connect Apps）**。Grok 的网页连接器表单以
  * 「静态请求头」为主要鉴权方式（名称 + 服务器 URL + 键/值表头），且社区报告其 OAuth 流程在
- * 动态注册后就不再跳转授权端点——因此 /mcp 除 OAuth Bearer 外，额外接受一枚**房间静态密钥**：
- *   Authorization: Bearer <base64url(SHA-256(host::room::chat-demo-mcp-static-v1))>
+ * 动态注册后就不再跳转授权端点——因此 /mcp 除 OAuth Bearer 外，额外接受一枚**房间静态密钥**，
+ * 表头键为 `grok`、值就是裸密钥（无需 Bearer 前缀与空格）：
+ *   grok: <base64url(SHA-256(host::room::chat-demo-mcp-static-v1))>
+ * （`Authorization: Bearer <同一密钥>` 亦兼容接受。）
  * 该密钥由 host + 房间号确定性派生（worker 与浏览器各自可算、零状态、浏览器离线也能过鉴权，
  * helm_refs 等 DO 本地工具不受影响），安全模型与 OAuth 过场一致：能力凭据仍是房间号本身，
  * 重置房间即同时吊销地址与静态密钥。Gemini 走 OAuth 全自动，Grok 填 URL + 表头即可。
@@ -357,7 +359,7 @@ export default {
         const cors = {
             'Access-Control-Allow-Origin': '*',
             'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-            'Access-Control-Allow-Headers': 'Content-Type, Authorization, MCP-Protocol-Version',
+            'Access-Control-Allow-Headers': 'Content-Type, Authorization, MCP-Protocol-Version, grok',
             'Access-Control-Max-Age': '86400',
         }
         if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
@@ -367,8 +369,8 @@ export default {
                 `<!doctype html><meta charset="utf-8"><title>chat-demo MCP 中继</title>
 <style>body{font:15px/1.7 system-ui,sans-serif;background:#101014;color:#e8e8ee;margin:0;padding:48px}main{max-width:680px;margin:auto}code{background:#1d1d26;padding:2px 6px;border-radius:6px}a{color:#7d9bff}</style>
 <main><h1>chat-demo-unrestricted · MCP 公共中继（根路径 OAuth）</h1>
-<p>OAuth 授权服务器挂在站点根（issuer=${origin}），Gemini 按 origin 发现即可命中；Grok（grok.com Connect Apps）等「表头鉴权」客户端则直接带 <code>Authorization: Bearer &lt;房间静态密钥&gt;</code>。只有浏览器侧工具转发回执行器，模型密钥不出浏览器。</p>
-<p>使用：<a href="https://chat-unrestricted.fur0.com">chat-unrestricted.fur0.com</a> → 设置 → 数据管理 → AI 助手连接（MCP）→ 开启，复制专属地址（Gemini 填 <a href="https://gemini.google.com/customize/connectors">gemini.google.com/customize/connectors</a>；Grok 填 <a href="https://grok.com/?_s=connectors">grok.com Connect Apps</a> 并加表头 Authorization: Bearer &lt;静态密钥&gt;）。</p>
+<p>OAuth 授权服务器挂在站点根（issuer=${origin}），Gemini 按 origin 发现即可命中；Grok（grok.com Connect Apps）等「表头鉴权」客户端则直接带表头 <code>grok: &lt;房间静态密钥&gt;</code>（值为裸密钥，无 Bearer 前缀）。只有浏览器侧工具转发回执行器，模型密钥不出浏览器。</p>
+<p>使用：<a href="https://chat-unrestricted.fur0.com">chat-unrestricted.fur0.com</a> → 设置 → 数据管理 → AI 助手连接（MCP）→ 开启，复制专属地址（Gemini 填 <a href="https://gemini.google.com/customize/connectors">gemini.google.com/customize/connectors</a>；Grok 填 <a href="https://grok.com/?_s=connectors">grok.com Connect Apps</a> 并加表头 grok: &lt;静态密钥&gt;）。</p>
 <p>源码：<a href="https://github.com/xiaohuangbo/chat-demo-unrestricted">chat-demo-unrestricted</a></p></main>`,
                 { headers: { 'Content-Type': 'text/html; charset=utf-8', ...cors } }
             )
@@ -417,8 +419,15 @@ export default {
             const token = auth.startsWith('Bearer ') ? auth.slice(7) : ''
             const payload = token ? await verifyBlob(secret, token) : null
             const oauthOk = !!payload && payload.k === 'at' && payload.exp >= Date.now() / 1000
-            // 2.7.55：Grok 等客户端不跑 OAuth 流程，改用房间静态密钥（确定性派生，见文件头）
-            const staticOk = !oauthOk && !!token && token === (await staticRoomToken(url.host, room))
+            // 2.7.55：Grok 等客户端不跑 OAuth 流程，改用房间静态密钥（确定性派生，见文件头）。
+            // 主通道为自定义表头 `grok: <裸密钥>`（Grok 连接器表单按原样发送键值），
+            // 兼容通道 `Authorization: Bearer <同一密钥>` 一并接受。
+            const grokHeader = request.headers.get('grok') ?? ''
+            let staticOk = false
+            if (!oauthOk && (grokHeader !== '' || token !== '')) {
+                const expected = await staticRoomToken(url.host, room)
+                staticOk = grokHeader === expected || (!!token && token === expected)
+            }
             if (!oauthOk && !staticOk) {
                 return new Response(JSON.stringify({ error: 'invalid_token' }), {
                     status: 401,

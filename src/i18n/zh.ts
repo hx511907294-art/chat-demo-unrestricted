@@ -1958,7 +1958,7 @@ export const zh = {
   settingsMcpStatusOnline: '在线（等待调用）',
   settingsMcpStatusExecuting: '正在执行',
   settingsMcpStatusError: '断开/错误（自动重连中）',
-  settingsMcpNote: 'Gemini：复制上面地址 → gemini.google.com → Settings → Connected Apps → Add a custom app 粘贴；OAuth 授权全自动（中继只是哑管道）。Grok：grok.com → Connect Apps → 添加 MCP 服务器，名称随意（如 chat-demo）、服务器 URL 粘贴专属地址、表头键填 Authorization、值填「Bearer 」＋静态密钥（注意 Bearer 后有空格）——Grok 的 OAuth 流程在动态注册后不再跳转授权页（社区已知问题），表头方式才是可靠路径。作者仅需部署一次 workers-mcp.js（零环境变量、只需一个 Durable Object 绑定），所有用户免二次部署。',
+  settingsMcpNote: 'Gemini：复制上面地址 → gemini.google.com → Settings → Connected Apps → Add a custom app 粘贴；OAuth 授权全自动（中继只是哑管道）。Grok：grok.com → Connect Apps → 添加 MCP 服务器，名称随意（如 chat-demo）、服务器 URL 粘贴专属地址、表头键填 grok、值直接粘贴上面的静态密钥（裸密钥即可，不要加 Bearer 或空格）——Grok 的 OAuth 流程在动态注册后不再跳转授权页（社区已知问题），表头方式才是可靠路径。作者仅需部署一次 workers-mcp.js（零环境变量、只需一个 Durable Object 绑定），所有用户免二次部署。',
   variantTitle: '变体赛跑',
   variantSubtitle: '按扰动档位生成 11 / 22 / 33 个改写变体，并发请求后取最高分',
   variantQuery: '测试问题',
@@ -2921,7 +2921,7 @@ export const zh = {
     '设置 → 数据管理 →「Gemini 连接（MCP）」面板按本页既有风格重排：开关行（标题＋一段说明＋右侧开关）、纵向字段组（专属 MCP 地址 readonly、公共中继地址可改）、动作行（复制地址 / 重置房间 / 跳转 Google 连接器管理页）与一段脚注说明，不再是一堆裸控件漂浮在页面上。顺带修掉一个隐蔽的真 bug：.telemetryInput 自带的 flex: 1 1 160px 本是给横向 flex 行用的，放进纵向 flex 容器后 flex-basis 会变成主轴（高度）尺寸，把两个输入框撑成 160px 高的大方块；改为 flex: 0 0 auto + height: 34px 后恢复成单行胶囊高度（此前查了多轮是因为 CSSOM 里所有含 height 的规则都写着 34px，凶手在 flex-basis 上）。',
   changelogV2754Title: 'v2.7.54 · 2026-12',
   changelogV2755Grok:
-    '连接器泛化：Grok（grok.com Connect Apps）接入。xAI 的网页连接器表单是「名称 + 服务器 URL + 键/值表头」的静态鉴权模型，且社区报告其 OAuth 流程在动态注册后就停住不跳授权页——与 Gemini 完全不同，所以 worker 的 /mcp 在 OAuth Bearer 之外新增第二条鉴权通道：Authorization: Bearer <房间静态密钥>。静态密钥=base64url(SHA-256(host::房间号::固定盐))，43 字符确定性派生：worker 零状态即算即验（浏览器离线时 helm_refs 等 DO 本地工具照常可用），浏览器端同公式本地派生展示；安全模型照旧如实声明——能力凭据仍是 128-bit 房间号，密钥只是满足 Grok 表头字段的过场，重置房间同时吊销地址与密钥。设置面板改名「AI 助手连接（Gemini / Grok · MCP）」，新增静态密钥只读字段 + 复制密钥按钮 + 打开 Grok 连接管理页链接，说明文案给出两端逐步操作（Grok：表头键 Authorization、值「Bearer 」＋密钥，注意空格）。workers-mcp 13 项 + mcp-bridge 9 项单测锁死双端公式一致与 401 边界，E2E 9/9。真机 Grok 连入需重新部署本版 workers-mcp.js。',
+    '连接器泛化：Grok（grok.com Connect Apps）接入。xAI 的网页连接器表单是「名称 + 服务器 URL + 键/值表头」的静态鉴权模型，且社区报告其 OAuth 流程在动态注册后就停住不跳授权页——与 Gemini 完全不同，所以 worker 的 /mcp 在 OAuth Bearer 之外新增第二条鉴权通道：自定义表头 grok: <房间静态密钥>（值为裸密钥，无需 Bearer 前缀与空格；Authorization: Bearer <同一密钥> 亦兼容）。静态密钥=base64url(SHA-256(host::房间号::固定盐))，43 字符确定性派生：worker 零状态即算即验（浏览器离线时 helm_refs 等 DO 本地工具照常可用），浏览器端同公式本地派生展示；安全模型照旧如实声明——能力凭据仍是 128-bit 房间号，密钥只是满足 Grok 表头字段的过场，重置房间同时吊销地址与密钥。设置面板改名「AI 助手连接（Gemini / Grok · MCP）」，新增静态密钥只读字段 + 复制密钥按钮 + 打开 Grok 连接管理页链接，说明文案给出两端逐步操作（Grok：表头键 grok、值直接粘贴裸密钥）。workers-mcp 13 项 + mcp-bridge 9 项单测锁死双端公式一致与 401 边界，E2E 9/9。真机 Grok 连入需重新部署本版 workers-mcp.js。',
   changelogV2755Toolbar:
     'issue #19 后续（ApofisDark）：输入栏工具条合并为单一 flex-wrap 流——此前桌面端用一根 flex-basis:100% 的强制换行占位（.toolbarBreak）把「模式/思维链/智能搜索/深度思考/预设回答」钉死在第二排，即使把按钮全部隐藏，第二排照旧占高度，模型选择器后面还残留一根孤零零的竖线。现在所有 chip 流进同一个容器自然换行：隐藏用不到的按钮，工具条就自动收拢（实测全隐藏时从两排 94px 塌缩成单排 54px，且分隔线随右侧可见 chip 的存在与否条件渲染）；手机端第二排（自动越狱/扰动/带标签开关）在整排都隐藏时干脆不渲染，同样省一截纵向空间。模型选择器与发送区不受影响、始终保留。E2E toolbar-2755 13/13（全按钮自然换行、隐藏后行数不增且高度 94→54、全隐藏单排且无孤立分隔线、手机空第二排不渲染）。',
   changelogV2754Gemini:

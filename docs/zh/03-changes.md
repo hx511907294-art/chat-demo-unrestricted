@@ -2056,7 +2056,7 @@ if (toolUse) { ... } else {
 
 ### 3.105 连接器泛化：Grok（grok.com Connect Apps）接入（2.7.55）
 
-- **为什么 Grok 需要单独通道**：xAI 的 grok.com「Connect Apps → 添加 MCP 服务器」表单是**名称 + 服务器 URL + 键/值请求头**的静态鉴权模型；社区报告其 OAuth 流程在完成动态注册（201）后**不再跳转授权端点**，与 Gemini 的「根路径发现 + 自动同意」行为不同。因此 worker 的 `/mcp` 在 OAuth Bearer 之外新增第二条鉴权通道：`Authorization: Bearer <房间静态密钥>`。
+- **为什么 Grok 需要单独通道**：xAI 的 grok.com「Connect Apps → 添加 MCP 服务器」表单是**名称 + 服务器 URL + 键/值请求头**的静态鉴权模型；社区报告其 OAuth 流程在完成动态注册（201）后**不再跳转授权端点**，与 Gemini 的「根路径发现 + 自动同意」行为不同。因此 worker 的 `/mcp` 在 OAuth Bearer 之外新增第二条鉴权通道：自定义表头 `grok: <房间静态密钥>`（值为裸密钥，无需 Bearer 前缀与空格；`Authorization: Bearer <同一密钥>` 兼容保留）。CORS `Access-Control-Allow-Headers` 同步加入 `grok`。
 - **静态密钥 = 确定性派生、零状态**：`base64url(SHA-256(host::room::chat-demo-mcp-static-v1))`（43 字符）。worker 用请求 URL 的 host + 房间号即算即验（无需 DO 参与、浏览器离线时 helm_refs 等 DO 本地工具照常可用）；浏览器侧 `mcpStaticToken()` 用同一公式在本地派生展示。安全模型与 OAuth 过场一致并如实声明：**能力凭据仍是 128-bit 房间号**，静态密钥只是满足 Grok 表头字段的协议形式，重置房间同时吊销地址与密钥。
-- **UI 泛化**：面板改名「AI 助手连接（Gemini / Grok · MCP）」，说明文案改为双端步骤；新增「静态密钥（Grok 表头用）」只读字段 + 「复制密钥」按钮；新增「打开 Grok 连接管理页」链接（`https://grok.com/?_s=connectors`），与 Gemini 链接并排。worker 首页信息页与工具离线提示同步改为「AI 助手连接」。
+- **UI 泛化**：面板改名「AI 助手连接（Gemini / Grok · MCP）」，说明文案改为双端步骤；新增「静态密钥（Grok 表头用）」只读字段 + 「复制密钥」按钮；新增「打开 Grok 连接管理页」链接（`https://grok.com/?_s=connectors`），与 Gemini 链接并排，说明文案指明 Grok 表头键填 `grok`、值直接粘贴裸静态密钥。worker 首页信息页与工具离线提示同步改为「AI 助手连接」。
 - **验证**：workers-mcp 13 项（新增：静态密钥过鉴权并转发 DO、错密钥/跨房间密钥 401、合法静态密钥下 rooms-missing 仍 500）；mcp-bridge 9 项（新增：浏览器派生与 worker 公式逐字节一致、43 字符、host/room 变化即变、尾斜杠归一、非法输入回空串）；E2E grok-2755 9/9（标题、密钥字段值与 SHA-256 公式在页面内交叉验证、复制按钮、双链接 href、表头步骤文案、零页面错误）。`node --test` 991 / lint / tsc / build 通过。如实边界：真机 Grok 连入需用户重新部署本版 workers-mcp.js 后验证。
