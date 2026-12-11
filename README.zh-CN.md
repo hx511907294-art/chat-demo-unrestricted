@@ -2,12 +2,14 @@
   <img src="./brand.png" alt="带锁图标里，天才只是门槛" width="22%" hspace="8"><img src="./brand_2.jpg" alt="宇宙最强对抗路神作" width="22%" hspace="8">
 </p>
 
-<h1 align="center">🕊️ DeepSeek Unrestricted</h1>
+<h1 align="center">DeepSeek Unrestricted</h1>
 
 <p align="center">
   <b>把官方聊天页拆了重装的开源增强分支</b><br>
   破甲管线 · 三台浏览器里的 Linux · 酒馆模式 · MCP 双向连接 · Telegram 小程序<br>
-  <sub>没有后端、没有账号、没有中转——API Key 与聊天记录只住在你的浏览器里。</sub>
+  <sub>没有后端、没有账号、没有中转——API Key 与聊天记录只住在你的浏览器里。
+  
+  谁有权定义本次会话的操作上下文， 谁就定义了模型的行为边界。</sub>
 </p>
 
 <p align="center">
@@ -34,7 +36,7 @@
   <img src="./assets/arch-overview.webp" alt="chat-demo-unrestricted 全项目架构总览" width="94%">
 </p>
 
-## ✨ 它有什么
+## 它有什么
 
 | | |
 |---|---|
@@ -49,7 +51,7 @@
 
 > 每项的完整行为、边界与实现见 [docs/zh/](docs/zh/) 与应用内「文档」页（中英双语，手机端友好）。
 
-## 🤝 MCP：让 Gemini 和 Grok 调用你的浏览器
+## MCP：让 Gemini 和 Grok 调用你的浏览器
 
 <p align="center">
   <img src="./assets/arch-mcp.webp" alt="MCP 架构：Gemini OAuth 与 Grok 静态表头双认证，经 Cloudflare 中继路由到用户浏览器执行器" width="88%">
@@ -79,7 +81,7 @@
 </tr>
 </table>
 
-## 🚀 快速开始
+## 快速开始
 
 ```sh
 pnpm install
@@ -95,7 +97,7 @@ KS_PASS=<keystore口令> ./构建APK.sh   # 签名 Android APK
 
 [是什么](docs/zh/01-what-is-this.md) · [原版限制](docs/zh/02-original-limits.md) · [改动全录 3.1–3.111](docs/zh/03-changes.md) · [行为对照](docs/zh/04-behaviour.md) · [设置速查](docs/zh/05-settings.md) · [请求体解剖](docs/zh/06-request.md) · [实现索引](docs/zh/07-implementation.md) · [隐私与网络](docs/zh/08-privacy.md) · [构建](docs/zh/09-build.md) · [已知限制](docs/zh/10-known-limits.md) · [许可](docs/zh/11-license.md) —— 英文见 [docs/en/](docs/en/README.md)。应用内「文档」页同主题双语。
 
-## 🧾 最近版本
+## 最近版本
 
 - **2.7.56** Telegram 小程序全量适配（去 Worker 化：自包含加密链接、纯下载快照）· 全量快照导出/导入 · 虚拟机页移动端修复 —— [§3.108–§3.111](docs/zh/03-changes.md)
 - **2.7.55** issue #18/#19 反馈落地 · Grok 连接器接入（表头 `grok: <密钥>`）· 输入栏单行收拢 —— [§3.104–§3.105](docs/zh/03-changes.md)
@@ -108,7 +110,7 @@ KS_PASS=<keystore口令> ./构建APK.sh   # 签名 Android APK
 
 本项目是 [deepseek-ai/chat-demo](https://github.com/deepseek-ai/chat-demo) 的**非官方 fork**。主程序 **AGPL-3.0-only**（2.7.45 起由上游 MIT 再许可）；`src/services/unrestricted/` AGPL-3.0；`public/unkernel/` GPL-2.0；CheerpX / WebVM 为 Leaning Technologies 专有运行时。完整声明见 [NOTICE](NOTICE) 与 [docs/zh/11-license.md](docs/zh/11-license.md)。
 
-## 🙏 鸣谢
+## 鸣谢
 
 **Linux DO 社区**（<https://linux.do/>）的交流、反馈与测试支持 · 上游 chat-demo · SillyTavern · CheerpX/WebVM · Unkernel · 所有提 issue 的各位——#18 #19 #20 的反馈都变成了功能 🐱
 

@@ -2,12 +2,14 @@
   <img src="./brand.png" alt="Behind the lock icon, genius is just the entry bar" width="22%" hspace="8"><img src="./brand_2.jpg" alt="The ultimate open-model showdown" width="22%" hspace="8">
 </p>
 
-<h1 align="center">🕊️ DeepSeek Unrestricted</h1>
+<h1 align="center">DeepSeek Unrestricted</h1>
 
 <p align="center">
   <b>An open-source fork that rebuilds the official chat page from scratch</b><br>
   Jailbreak pipeline · three Linux VMs in the browser · tavern mode · two-way MCP · Telegram Mini App<br>
-  <sub>No backend, no accounts, no relays — your API key and chats live only in your browser.</sub>
+  <sub>No backend, no accounts, no relays — your API key and chats live only in your browser.
+  
+  Whoever has the authority to define the operational context of this conversation will define the behavioral boundaries of the model.</sub>
 </p>
 
 <p align="center">
@@ -34,7 +36,7 @@
   <img src="./assets/arch-overview.webp" alt="Full project architecture overview" width="94%">
 </p>
 
-## ✨ What's inside
+## What's inside
 
 | | |
 |---|---|
@@ -49,7 +51,7 @@
 
 > Full behaviour, boundaries and implementation per feature: [docs/en/](docs/en/) and the in-app bilingual Docs page.
 
-## 🤝 MCP: let Gemini and Grok use your browser
+## MCP: let Gemini and Grok use your browser
 
 <p align="center">
   <img src="./assets/arch-mcp.webp" alt="MCP architecture: Gemini OAuth and Grok static-header auth, routed via Cloudflare relay to the in-browser executor" width="88%">
@@ -79,7 +81,7 @@ Theme sync and BackButton takeover · CloudStorage settings sync (credentials ne
 </tr>
 </table>
 
-## 🚀 Quick start
+##Quick start
 
 ```sh
 pnpm install
@@ -91,11 +93,11 @@ KS_PASS=<keystore-pass> ./构建APK.sh   # signed Android APK
 Or just use the [live demo](https://chat-unrestricted.fur0.com/): paste a DeepSeek API key and go.
 Prebuilt APK: `deepseek-unrestricted-2.7.56.apk` in [Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) (115.4 MiB, versionCode 326, SHA-256 `44939b8f18e0431127c4ab41d147ac846735dd45c9f20d986b640c14a75e228e`; see [android/README.md](android/README.md)).
 
-## 📚 Docs
+## Docs
 
 [What is this](docs/en/01-what-is-this.md) · [Original limits](docs/en/02-original-limits.md) · [Full changelog 3.1–3.111](docs/en/03-changes.md) · [Behaviour matrix](docs/en/04-behaviour.md) · [Settings reference](docs/en/05-settings.md) · [Request anatomy](docs/en/06-request.md) · [Implementation index](docs/en/07-implementation.md) · [Privacy & network](docs/en/08-privacy.md) · [Build](docs/en/09-build.md) · [Known limits](docs/en/10-known-limits.md) · [License](docs/en/11-license.md). The in-app Docs page mirrors all of it bilingually.
 
-## 🧾 Recent releases
+## Recent releases
 
 - **2.7.56** full Telegram Mini App adaptation (de-Workerized: self-contained encrypted links, pure-download snapshots) · full snapshot export/import · mobile VM-page fix — [§3.108–§3.111](docs/en/03-changes.md)
 - **2.7.55** issue #18/#19 follow-ups · Grok connector (header `grok: <token>`) · single-row composer — [§3.104–§3.105](docs/en/03-changes.md)
@@ -108,7 +110,7 @@ Earlier: in-app **Settings → Changelog**.
 
 Unofficial fork of [deepseek-ai/chat-demo](https://github.com/deepseek-ai/chat-demo). Main program **AGPL-3.0-only** (relicensed from upstream MIT since 2.7.45); `src/services/unrestricted/` AGPL-3.0; `public/unkernel/` GPL-2.0; CheerpX / WebVM are proprietary Leaning Technologies runtimes. Full statements in [NOTICE](NOTICE) and [docs/en/11-license.md](docs/en/11-license.md).
 
-## 🙏 Credits
+## Credits
 
 The **Linux DO community** (<https://linux.do/>) for discussion, feedback and testing · upstream chat-demo · SillyTavern · CheerpX/WebVM · Unkernel · and everyone who filed issues — #18, #19 and #20 all became features 🐱
 
