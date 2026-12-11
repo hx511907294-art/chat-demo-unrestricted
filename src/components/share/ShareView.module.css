@@ -68,7 +68,26 @@
 
 .userRow {
   display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+/* 分享携带的图片（2.7.58）：堆在气泡上方，右对齐 */
+.userImages {
+  display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: 8px;
+  max-width: calc(100% - 88px);
+}
+
+.userImage {
+  max-width: 220px;
+  max-height: 280px;
+  border-radius: 12px;
+  object-fit: cover;
+  background: var(--dsw-alias-bg-base);
 }
 
 .userBubble {

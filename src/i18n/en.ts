@@ -3167,6 +3167,13 @@ export const en = {
     'NanoVM gains a PyBot toolchain: a pure-Python rule-based chatbot (~640k lines, no weights). After installing the bundled snapshot, pybot -i chats continuously, while pybot -p and piped input answer one-shot; the interactive session supports /reset and /exit, with ~6–8 s startup and 2–5 s per turn',
   // —— Tavern mode (SillyTavern port, 2.7.45) ——
   changelogV2752Title: 'v2.7.52 · 2026-12',
+  changelogV2758Title: 'v2.7.58 \u00b7 2026-12',
+  changelogV2758Issue21:
+    'Follow-up to issue #21 (ApofisDark): archived chats lost their status after a snapshot/history ZIP restore and all returned to the main list, because the archive format hardcoded pinned:false and never serialized archived. Fix: the exporter now writes the real pinned value and a new local extension field archived; the reader restores both leniently (official exports with false or a missing field fall back to un-pinned/un-archived, non-boolean junk is ignored), so the "View archive" grouping and pins survive a restore. backup-compression suite +2 (flag round-trip, official fallback).',
+  changelogV2758Crop:
+    'Fixed mobile image cropping: the crop box could not be dragged by touch because the corner handles had touch-action:none while the box body did not, so Chrome swallowed the gesture as page scroll (the box received pointerdown/move but the scroll intercepted them). Added touch-action:none to the box and, per the request, upgraded cropping from corners-only to eight-way dragging (four new edge handles; applyDrag rewritten to resize by edge/corner combinations). Verified via CDP touch injection: corner shrink, box pan and all four edge resizes pass.',
+  changelogV2758ShareImg:
+    'Added an "Include sent images in shares" toggle under Settings > Telemetry (off by default, privacy first): when on, new shares attach the raster images (SVG excluded) from selected user prompts, canvas-downscaled to 1280 on the long edge, JPEG q0.82 over a white base, carried in the payload (up to 4 per turn, 16 total, oversized data URLs dropped); the share page renders them above the user bubble. normalizeTurn parses the i field, filtering invalid/oversized entries, with a full encode/decode round-trip; images are preserved even when the thinking toggle strips the assistant chain. The share page gains image styling; continue-chat stays text-first (originals always remain in local IndexedDB, never uploaded). share suite +5, dual-context E2E 7/7 (on: 1761-char link renders an image; off: 189-char link has none).',
   changelogV2757Title: 'v2.7.57 \u00b7 2026-12',
   changelogV2757Issue21:
     'Fixes issue #21 (ApofisDark): full snapshots and history ZIPs now carry **compressed summaries** - the "Compressed N earlier rounds" text, cutoff message, round count and saved tokens ride along in a local extension field of each session JSON, so long compressed chats keep using the summary after a cross-device restore instead of falling back to full history. The exporter maps the cutoff message to its archive id; the reader treats missing or malformed structures as uncompressed (official exports and older archives import unchanged, and the field can never break an import). errors.ts dropped its constructor parameter property so node\'s strip-only loader can run the pipeline. New backup-compression suite: 4 tests (write-out, omission, ghost-message drop, full round-trip, malformed drops only the summary).',
@@ -3720,6 +3727,9 @@ export const en = {
   telemetryShareThinkingLabel: 'Allow showing chain of thought',
   telemetryShareThinkingDesc:
     'When on, shares include the assistant chain of thought (legacy behavior); when off, new shares strip it and the viewer no longer shows the thinking section — older links keep working, and local chat is unaffected.',
+  telemetryShareImagesLabel: 'Include sent images in shares',
+  telemetryShareImagesDesc:
+    'When on, new shares attach the images you sent in user turns (downscaled to 1280 on the long edge, JPEG, up to 16 images). When off, only text is shared and no images leave the device. Originals always stay in local IndexedDB.',
   // ===== 2.7.48 req 4: auto prune =====
   settingsAutoPrune: 'Auto-prune',
   settingsAutoPruneDesc:

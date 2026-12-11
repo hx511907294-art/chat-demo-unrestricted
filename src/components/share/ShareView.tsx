@@ -341,6 +341,19 @@ export const ShareView = ({ route }: { route: ShareRoute }) => {
               {state.payload.m.map((turn, index) =>
                 turn.r === 'u' ? (
                   <div key={index} className={styles.userRow}>
+                    {turn.i?.length ? (
+                      <div className={styles.userImages}>
+                        {turn.i.map((image, order) => (
+                          <img
+                            key={order}
+                            className={styles.userImage}
+                            src={image.d}
+                            alt={image.n ?? ''}
+                            loading="lazy"
+                          />
+                        ))}
+                      </div>
+                    ) : null}
                     <div className={styles.userBubble}>{turn.x}</div>
                   </div>
                 ) : (

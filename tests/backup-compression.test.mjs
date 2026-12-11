@@ -189,3 +189,43 @@ test('兼容：官方导出无 compression 字段照常导入；非法结构只�
   }
   assert.equal(toLocalSession(readSessionFile(emptySummary)).session.compression, undefined)
 })
+
+// issue #21 跟进：置顶/归档随归档往返
+test('置顶与归档标记随导出/导入完整还原', () => {
+  const session = baseSession({ pinned: true, archived: true })
+  const file = toSessionFile(session, noImage)
+  assert.equal(file.pinned, true)
+  assert.equal(file.archived, true)
+  const restored = toLocalSession(readSessionFile(JSON.parse(JSON.stringify(file)))).session
+  assert.equal(restored.pinned, true)
+  assert.equal(restored.archived, true)
+})
+
+test('官方导出无 archived 字段/pinned 为假时按未置顶未归档兜底', () => {
+  const legacy = {
+    id: 'session-3',
+    title: null,
+    pinned: false,
+    current_message_id: 1,
+    inserted_at: '2026-11-11T02:33:23.270Z',
+    updated_at: '2026-11-11T02:33:23.270Z',
+    messages: [
+      {
+        id: 1,
+        parent_id: null,
+        role: 'USER',
+        status: 'FINISHED',
+        thinking_enabled: false,
+        search_enabled: false,
+        accumulated_token_usage: 0,
+        inserted_at: '2026-11-11T02:33:23.270Z',
+        fragments: [{ type: 'REQUEST', content: 'hi' }],
+      },
+    ],
+  }
+  const session = toLocalSession(readSessionFile({ ...legacy, pinned: 'yes', archived: 1 })).session
+  assert.equal(session.pinned, undefined)
+  assert.equal(session.archived, undefined)
+  const clean = toLocalSession(readSessionFile(legacy)).session
+  assert.equal(clean.pinned, undefined)
+})

@@ -425,3 +425,73 @@ test('旧载荷（含 c）读取不受开关影响', async () => {
   assert.ok(parsed)
   assert.equal(parsed.m[1].c, 'LEGACY-THINK', '旧链接思维链照常可读')
 })
+
+// 2.7.58：分享携带用户发送的图片
+test('shareTurns：imagesFor 为用户轮附加图片，空正文有图也成轮', () => {
+  const img = { d: 'data:image/jpeg;base64,QUJD' }
+  const messages = [
+    { id: 'u1', role: 'user', content: '看图', files: [{ id: 'f1', isImage: true, name: 'a.png' }], createdAt: 0, parentId: null },
+    { id: 'u2', role: 'user', content: '', files: [{ id: 'f2', isImage: true, name: 'b.png' }], createdAt: 0, parentId: null },
+  ]
+  const turns = shareTurns(messages, null, (message) =>
+    message.files.map((file) => (file.id === 'f1' || file.id === 'f2' ? img : null)).filter(Boolean)
+  )
+  assert.equal(turns.length, 2)
+  assert.deepEqual(turns[0], { r: 'u', x: '看图', i: [img] })
+  // 空正文但有图 → 仍产出轮次
+  assert.deepEqual(turns[1], { r: 'u', x: '', i: [img] })
+})
+
+test('shareTurns：无 imagesFor 时行为不变（空正文跳过、无 i 字段）', () => {
+  const messages = [
+    { id: 'u1', role: 'user', content: '只有字', files: [], createdAt: 0, parentId: null },
+    { id: 'u2', role: 'user', content: '', files: [{ id: 'f1', isImage: true, name: 'a.png' }], createdAt: 0, parentId: null },
+  ]
+  const turns = shareTurns(messages, null)
+  assert.deepEqual(turns, [{ r: 'u', x: '只有字' }])
+})
+
+test('normalizeSharePayload：图片往返，非 data URL / 超限 / 超量丢弃', () => {
+  const good = { d: 'data:image/jpeg;base64,QUJD', n: 'shot.png' }
+  const payload = normalizeSharePayload({
+    v: 3,
+    t: 'x',
+    at: 0,
+    m: [
+      {
+        r: 'u',
+        x: '图',
+        i: [
+          good,
+          { d: 'javascript:alert(1)' },
+          { d: 'data:image/png;base64,' + 'A'.repeat(900_001) },
+          { d: 'data:image/webp;base64,RE9O' },
+          { d: 'data:image/webp;base64,WElZ' },
+          { d: 'data:image/webp;base64,0kVY' },
+          { d: 'data:image/webp;base64,00tY' },
+        ],
+      },
+    ],
+  })
+  assert.equal(payload.m[0].i.length, 4)
+  assert.deepEqual(payload.m[0].i[0], good)
+  // 顺序保留、非法项剔除、上限 4
+  assert.equal(payload.m[0].i[1].d, 'data:image/webp;base64,RE9O')
+})
+
+test('normalizeSharePayload：无图片字段不受影响，图片经编解码完整往返', () => {
+  const source = buildSharePayload('带图', [{ r: 'u', x: '看', i: [{ d: 'data:image/jpeg;base64,QUJD' }] }])
+  assert.deepEqual(decodeSharePayload(encodeSharePayload(source)), source)
+  const plain = normalizeSharePayload({ v: 3, t: 'x', at: 0, m: [{ r: 'u', x: 'a' }] })
+  assert.equal(plain.m[0].i, undefined)
+})
+
+test('buildSharePayload：关闭思维链仍保留用户图片', () => {
+  const turns = [
+    { r: 'u', x: '看', i: [{ d: 'data:image/jpeg;base64,QUJD' }] },
+    { r: 'a', x: '答', c: '思路' },
+  ]
+  const payload = buildSharePayload('t', turns, 0, undefined, undefined, undefined, null, false)
+  assert.deepEqual(payload.m[0].i, [{ d: 'data:image/jpeg;base64,QUJD' }])
+  assert.equal(payload.m[1].c, undefined)
+})

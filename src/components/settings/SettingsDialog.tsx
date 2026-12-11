@@ -116,6 +116,7 @@ import {
   setShareExpiry,
   setShareIncludeSummary,
   setShareIncludeThinking,
+  setShareIncludeImages,
   setShareSignAlgorithm,
   setShareSigningKey,
   setShareShortlinkEndpoint,
@@ -1333,6 +1334,7 @@ const TelemetrySettings = () => {
   const shareExpiry = useSettings((state) => state.shareExpiry)
   const shareIncludeSummary = useSettings((state) => state.shareIncludeSummary)
   const shareIncludeThinking = useSettings((state) => state.shareIncludeThinking)
+  const shareIncludeImages = useSettings((state) => state.shareIncludeImages)
   const shareSignAlgorithm = useSettings((state) => state.shareSignAlgorithm)
   const shareSigningKey = useSettings((state) => state.shareSigningKey)
   const shareShortlinkEndpoint = useSettings((state) => state.shareShortlinkEndpoint)
@@ -1754,6 +1756,18 @@ const TelemetrySettings = () => {
           />
         }
       />
+      <SettingCell
+        label={t('telemetryShareImagesLabel')}
+        description={t('telemetryShareImagesDesc')}
+        status={null}
+        action={
+          <Switch
+            checked={shareIncludeImages}
+            onChange={setShareIncludeImages}
+            label={t('telemetryShareImagesLabel')}
+          />
+        }
+      />
     </>
   )
 }
@@ -1762,6 +1776,10 @@ const TelemetrySettings = () => {
 const ChangelogSetting = () => {
   const t = useTranslate()
   const groups: { title: TranslationKey; items: TranslationKey[] }[] = [
+    {
+      title: 'changelogV2758Title',
+      items: ['changelogV2758Issue21', 'changelogV2758Crop', 'changelogV2758ShareImg'],
+    },
     {
       title: 'changelogV2757Title',
       items: ['changelogV2757Issue21', 'changelogV2757Viewer', 'changelogV2757Merge', 'changelogV2757TgPersist', 'changelogV2757Ui'],

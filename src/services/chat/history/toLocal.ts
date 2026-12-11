@@ -278,6 +278,9 @@ export const toLocalSession = (file: SessionFile): LocalSession => {
     title: file.title ?? '',
     createdAt: time(file.inserted_at),
     updatedAt: time(file.updated_at),
+    // issue #21 跟进：置顶/归档随快照恢复，侧栏分组与「查看归档」不再丢
+    ...(file.pinned ? { pinned: true } : {}),
+    ...(file.archived ? { archived: true } : {}),
     ...buildTree(file),
   }
   // 本地扩展（issue #21）：还原压缩摘要。消息 id 在还原时直接沿用归档数字 id 的字符串形式；

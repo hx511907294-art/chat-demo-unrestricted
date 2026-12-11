@@ -265,7 +265,9 @@ export const toSessionFile = (original: Session, exportImage: ExportImage): Sess
   return {
     id: session.id,
     title: session.title || null,
-    pinned: false,
+    // issue #21 跟进：置顶/归档随会话导出，快照恢复后侧栏分组不再丢
+    pinned: session.pinned === true,
+    ...(session.archived ? { archived: true } : {}),
     // 格式要求非空；空会话没有消息可指向，写 0。
     current_message_id: current ? id(current) : 0,
     inserted_at: iso(session.createdAt),

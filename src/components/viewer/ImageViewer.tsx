@@ -21,7 +21,7 @@ import styles from './ImageViewer.module.css'
 
 /** 裁剪框用旋转后图像的归一化坐标（0–1），与显示分辨率无关 */
 type CropRect = { x: number; y: number; w: number; h: number }
-type DragKind = 'move' | 'nw' | 'ne' | 'sw' | 'se'
+type DragKind = 'move' | 'nw' | 'ne' | 'sw' | 'se' | 'n' | 's' | 'e' | 'w'
 
 const MIN_CROP = 0.05
 /** 顶栏 + 底栏 + 上下留白的总高度预算 */
@@ -40,25 +40,29 @@ const clampRect = (rect: CropRect): CropRect => {
   }
 }
 
+/** 八向拖拽：move 整体平移；角柄双向伸缩；边柄单向伸缩（需求：手机端拖四条边也能改大小） */
 const applyDrag = (kind: DragKind, origin: CropRect, dx: number, dy: number): CropRect => {
-  let { x, y, w, h } = origin
   if (kind === 'move') {
-    return clampRect({ x: x + dx, y: y + dy, w, h })
+    return clampRect({ x: origin.x + dx, y: origin.y + dy, w: origin.w, h: origin.h })
   }
-  if (kind === 'se') {
-    return clampRect({ x, y, w: w + dx, h: h + dy })
+  const right = origin.x + origin.w
+  const bottom = origin.y + origin.h
+  let { x, y, w, h } = origin
+  if (kind === 'nw' || kind === 'sw' || kind === 'w') {
+    x = clamp(origin.x + dx, 0, right - MIN_CROP)
+    w = right - x
   }
-  if (kind === 'ne') {
-    const nh = clamp(h - dy, MIN_CROP, 1 - y)
-    return clampRect({ x, y: y + h - nh, w: w + dx, h: nh })
+  if (kind === 'ne' || kind === 'se' || kind === 'e') {
+    w = clamp(origin.w + dx, MIN_CROP, 1 - origin.x)
   }
-  if (kind === 'sw') {
-    const nw = clamp(w - dx, MIN_CROP, 1 - x)
-    return clampRect({ x: x + w - nw, y, w: nw, h: h + dy })
+  if (kind === 'nw' || kind === 'ne' || kind === 'n') {
+    y = clamp(origin.y + dy, 0, bottom - MIN_CROP)
+    h = bottom - y
   }
-  const nw = clamp(w - dx, MIN_CROP, 1 - x)
-  const nh = clamp(h - dy, MIN_CROP, 1 - y)
-  return clampRect({ x: x + w - nw, y: y + h - nh, w: nw, h: nh })
+  if (kind === 'sw' || kind === 'se' || kind === 's') {
+    h = clamp(origin.h + dy, MIN_CROP, 1 - origin.y)
+  }
+  return clampRect({ x, y, w, h })
 }
 
 /** 等待本批附件的上传任务收敛：done / error / timeout */
@@ -392,6 +396,10 @@ export const ImageViewer = ({
                 <span className={`${styles.handle} ${styles.handleNe}`} onPointerDown={onPointerDown('ne')} />
                 <span className={`${styles.handle} ${styles.handleSw}`} onPointerDown={onPointerDown('sw')} />
                 <span className={`${styles.handle} ${styles.handleSe}`} onPointerDown={onPointerDown('se')} />
+                <span className={`${styles.edgeHandle} ${styles.handleN}`} onPointerDown={onPointerDown('n')} />
+                <span className={`${styles.edgeHandle} ${styles.handleS}`} onPointerDown={onPointerDown('s')} />
+                <span className={`${styles.edgeHandle} ${styles.handleW}`} onPointerDown={onPointerDown('w')} />
+                <span className={`${styles.edgeHandle} ${styles.handleE}`} onPointerDown={onPointerDown('e')} />
               </div>
             </div>
           ) : null}

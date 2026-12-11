@@ -288,7 +288,9 @@ export const readSessionFile: Read<SessionFile> = (value) => {
   return {
     id: sessionId(item.id),
     title: nullable(string)(item.title),
-    pinned: false,
+    // issue #21 跟进：还原置顶/归档；官方导出恒 false 或缺字段时按未置顶/未归档，非布尔值也安全兜底
+    pinned: item.pinned === true,
+    ...(item.archived === true ? { archived: true } : {}),
     current_message_id: count(item.current_message_id),
     inserted_at: time(item.inserted_at),
     updated_at: time(item.updated_at),

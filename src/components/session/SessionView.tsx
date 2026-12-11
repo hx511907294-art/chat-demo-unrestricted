@@ -30,6 +30,7 @@ import {
   type ShareEncryption,
 } from '../../services/share/crypto.js'
 import { parseSigningKey } from '../../services/share/pqc.js'
+import { collectShareImages } from '../../services/share/images.js'
 import { shareExpiresAt } from '../../services/share/expiry.js'
 import {
   DEFAULT_PASTE_ENDPOINT,
@@ -265,7 +266,24 @@ export const SessionView = ({
       showToast({ key: 'shareNotReady' })
       return
     }
-    const turns = shareTurns(visible, selected)
+    // 遥测「分享包含发送的图片」：开启时把选中提问的图片压缩成 data URL 随载荷走
+    const earlySettings = useSettings.getState()
+    const imageMap = earlySettings.shareIncludeImages
+      ? await collectShareImages(visible, selected)
+      : null
+    const turns = shareTurns(
+      visible,
+      selected,
+      imageMap
+        ? (message) =>
+            message.role === 'user'
+              ? message.files.flatMap((file) => {
+                  const image = imageMap.get(file.id)
+                  return image ? [image] : []
+                })
+              : []
+        : undefined
+    )
     if (turns.length === 0) {
       showToast({ key: 'shareNoSelection' })
       return

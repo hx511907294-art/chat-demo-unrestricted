@@ -54,6 +54,8 @@
   box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.62);
   border: 1px solid rgba(255, 255, 255, 0.9);
   cursor: move;
+  /* 框体自身也要禁默认手势，否则触摸拖动被浏览器当滚动吞掉（手机端无法移动裁剪框根因） */
+  touch-action: none;
 }
 
 .gridLineV,
@@ -77,8 +79,8 @@
 
 .handle {
   position: absolute;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   touch-action: none;
 }
 
@@ -89,6 +91,56 @@
   height: 14px;
   border-color: #fff;
   border-style: solid;
+}
+
+/* 四条边手柄：贴边的细长热区，手指也能拖出/收进裁剪框 */
+.edgeHandle {
+  position: absolute;
+  touch-action: none;
+}
+
+.edgeHandle::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.9);
+  transform: translate(-50%, -50%);
+}
+
+.handleN {
+  left: 24px;
+  right: 24px;
+  top: -12px;
+  height: 26px;
+  cursor: ns-resize;
+}
+
+.handleS {
+  left: 24px;
+  right: 24px;
+  bottom: -12px;
+  height: 26px;
+  cursor: ns-resize;
+}
+
+.handleW {
+  top: 24px;
+  bottom: 24px;
+  left: -12px;
+  width: 26px;
+  cursor: ew-resize;
+}
+
+.handleE {
+  top: 24px;
+  bottom: 24px;
+  right: -12px;
+  width: 26px;
+  cursor: ew-resize;
 }
 
 .handleNw {

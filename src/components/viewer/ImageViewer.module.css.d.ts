@@ -9,6 +9,11 @@ declare const styles: {
   readonly "gridLineV": string;
   readonly "gridLineH": string;
   readonly "handle": string;
+  readonly "edgeHandle": string;
+  readonly "handleN": string;
+  readonly "handleS": string;
+  readonly "handleE": string;
+  readonly "handleW": string;
   readonly "handleNw": string;
   readonly "handleNe": string;
   readonly "handleSw": string;

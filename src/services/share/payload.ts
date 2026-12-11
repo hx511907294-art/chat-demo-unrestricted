@@ -18,6 +18,9 @@ export type SharedTool = {
   r?: string
 }
 
+/** 分享携带的图片（2.7.58 遥测开关）：d = data URL（导出端已用 canvas 压缩），n = 可选文件名 */
+export type SharedImage = { d: string; n?: string }
+
 export type SharedTurn = {
   /** u = 用户提问，a = 助手回复 */
   r: 'u' | 'a'
@@ -27,6 +30,8 @@ export type SharedTurn = {
   c?: string
   /** 工具调用链（v2；按执行顺序） */
   k?: SharedTool[]
+  /** 用户提问附带的图片（仅 r='u'；开关关闭或无图时省略） */
+  i?: SharedImage[]
 }
 
 /**
@@ -68,6 +73,10 @@ export const SHARE_MAX_TURN_CHARS = 60_000
 export const SHARE_MAX_THINKING_CHARS = 120_000
 /** 单段工具步上限 */
 export const SHARE_MAX_TOOLS_PER_TURN = 12
+/** 单段图片个数上限（2.7.58 分享带图） */
+export const SHARE_MAX_IMAGES_PER_TURN = 4
+/** 单张图片 data URL 字符上限，超过则丢弃该图（导出端已压缩到远小于此） */
+export const SHARE_MAX_IMAGE_CHARS = 900_000
 /** 工具参数摘要 / 结果摘录字符上限 */
 export const SHARE_MAX_TOOL_DETAIL_CHARS = 160
 export const SHARE_MAX_TOOL_RESULT_CHARS = 600
@@ -149,6 +158,33 @@ const normalizeTurn = (value: unknown): SharedTurn | null => {
     typeof turn.c === 'string' && turn.c !== ''
       ? { r: role, x: turn.x, c: turn.c }
       : { r: role, x: turn.x }
+  // 图片（2.7.58）：仅接受 data URL、单张超限丢弃、按个数截断
+  if (Array.isArray(turn.i)) {
+    const images: SharedImage[] = []
+    for (const item of turn.i) {
+      if (typeof item !== 'object' || item === null) {
+        continue
+      }
+      const image = item as Record<string, unknown>
+      if (
+        typeof image.d !== 'string' ||
+        !image.d.startsWith('data:image/') ||
+        image.d.length > SHARE_MAX_IMAGE_CHARS
+      ) {
+        continue
+      }
+      images.push({
+        d: image.d,
+        ...(typeof image.n === 'string' && image.n ? { n: image.n.slice(0, 120) } : {}),
+      })
+      if (images.length >= SHARE_MAX_IMAGES_PER_TURN) {
+        break
+      }
+    }
+    if (images.length > 0) {
+      base.i = images
+    }
+  }
   if (turn.k === undefined || !Array.isArray(turn.k)) {
     return base
   }
@@ -309,7 +345,9 @@ const joinBlocks = (blocks: readonly ReplyBlock[], type: ReplyBlock['type']): st
  */
 export const shareTurns = (
   messages: readonly Message[],
-  selected: ReadonlySet<string> | null
+  selected: ReadonlySet<string> | null,
+  /** 2.7.58 遥测「分享包含发送的图片」：为选中的用户提问提供已压缩好的图片（data URL） */
+  imagesFor?: (message: Message) => SharedImage[]
 ): SharedTurn[] => {
   const turns: SharedTurn[] = []
   let currentRound: string | null = null
@@ -319,8 +357,9 @@ export const shareTurns = (
       if (selected !== null && !selected.has(message.id)) {
         continue
       }
-      if (message.content !== '') {
-        turns.push({ r: 'u', x: message.content })
+      const images = imagesFor ? imagesFor(message) : []
+      if (message.content !== '' || images.length > 0) {
+        turns.push({ r: 'u', x: message.content, ...(images.length > 0 ? { i: images } : {}) })
       }
       continue
     }
@@ -422,6 +461,10 @@ export const buildSharePayload = (
         const stripped: SharedTurn = { r: turn.r, x: turn.x }
         if (turn.k && turn.k.length > 0) {
           stripped.k = turn.k
+        }
+        // 图片属于用户提问（r='u'），此处只处理助手回合；保险起见透传
+        if (turn.i && turn.i.length > 0) {
+          stripped.i = turn.i
         }
         return stripped
       }),

@@ -42,6 +42,8 @@ export type SessionFile = {
   id: string
   title: string | null
   pinned: boolean
+  /** 本地扩展（issue #21 跟进）：归档标记；官方导出无此字段，缺省按未归档 */
+  archived?: boolean
   /** 用户当前停留的消息，线性化消息树的唯一依据 */
   current_message_id: number
   inserted_at: Iso8601Utc

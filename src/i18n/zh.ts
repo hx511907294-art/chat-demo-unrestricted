@@ -2975,6 +2975,13 @@ export const zh = {
     'NanoVM 工具链新增 PyBot 超级专家系统：纯 Python 规则聊天机器人（约 64 万行，无模型权重），安装内置快照后可用 pybot -i 连续对话、pybot -p 单次提问或管道输入；交互模式支持 /reset 与 /exit，实测加载约 6–8 秒、每轮 2–5 秒',
   // —— 酒馆模式（SillyTavern 移植，2.7.45）——
   changelogV2752Title: 'v2.7.52 · 2026-12',
+  changelogV2758Title: 'v2.7.58 · 2026-12',
+  changelogV2758Issue21:
+    'issue #21 追加跟进（ApofisDark）：快照/历史 ZIP 恢复后「已归档」会话丢失、全部回到主列表——根因是归档格式把 pinned 写死 false、archived 干脆没序列化。修复：导出端如实写出 pinned 真值并新增本地扩展字段 archived，读取端宽容还原（官方导出恒 false 或缺字段按未置顶未归档兜底，非布尔脏值安全忽略），恢复后侧栏「查看归档」分组与置顶不再丢。backup-compression 单测 +2（标记往返、官方兜底）。',
+  changelogV2758Crop:
+    '修复手机端图片裁剪失效：裁剪框体在触摸下拖不动——根因是 CSS 里角柄设了 touch-action:none 而框体没设，Chrome 把手势当页面滚动吞掉（框体 pointerdown/move 事件实测能收到，但被滚动拦截）。给框体补 touch-action:none；并按需求把裁剪从「只能拖四角」升级为「四角 + 四条边」八向拖拽（新增上下左右四个边手柄，applyDrag 重写为按边/角组合伸缩），触摸模拟 CDP 注入验证角柄内收、框体平移、四边伸缩全通过。',
+  changelogV2758ShareImg:
+    '设置 → 遥测新增「分享包含发送的图片」开关（默认关，隐私优先）：开启后新建分享会把选中提问里的光栅图片（排除 SVG）经 canvas 压到长边 1280、JPEG q0.82、白底铺平，随载荷走（单轮 ≤4 张、全局 ≤16 张、单张 data URL 超限丢弃）；分享页在用户气泡上方渲染图片。载荷 normalizeTurn 同步解析 i 字段并剔除非法/超限项，编解码完整往返；关闭思维链开关时图片仍透传。分享页新增图片样式，继续对话暂以文字为主（图片原件始终留本机 IndexedDB 不外传）。share 单测 +5、E2E 双上下文开关态 7/7（开 1761 字符含图渲染、关 189 字符无图）。',
   changelogV2757Title: 'v2.7.57 · 2026-12',
   changelogV2757Issue21:
     '修复 issue #21（ApofisDark）：全量快照与历史 ZIP 现在携带**压缩摘要**——「已压缩前 N 轮」的正文、截止消息、轮数与节省 token 一并写进每个会话 JSON 的本地扩展字段，跨设备恢复后长对话仍走摘要而非全量历史。导出端把截止消息映射为归档数字 id，读取端对缺失/非法结构一律按未压缩兜底（官方客户端与旧版归档照常导入，绝不因该字段报错）。errors.ts 去掉构造参数属性以适配 node strip-only 测试。新增 backup-compression 4 项单测（写出/缺省/幽灵消息丢弃/完整往返/非法只丢摘要不拒会话）。',
@@ -3500,6 +3507,9 @@ export const zh = {
   telemetryShareThinkingLabel: '允许展示思维链',
   telemetryShareThinkingDesc:
     '开启时分享内容包含助手思维链（保持旧行为）；关闭后新建的分享一律剔除思维链，查看页不再出现思维链折叠块——旧链接照常可读，本地聊天不受影响。',
+  telemetryShareImagesLabel: '分享包含发送的图片',
+  telemetryShareImagesDesc:
+    '开启后新建的分享会在用户提问里带上你发送的图片（长边压到 1280、JPEG 编码，最多 16 张）；关闭时只分享文字，图片不出现在链接里。历史图片原件仍留在本机 IndexedDB，不外传。',
   // ===== 2.7.48 需求4：自动剪裁 =====
   settingsAutoPrune: '自动剪裁',
   settingsAutoPruneDesc:
