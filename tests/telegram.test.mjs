@@ -170,3 +170,13 @@ test('backStackDepth/subscribeBackStack 随注册注销联动', () => {
   assert.equal(backStackDepth(), 0)
   offSub()
 })
+
+// 2.7.57：Telegram 容器持久化判定（WebView 恒拒绝 persist()，须与临时失败区分）
+const { interpretPersistOutcome } = await import('../src/services/workspace/opfs.ts')
+
+test('interpretPersistOutcome：真实状态优先，容器失败单列一支', () => {
+  assert.equal(interpretPersistOutcome(true, false, true), 'granted')
+  assert.equal(interpretPersistOutcome(false, true, false), 'granted')
+  assert.equal(interpretPersistOutcome(false, false, true), 'container-unsupported')
+  assert.equal(interpretPersistOutcome(false, false, false), 'denied')
+})

@@ -333,8 +333,7 @@ export const updateStagingFileTypes = async (
  * 导入完成后用暂存替换正式数据：同一事务中替换会话、摘要和原件，并清空暂存。
  * 逐条游标复制，同一时间只读取一条记录；事务失败时整体回滚，正式数据不变。
  */
-export const commitStaging = async (): Promise<SessionSummary[]> => {
-  const summaries: SessionSummary[] = []
+export const commitStaging = async (): Promise<SessionSummary[]> => {  const summaries: SessionSummary[] = []
   const tx = (await getDB()).transaction(
     ['sessions', 'sessionSummaries', 'files', 'sessionsStaging', 'filesStaging'],
     'readwrite'
@@ -368,6 +367,128 @@ export const commitStaging = async (): Promise<SessionSummary[]> => {
   await Promise.all([move('sessionsStaging', 'sessions'), move('filesStaging', 'files'), tx.done])
   // 直接返回本次提交的列表，调用方无需在替换成功后再发起可能失败的读取。
   return summaries
+}
+
+export type MergeStagingResult = {
+  summaries: SessionSummary[]
+  added: number
+  updated: number
+  kept: number
+  updatedIds: string[]
+  filesAdded: number
+}
+
+/** 同 ID 会话择优：消息更全的胜出，数量相同取更新时间更晚的 */
+const shouldPreferStagedSession = (staged: Session, existing: Session): boolean => {
+  if (staged.messages.length !== existing.messages.length) {
+    return staged.messages.length > existing.messages.length
+  }
+  return staged.updatedAt > existing.updatedAt
+}
+
+/** 归档不携带的本地字段（置顶、归档、角色绑定、会话系统提示词等），合并更新时从现有记录继承 */
+const LOCAL_INHERIT_FIELDS = [
+  'pinned',
+  'archived',
+  'roleId',
+  'roleIds',
+  'mutedRoleIds',
+  'systemPrompt',
+  'titleSource',
+  'betaMode',
+] as const
+
+const inheritLocalFields = (staged: Session, existing: Session): Session => {
+  const merged: Session = { ...staged }
+  for (const field of LOCAL_INHERIT_FIELDS) {
+    if (merged[field] === undefined && existing[field] !== undefined) {
+      Object.assign(merged, { [field]: existing[field] })
+    }
+  }
+  return merged
+}
+
+/**
+ * 追加合并导入（移植自 DeepChat）：绝不清空或删除正式库里的任何既有对话与附件。
+ * 小批量短事务逐批从暂存合入，超大备份不会撑爆移动端 WebView，中途意外中断也不伤旧存档；
+ * 同 ID 对话保留消息更全或更新的版本，本地专属字段从现有记录继承。
+ */
+export const mergeStaging = async (): Promise<MergeStagingResult> => {
+  const database = await getDB()
+
+  // 原件：只补缺失的 id，已有的不动
+  let filesAdded = 0
+  const fileKeys = await database.getAllKeys('filesStaging')
+  for (let i = 0; i < fileKeys.length; i += 5) {
+    const batch = fileKeys.slice(i, i + 5)
+    const tx = database.transaction(['files', 'filesStaging'], 'readwrite')
+    try {
+      const targetFiles = tx.objectStore('files')
+      const stagingFiles = tx.objectStore('filesStaging')
+      for (const id of batch) {
+        const [staged, existingKey] = await Promise.all([
+          stagingFiles.get(id),
+          targetFiles.getKey(id),
+        ])
+        if (staged && existingKey === undefined) {
+          await targetFiles.put(staged)
+          filesAdded += 1
+        }
+        await stagingFiles.delete(id)
+      }
+      await tx.done
+    } catch (error) {
+      abortTransaction(tx)
+      throw error
+    }
+  }
+
+  let added = 0
+  let updated = 0
+  let kept = 0
+  const updatedIds: string[] = []
+  const sessionKeys = await database.getAllKeys('sessionsStaging')
+  for (let i = 0; i < sessionKeys.length; i += 10) {
+    const batch = sessionKeys.slice(i, i + 10)
+    const tx = database.transaction(
+      ['sessions', 'sessionSummaries', 'sessionsStaging'],
+      'readwrite'
+    )
+    try {
+      const targetSessions = tx.objectStore('sessions')
+      const targetSummaries = tx.objectStore('sessionSummaries')
+      const stagingSessions = tx.objectStore('sessionsStaging')
+      for (const id of batch) {
+        const [staged, existing] = await Promise.all([
+          stagingSessions.get(id),
+          targetSessions.get(id),
+        ])
+        if (staged && typeof staged.id === 'string' && Array.isArray(staged.messages)) {
+          if (!existing) {
+            await targetSessions.put(staged)
+            await targetSummaries.put(storedSummary(staged))
+            added += 1
+          } else if (shouldPreferStagedSession(staged, existing)) {
+            const merged = inheritLocalFields(staged, existing)
+            await targetSessions.put(merged)
+            await targetSummaries.put(storedSummary(merged))
+            updated += 1
+            updatedIds.push(merged.id)
+          } else {
+            kept += 1
+          }
+        }
+        await stagingSessions.delete(id)
+      }
+      await tx.done
+    } catch (error) {
+      abortTransaction(tx)
+      throw error
+    }
+  }
+
+  const summaries = (await database.getAll('sessionSummaries')).map(toSessionSummary)
+  return { summaries, added, updated, kept, updatedIds, filesAdded }
 }
 
 /** 本地存储失败不打断对话，只在控制台留痕 */

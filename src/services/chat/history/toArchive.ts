@@ -260,6 +260,8 @@ export const toSessionFile = (original: Session, exportImage: ExportImage): Sess
     }
   })
   const current = getVisibleMessages(session).at(-1)
+  // 本地扩展（issue #21）：压缩摘要随会话导出；截止消息不在树里（异常数据）时不写该字段。
+  const cutoff = session.compression ? ids.get(session.compression.upToMessageId) : undefined
   return {
     id: session.id,
     title: session.title || null,
@@ -269,6 +271,22 @@ export const toSessionFile = (original: Session, exportImage: ExportImage): Sess
     inserted_at: iso(session.createdAt),
     updated_at: iso(session.updatedAt),
     messages,
+    ...(session.compression && cutoff !== undefined
+      ? {
+          compression: {
+            summary: session.compression.summary,
+            up_to_message_id: cutoff,
+            rounds: session.compression.rounds,
+            ...(session.compression.savedTokens === undefined
+              ? {}
+              : { saved_tokens: session.compression.savedTokens }),
+            ...(session.compression.transcriptTokens === undefined
+              ? {}
+              : { transcript_tokens: session.compression.transcriptTokens }),
+            at: session.compression.at,
+          },
+        }
+      : {}),
   }
 }
 

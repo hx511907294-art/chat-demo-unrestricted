@@ -1,6 +1,7 @@
 import { BackupError, fail } from './errors.js'
 import {
   EXPORT_FORMAT_VERSION,
+  type ArchivedCompression,
   type ChatMessage,
   type FileEntry,
   type Fragment,
@@ -226,6 +227,35 @@ const sessionId: Read<string> = (value) => {
   return id && !/[/\\]/.test(id) && id !== '.' && id !== '..' ? id : invalid()
 }
 
+/**
+ * 本地扩展字段（issue #21）：压缩摘要。结构非法时按缺失处理而不是拒绝整个会话——
+ * 摘要只是加速恢复的元数据，宁可退回未压缩也不能让历史导入失败。
+ */
+const readCompression: Read<ArchivedCompression> = (value) => {
+  const item = record(value)
+  return {
+    summary: string(item.summary),
+    up_to_message_id: count(item.up_to_message_id),
+    rounds: count(item.rounds),
+    ...('saved_tokens' in item ? { saved_tokens: nullable(number)(item.saved_tokens) } : {}),
+    ...('transcript_tokens' in item
+      ? { transcript_tokens: nullable(number)(item.transcript_tokens) }
+      : {}),
+    at: number(item.at),
+  }
+}
+
+const lenientCompression = (value: unknown): ArchivedCompression | undefined => {
+  try {
+    return readCompression(value)
+  } catch (error) {
+    if (error instanceof BackupError) {
+      return undefined
+    }
+    throw error
+  }
+}
+
 /** 版本号用于校验归档格式兼容性；字段结构由各字段的校验函数保证。 */
 export const checkManifest = (value: unknown): void => {
   const version = record(value).export_format_version
@@ -251,6 +281,10 @@ export const readSessionIndex: Read<SessionIndexEntry[]> = list((value) => {
 
 export const readSessionFile: Read<SessionFile> = (value) => {
   const item = record(value)
+  const compression =
+    'compression' in item && item.compression !== undefined && item.compression !== null
+      ? lenientCompression(item.compression)
+      : undefined
   return {
     id: sessionId(item.id),
     title: nullable(string)(item.title),
@@ -259,5 +293,6 @@ export const readSessionFile: Read<SessionFile> = (value) => {
     inserted_at: time(item.inserted_at),
     updated_at: time(item.updated_at),
     messages: list(message)(item.messages),
+    ...(compression ? { compression } : {}),
   }
 }

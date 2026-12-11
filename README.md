@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.7.56-6d5efc?style=flat-square">
+  <img src="https://img.shields.io/badge/version-2.7.57-6d5efc?style=flat-square">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-2f9e44?style=flat-square">
   <img src="https://img.shields.io/badge/backend-0-1976d2?style=flat-square">
   <a href="https://chat-unrestricted.fur0.com/"><img src="https://img.shields.io/badge/🌐_live-PWA-7c4dff?style=flat-square"></a>
@@ -91,7 +91,7 @@ KS_PASS=<keystore-pass> ./构建APK.sh   # signed Android APK
 ```
 
 Or just use the [live demo](https://chat-unrestricted.fur0.com/): paste a DeepSeek API key and go.
-Prebuilt APK: `deepseek-unrestricted-2.7.56.apk` in [Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) (115.4 MiB, versionCode 326, SHA-256 `44939b8f18e0431127c4ab41d147ac846735dd45c9f20d986b640c14a75e228e`; see [android/README.md](android/README.md)).
+Prebuilt APK: `deepseek-unrestricted-2.7.57.apk` in [Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) (115.4 MiB, versionCode 327, SHA-256 `b9c8af0e4edc90684739e6afb09d3256e2f6cdfdb627cc01629ba0930a8caee1`; see [android/README.md](android/README.md)).
 
 ## Docs
 
@@ -99,6 +99,7 @@ Prebuilt APK: `deepseek-unrestricted-2.7.56.apk` in [Releases](https://github.co
 
 ## Recent releases
 
+- **2.7.57** snapshots carry compressed summaries (issue #21) · fullscreen image viewer (crop/rotate/send) · DeepChat-style append-merge import — [§3.112](docs/en/03-changes.md#3112-snapshots-carry-compressed-summaries-image-viewer-and-deepchat-append-merge-import-2757)
 - **2.7.56** full Telegram Mini App adaptation (de-Workerized: self-contained encrypted links, pure-download snapshots) · full snapshot export/import · mobile VM-page fix — [§3.108–§3.111](docs/en/03-changes.md)
 - **2.7.55** issue #18/#19 follow-ups · Grok connector (header `grok: <token>`) · single-row composer — [§3.104–§3.105](docs/en/03-changes.md)
 - **2.7.54** Gemini as a first-class provider · MCP public relay B3 (root-path OAuth, 11 tools) · prompt snippets — [§3.100–§3.103](docs/en/03-changes.md)

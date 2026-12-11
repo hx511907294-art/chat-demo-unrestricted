@@ -9,6 +9,7 @@ import {
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import {
   IconAttachmentOutline22,
+  IconBookOutline16,
   IconCameraOutline22,
   IconGalleryOutline22,
   IconGlobeLanguageOutline14,
@@ -351,6 +352,34 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           labelClassName={styles.toggleLabel}
         />
       ) : null}
+      {composerButtons.snippets && snippets.length > 0 ? (
+        // 图标 + 文案是展示层，原生 select 铺满整颗芯片保证可点与无障碍语义
+        <label className={clsx(styles.toggle, styles.snippetChip)}>
+          <IconBookOutline16 />
+          <span className={styles.toggleLabel}>{t('chatSnippets')}</span>
+          <select
+            className={styles.snippetNative}
+            aria-label={t('chatSnippetPicker')}
+            value=""
+            onChange={(event) => {
+              const snippet = snippets.find((item) => item.id === event.target.value)
+              if (snippet) {
+                insertSnippet(snippet.text)
+              }
+              event.currentTarget.value = ''
+            }}
+          >
+            <option value="" disabled>
+              {t('chatSnippets')}
+            </option>
+            {snippets.map((snippet) => (
+              <option key={snippet.id} value={snippet.id}>
+                {snippet.label.trim() === '' ? t('chatSnippetUntitled') : snippet.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
       {composerButtons.search ? (
         <Tooltip
           content={searchAvailable ? t('deactivatedSearchTooltip') : t('serverToolsUnsupported')}
@@ -386,29 +415,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           selectedClassName={styles.selected}
           labelClassName={styles.toggleLabel}
         />
-      ) : null}
-      {composerButtons.snippets && snippets.length > 0 ? (
-        <select
-          className={clsx(styles.toggle, styles.snippetSelect)}
-          aria-label={t('chatSnippetPicker')}
-          value=""
-          onChange={(event) => {
-            const snippet = snippets.find((item) => item.id === event.target.value)
-            if (snippet) {
-              insertSnippet(snippet.text)
-            }
-            event.currentTarget.value = ''
-          }}
-        >
-          <option value="" disabled>
-            {t('chatSnippets')}
-          </option>
-          {snippets.map((snippet) => (
-            <option key={snippet.id} value={snippet.id}>
-              {snippet.label.trim() === '' ? t('chatSnippetUntitled') : snippet.label}
-            </option>
-          ))}
-        </select>
       ) : null}
     </>
   )

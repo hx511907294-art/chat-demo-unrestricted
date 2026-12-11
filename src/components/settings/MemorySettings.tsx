@@ -681,38 +681,50 @@ export const MemorySettings = () => {
 
       <div className={styles.label}>{t('memoryBankWeightsLabel')}</div>
       <div className={styles.weights}>
-        <ParamControl
-          label={t('memoryBankKeywordWeight')}
-          value={settings.memoryBankKeywordWeight}
-          min={0}
-          max={5}
-          step={0.1}
-          onChange={(value) => setMemoryBankWeight('keyword', value ?? 1)}
-        />
-        <ParamControl
-          label={t('memoryBankTagWeight')}
-          value={settings.memoryBankTagWeight}
-          min={0}
-          max={5}
-          step={0.1}
-          onChange={(value) => setMemoryBankWeight('tag', value ?? 0.5)}
-        />
-        <ParamControl
-          label={t('memoryBankVectorWeight')}
-          value={settings.memoryBankVectorWeight}
-          min={0}
-          max={5}
-          step={0.1}
-          onChange={(value) => setMemoryBankWeight('vector', value ?? 0.8)}
-        />
-        <ParamControl
-          label={t('memoryBankEdgeWeight')}
-          value={settings.memoryBankEdgeWeight}
-          min={0}
-          max={5}
-          step={0.1}
-          onChange={(value) => setMemoryBankWeight('edge', value ?? 0.4)}
-        />
+        <div className={styles.weightItem}>
+          <span className={styles.weightLabel}>{t('memoryBankKeywordWeight')}</span>
+          <ParamControl
+            label={t('memoryBankKeywordWeight')}
+            value={settings.memoryBankKeywordWeight}
+            min={0}
+            max={5}
+            step={0.1}
+            onChange={(value) => setMemoryBankWeight('keyword', value ?? 1)}
+          />
+        </div>
+        <div className={styles.weightItem}>
+          <span className={styles.weightLabel}>{t('memoryBankTagWeight')}</span>
+          <ParamControl
+            label={t('memoryBankTagWeight')}
+            value={settings.memoryBankTagWeight}
+            min={0}
+            max={5}
+            step={0.1}
+            onChange={(value) => setMemoryBankWeight('tag', value ?? 0.5)}
+          />
+        </div>
+        <div className={styles.weightItem}>
+          <span className={styles.weightLabel}>{t('memoryBankVectorWeight')}</span>
+          <ParamControl
+            label={t('memoryBankVectorWeight')}
+            value={settings.memoryBankVectorWeight}
+            min={0}
+            max={5}
+            step={0.1}
+            onChange={(value) => setMemoryBankWeight('vector', value ?? 0.8)}
+          />
+        </div>
+        <div className={styles.weightItem}>
+          <span className={styles.weightLabel}>{t('memoryBankEdgeWeight')}</span>
+          <ParamControl
+            label={t('memoryBankEdgeWeight')}
+            value={settings.memoryBankEdgeWeight}
+            min={0}
+            max={5}
+            step={0.1}
+            onChange={(value) => setMemoryBankWeight('edge', value ?? 0.4)}
+          />
+        </div>
       </div>
 
       <div className={styles.addCard}>

@@ -24,6 +24,19 @@ export type SessionIndexEntry = {
   updated_at: Iso8601Utc
 }
 
+/**
+ * 本地扩展字段（issue #21）：压缩摘要随会话一起导出，跨设备恢复后长对话仍走摘要。
+ * up_to_message_id 指向本文件 messages 的数字 id；官方客户端会忽略未知字段，读取端缺失或非法时按未压缩处理。
+ */
+export type ArchivedCompression = {
+  summary: string
+  up_to_message_id: number
+  rounds: number
+  saved_tokens?: number | null
+  transcript_tokens?: number | null
+  at: number
+}
+
 /** chat_sessions/{session_id}.json */
 export type SessionFile = {
   id: string
@@ -35,6 +48,8 @@ export type SessionFile = {
   updated_at: Iso8601Utc
   /** 消息树，分支靠 parent_id */
   messages: ChatMessage[]
+  /** 本地扩展：压缩摘要，可缺省 */
+  compression?: ArchivedCompression
 }
 
 export type ChatRole = 'USER' | 'ASSISTANT'

@@ -15,12 +15,16 @@
 
 .range {
   width: 150px;
+  /* 空间不足时先压缩滑块而不是换行，避免窄屏下与数字框错位重叠 */
+  flex: 0 1 auto;
+  min-width: 88px;
   accent-color: var(--dsw-alias-button-primary-fill);
   cursor: pointer;
 }
 
 .number {
   box-sizing: border-box;
+  flex: 0 0 76px;
   width: 76px;
   padding: 5px 8px;
   border: 1px solid var(--dsw-alias-border-l3);

@@ -33,6 +33,7 @@ import {
   clearHistory,
   exportHistory,
   importHistory,
+  mergeHistory,
   type ImportProgress,
 } from '../../services/chat/backup.js'
 import { useIsMobile } from '../../app/viewport.js'
@@ -420,7 +421,8 @@ const SettingsContent = () => {
   }, [effectiveSection])
   // 切换分组不丢失正在输入的 API Key 与导入状态
   const apiKeyEditor = useApiKeyEditor()
-  const historyImport = useHistoryImport()
+  const historyImport = useHistoryImport('replace')
+  const historyMerge = useHistoryImport('merge')
   const historyDelete = useHistoryDelete()
   const unarchivedCount = useChatStore((state) =>
     state.sessions.reduce((count, session) => (session.archived ? count : count + 1), 0)
@@ -551,7 +553,8 @@ const SettingsContent = () => {
               ) : null}
               <ApiKeyGuide />
               <ApiKeyStorageSetting />
-              <ImportHistory historyImport={historyImport} disabled={historyBusy} />
+              <ImportHistory mode="merge" historyImport={historyMerge} disabled={historyBusy} />
+              <ImportHistory mode="replace" historyImport={historyImport} disabled={historyBusy} />
               <ExportHistory disabled={historyBusy} />
               <BackupSnapshotSection disabled={historyBusy} />
               <input
@@ -666,7 +669,8 @@ const SettingsContent = () => {
     closeSettings()
   }
   const replacingHistory = useChatStore((state) => state.importingHistory)
-  const historyBusy = historyImport.busy || historyDelete.busy || replacingHistory
+  const historyBusy =
+    historyImport.busy || historyMerge.busy || historyDelete.busy || replacingHistory
   return (
     <>
       <Modal
@@ -731,7 +735,8 @@ const SettingsContent = () => {
           )}
         </div>
       </Modal>
-      {historyImport.file ? <ImportConfirm historyImport={historyImport} /> : null}
+      {historyMerge.file ? <ImportConfirm mode="merge" historyImport={historyMerge} /> : null}
+      {historyImport.file ? <ImportConfirm mode="replace" historyImport={historyImport} /> : null}
       {historyDelete.opened ? <DeleteAllConfirm historyDelete={historyDelete} /> : null}
       {archiveAllOpen ? (
         <ArchiveAllConfirm
@@ -1757,6 +1762,10 @@ const TelemetrySettings = () => {
 const ChangelogSetting = () => {
   const t = useTranslate()
   const groups: { title: TranslationKey; items: TranslationKey[] }[] = [
+    {
+      title: 'changelogV2757Title',
+      items: ['changelogV2757Issue21', 'changelogV2757Viewer', 'changelogV2757Merge', 'changelogV2757TgPersist', 'changelogV2757Ui'],
+    },
     {
       title: 'changelogV2756Title',
       items: ['changelogV2756Snapshot', 'changelogV2756TgShare', 'changelogV2756Tma', 'changelogV2756Vm'],
@@ -3852,16 +3861,19 @@ const AttachmentsSetting = () => {
   )
 }
 
-/** 覆盖导入的二次确认，叠在设置弹窗上 */
+/** 导入二次确认，叠在设置弹窗上；merge 强调不删旧档，replace 强调清空替换 */
 const ImportConfirm = ({
+  mode,
   historyImport,
 }: {
+  mode: 'merge' | 'replace'
   historyImport: ReturnType<typeof useHistoryImport>
 }) => {
   const t = useTranslate()
+  const isMerge = mode === 'merge'
   return (
     <Modal
-      title={t('historyImportConfirmTitle')}
+      title={t(isMerge ? 'historyMergeImportConfirmTitle' : 'historyImportConfirmTitle')}
       className={styles.importConfirm}
       onClose={historyImport.cancel}
       footer={
@@ -3869,13 +3881,19 @@ const ImportConfirm = ({
           <Button variant="outlined" size="m" autoFocus onClick={historyImport.cancel}>
             {t('cancel')}
           </Button>
-          <Button variant="dangerOutlined" size="m" onClick={() => void historyImport.confirm()}>
-            {t('historyImportConfirm')}
+          <Button
+            variant={isMerge ? 'primary' : 'dangerOutlined'}
+            size="m"
+            onClick={() => void historyImport.confirm()}
+          >
+            {t(isMerge ? 'historyMergeImportConfirm' : 'historyImportConfirm')}
           </Button>
         </>
       }
     >
-      <div className={styles.importConfirmText}>{t('historyImportConfirmDescription')}</div>
+      <div className={styles.importConfirmText}>
+        {t(isMerge ? 'historyMergeImportConfirmDescription' : 'historyImportConfirmDescription')}
+      </div>
     </Modal>
   )
 }
@@ -3974,8 +3992,8 @@ const SettingCell = ({
   )
 }
 
-/** 选文件后先提示覆盖；确认后才检查文件并执行导入，任何错误都提示导入失败。 */
-const useHistoryImport = () => {
+/** 选文件后先提示；确认后才检查文件并执行导入。merge 只追加更新绝不删旧档，replace 全量覆盖。 */
+const useHistoryImport = (mode: 'merge' | 'replace') => {
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState<Status>(null)
@@ -3993,8 +4011,23 @@ const useHistoryImport = () => {
     setStatus(null)
     setProgress({ done: 0, total: 0 })
     try {
-      const count = await importHistory(file, setProgress)
-      setStatus({ key: count === 1 ? 'historyImportedOne' : 'historyImported', params: { count } })
+      let successStatus: Status
+      if (mode === 'merge') {
+        const result = await mergeHistory(file, setProgress)
+        successStatus = {
+          key: 'historyMerged',
+          params: {
+            added: result.added,
+            updated: result.updated,
+            kept: result.kept,
+            total: result.total,
+          },
+        }
+      } else {
+        const count = await importHistory(file, setProgress)
+        successStatus = { key: count === 1 ? 'historyImportedOne' : 'historyImported', params: { count } }
+      }
+      setStatus(successStatus)
     } catch {
       setStatus({ key: 'historyImportFailed', error: true })
     } finally {
@@ -4007,17 +4040,20 @@ const useHistoryImport = () => {
   return { file, busy, status, progress, select: setFile, cancel: () => setFile(null), confirm }
 }
 
-/** 导入 = 覆盖：用选中文件替换本地全部会话与附件。 */
+/** 历史导入入口：merge 仅追加与更新且绝不删旧档；replace 为全量覆盖替换。 */
 const ImportHistory = ({
+  mode,
   historyImport,
   disabled,
 }: {
+  mode: 'merge' | 'replace'
   historyImport: ReturnType<typeof useHistoryImport>
   disabled: boolean
 }) => {
   const t = useTranslate()
   const inputRef = useRef<HTMLInputElement>(null)
   const { busy, progress } = historyImport
+  const isMerge = mode === 'merge'
   const percent =
     progress && progress.total > 0
       ? Math.min(100, Math.round((progress.done / progress.total) * 100))
@@ -4030,8 +4066,10 @@ const ImportHistory = ({
   return (
     <>
       <SettingCell
-        label={t('historyImport')}
-        description={t('historyImportDescription')}
+        label={t(isMerge ? 'historyMergeImport' : 'historyImport')}
+        description={t(
+          isMerge ? 'historyMergeImportDescription' : 'historyImportDescription'
+        )}
         status={status}
         action={
           <>
@@ -4043,7 +4081,9 @@ const ImportHistory = ({
               onClick={() => inputRef.current?.click()}
             >
               <IconUploadOutline14 />
-              {t('upload')}
+              {busy
+                ? t('historyImportingButton')
+                : t(isMerge ? 'historyMergeImportButton' : 'upload')}
             </Button>
             <input
               ref={inputRef}
@@ -4170,8 +4210,9 @@ const BackupSnapshotSection = ({ disabled }: { disabled: boolean }) => {
         </div>
         <div className={styles.connectorActions} data-snapshot-actions>
           <Button
-            size="s"
+            size="m"
             variant="outlined"
+            className={styles.cellButton}
             disabled={disabled || busy !== ''}
             onClick={() => void onExport()}
           >
@@ -4179,8 +4220,9 @@ const BackupSnapshotSection = ({ disabled }: { disabled: boolean }) => {
             {busy === 'export' ? t('snapshotExportBusy') : t('snapshotExportButton')}
           </Button>
           <Button
-            size="s"
+            size="m"
             variant={confirmImport ? 'dangerOutlined' : 'outlined'}
+            className={styles.cellButton}
             disabled={disabled || busy !== ''}
             onClick={() => {
               if (!confirmImport) {

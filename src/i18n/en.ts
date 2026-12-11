@@ -725,6 +725,9 @@ export const en = {
   workspacePersistRequest: 'Request persistent storage',
   workspacePersistGrantedToast: 'Persistent storage granted',
   workspacePersistDeniedToast: 'The browser did not grant persistent storage; try again later',
+  workspacePersistTgState: 'Telegram\'s built-in browser cannot grant persistence (container limitation)',
+  workspacePersistTgDenied:
+    'Telegram\'s built-in browser cannot grant persistent storage; this is a WebView limitation, retrying will not help. Your data still works but may be evicted under storage pressure - export full snapshots regularly',
   workspaceStorageUsage: '{usage} used / {quota} quota',
   workspaceStorageRefresh: 'Refresh',
   workspacePersistError: 'Storage write failed: {message}',
@@ -1340,6 +1343,16 @@ export const en = {
     'The uploaded chat history will replace all your current chats. Import anyway?',
   historyImportDescription:
     'Importing chat history replaces all local chats and attachments. Supports ZIP files exported from DeepSeek.',
+  historyMergeImport: 'Append & merge imported chats (keep old)',
+  historyMergeImportDescription:
+    'Incrementally merges chats and images from an exported ZIP without deleting anything; for matching chat IDs the version with more messages or a newer update wins.',
+  historyMergeImportButton: 'Merge',
+  historyMergeImportConfirm: 'Merge',
+  historyMergeImportConfirmTitle: 'Append & merge imported chats?',
+  historyMergeImportConfirmDescription:
+    'No existing local chats or attachments are deleted. New chats from the ZIP are added, and chats with a matching ID are updated only when the imported copy is more complete or newer.',
+  historyMerged: 'Merge done: {added} added, {updated} updated, {kept} kept as-is ({total} total)',
+  historyImportingButton: 'Importing…',
   historyImportedOne: 'Imported 1 chat',
   historyImported: 'Imported {count} chats',
   historyImportInProgress: 'Importing… {percent}%',
@@ -2077,6 +2090,18 @@ export const en = {
   tgShareEncrypted: 'Create encrypted link',
   tgShareLinkCopied: 'Encrypted link copied \u2014 paste it into any chat; only people who open the link can decrypt it',
   tgShareTooLong: 'Content too long for an encrypted link; use "Export full snapshot" instead',
+  viewerClose: 'Close',
+  viewerSave: 'Save',
+  viewerCrop: 'Crop',
+  viewerRotate: 'Rotate',
+  viewerSend: 'Send',
+  viewerCancel: 'Cancel',
+  viewerCropConfirm: 'Crop',
+  viewerSaveFailed: 'Could not export the image - please retry',
+  viewerAddedToDraft: 'Edited image added to the input box',
+  viewerUploadTimeout: 'Image upload timed out; retry sending from the input box',
+  viewerUploadFailed: 'Image upload failed; retry sending from the input box',
+  viewerSendBlocked: 'Cannot send right now - the image stays in the input box',
   tgShareEncryptedBusy: 'Encrypting…',
   tgDecryptTitle: 'Encrypted share',
   tgDecryptLoading: 'Fetching ciphertext and decrypting…',
@@ -3142,6 +3167,17 @@ export const en = {
     'NanoVM gains a PyBot toolchain: a pure-Python rule-based chatbot (~640k lines, no weights). After installing the bundled snapshot, pybot -i chats continuously, while pybot -p and piped input answer one-shot; the interactive session supports /reset and /exit, with ~6–8 s startup and 2–5 s per turn',
   // —— Tavern mode (SillyTavern port, 2.7.45) ——
   changelogV2752Title: 'v2.7.52 · 2026-12',
+  changelogV2757Title: 'v2.7.57 \u00b7 2026-12',
+  changelogV2757Issue21:
+    'Fixes issue #21 (ApofisDark): full snapshots and history ZIPs now carry **compressed summaries** - the "Compressed N earlier rounds" text, cutoff message, round count and saved tokens ride along in a local extension field of each session JSON, so long compressed chats keep using the summary after a cross-device restore instead of falling back to full history. The exporter maps the cutoff message to its archive id; the reader treats missing or malformed structures as uncompressed (official exports and older archives import unchanged, and the field can never break an import). errors.ts dropped its constructor parameter property so node\'s strip-only loader can run the pipeline. New backup-compression suite: 4 tests (write-out, omission, ghost-message drop, full round-trip, malformed drops only the summary).',
+  changelogV2757Viewer:
+    'Images you send now open in a **fullscreen viewer** mirroring the official client: save at the top right, crop / rotate / send along the bottom. Cropping supports four corner handles, moving the whole box and rule-of-thirds guides; rotation steps by 90 degrees; both are composited on an offscreen canvas so saved and sent files are the edited result (JPEG originals re-encoded as JPEG, everything else PNG). Sending targets the current conversation: with an empty composer the edited image uploads and sends itself, otherwise it lands in the draft for you to decide, and timeouts, upload failures or a busy stream each get a clear toast without losing the image. SVGs keep their original link behavior. E2E 11/11 (rotation matrix, drag-resize, download filename, sent message contains the image).',
+  changelogV2757Merge:
+    'Ported DeepChat\'s **append & merge import (keep old chats)**: a new entry above "Import chat history" in Data merges chats and images from an exported ZIP incrementally - nothing existing is ever deleted; for a matching chat ID the copy with more messages wins (ties broken by update time), archive-absent local fields (pin, archive, role bindings, per-chat system prompt, title source, beta mode) are inherited from the current record, and attachment originals are only added, never overwritten. Small batched transactions keep huge backups off mobile WebView OOM and leave old archives intact even if the process dies mid-way, with a live progress bar and an "X added / Y updated / Z kept" summary. E2E 12/12 (tri-state counts, pinned/roleId inheritance, fewer-messages-never-overwrite).',
+  changelogV2757TgPersist:
+    'Telegram Mini App persistent-storage fix: "Request persistent storage" no longer falsely says "try again later" inside the container - WebView persist() must be granted by the host app and Telegram never implements that callback, so it always returns false and retrying is pointless. The flow now re-checks persisted() before deciding, shows the honest container message (WebView limitation, data still usable, eviction possible under pressure, export full snapshots regularly) and a "container limitation" status line, while ordinary browsers keep the original path. +1 unit test (three-branch decision) + E2E 5/5.',
+  changelogV2757Ui:
+    'Four interface fixes and polish: (1) the memory page\'s four retrieval-weight sliders no longer overlap or run off-screen on mobile - each row now puts the label on its own line with slider and number sharing the next, and the slider shrinks instead of bursting narrow columns, re-verified at 320/360/390; (2) snapshot export/import buttons match the official upload/download style (size=m + cellButton, icon hidden on mobile); (3) the composer\'s "Snippets" chip gains a book icon and moves right after Chain of Thought on the second row - icon plus text form the visible layer while a transparent native select covers the chip for clicking and accessibility; (4) the issue #21 archive pipeline is now directly loadable by node tests.',
   changelogV2756Title: 'v2.7.56 · 2026-12',
   changelogV2756TgShare:
     'One-click encrypted sharing via Telegram shareMessage (WebApp v8.0 / Bot API 8.0): inside the Mini App every answer gains a lock button that AES-256-GCM encrypts the text (random 256-bit key, IV prepended), POSTs it to the bot worker /share into a vault (optional ShareVault Durable Object binding with 24h TTL; falls back to isolate memory), the worker prepares an inline message through savePreparedInlineMessage containing only a notice plus a "decrypt" web_app button (no plaintext, no ciphertext in the text), and the client calls WebApp.shareMessage(preparedId) to open the native forward sheet into any chat. The key travels only in the button URL\'s #fragment (Privnote-style): fragments never leave the device, so chat previews, forward cards and third-party readers never see plaintext; honest boundary: the full web_app URL lives in message metadata, so this is not end-to-end against Telegram itself — a passphrase mode (key fully off-link) is left for later. Recipients land on the ?tgdec=1&ref=…#k=… deep link, which short-circuits the whole app into a standalone decrypt card (fetch ciphertext by ref from /open, decrypt locally, copy / open the app) and works outside Telegram too, with distinct expired/no-key error states. The worker gained /share, /open and the ShareVault DO; 5 unit tests (GCM round-trip, wrong-key rejection, link parsing, full worker chain asserting the message text carries no ciphertext, DO expiry 410) + E2E 11/11 (real SSE answer → button → intercepted /share verified ciphertext and 43-char key → shareMessage got the prepared id → toast; genuine webcrypto ciphertext restored via deep link, main UI short-circuited, both error branches).',

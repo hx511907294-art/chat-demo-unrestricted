@@ -1,0 +1,211 @@
+/* 全屏图片查看器：查看 / 裁剪 / 旋转 / 保存 / 发送，仿官方客户端交互 */
+.root {
+  position: fixed;
+  inset: 0;
+  z-index: 1800;
+  background: rgba(0, 0, 0, 0.92);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.topBar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px;
+}
+
+.stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+}
+
+/* 尺寸 = 旋转后的显示框；图片绝对居中再旋转，保证裁剪坐标与显示一致 */
+.frame {
+  position: relative;
+}
+
+.image {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-origin: center center;
+  display: block;
+  max-width: none;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.cropRect {
+  position: absolute;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  cursor: move;
+}
+
+.gridLineV,
+.gridLineH {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.45);
+  pointer-events: none;
+}
+
+.gridLineV {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+
+.gridLineH {
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+
+.handle {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  touch-action: none;
+}
+
+.handle::after {
+  content: '';
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-color: #fff;
+  border-style: solid;
+}
+
+.handleNw {
+  left: -14px;
+  top: -14px;
+  cursor: nwse-resize;
+}
+
+.handleNw::after {
+  left: 4px;
+  top: 4px;
+  border-width: 2px 0 0 2px;
+}
+
+.handleNe {
+  right: -14px;
+  top: -14px;
+  cursor: nesw-resize;
+}
+
+.handleNe::after {
+  right: 4px;
+  top: 4px;
+  border-width: 2px 2px 0 0;
+}
+
+.handleSw {
+  left: -14px;
+  bottom: -14px;
+  cursor: nesw-resize;
+}
+
+.handleSw::after {
+  left: 4px;
+  bottom: 4px;
+  border-width: 0 0 2px 2px;
+}
+
+.handleSe {
+  right: -14px;
+  bottom: -14px;
+  cursor: nwse-resize;
+}
+
+.handleSe::after {
+  right: 4px;
+  bottom: 4px;
+  border-width: 0 2px 2px 0;
+}
+
+.bottomBar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+  padding: 10px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+}
+
+.toolButton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: none;
+  color: #fff;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+
+.toolButton:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.toolButton svg {
+  width: 22px;
+  height: 22px;
+}
+
+.textButton {
+  background: rgba(255, 255, 255, 0.14);
+  border: none;
+  color: #fff;
+  font-size: 15px;
+  padding: 10px 26px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.textButtonPrimary {
+  background: #fff;
+  color: #17181c;
+}
+
+.textButton:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.iconButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  cursor: pointer;
+}
+
+.iconButton svg {
+  width: 18px;
+  height: 18px;
+}

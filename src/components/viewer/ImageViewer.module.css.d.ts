@@ -1,0 +1,22 @@
+declare const styles: {
+  readonly "root": string;
+  readonly "topBar": string;
+  readonly "stage": string;
+  readonly "frame": string;
+  readonly "image": string;
+  readonly "overlay": string;
+  readonly "cropRect": string;
+  readonly "gridLineV": string;
+  readonly "gridLineH": string;
+  readonly "handle": string;
+  readonly "handleNw": string;
+  readonly "handleNe": string;
+  readonly "handleSw": string;
+  readonly "handleSe": string;
+  readonly "bottomBar": string;
+  readonly "toolButton": string;
+  readonly "textButton": string;
+  readonly "textButtonPrimary": string;
+  readonly "iconButton": string;
+};
+export = styles;

@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.7.56-6d5efc?style=flat-square">
+  <img src="https://img.shields.io/badge/version-2.7.57-6d5efc?style=flat-square">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-2f9e44?style=flat-square">
   <img src="https://img.shields.io/badge/backend-0-1976d2?style=flat-square">
   <a href="https://chat-unrestricted.fur0.com/"><img src="https://img.shields.io/badge/🌐_在线版-PWA-7c4dff?style=flat-square"></a>
@@ -91,7 +91,7 @@ KS_PASS=<keystore口令> ./构建APK.sh   # 签名 Android APK
 ```
 
 不想动手就用 [在线版](https://chat-unrestricted.fur0.com/)：贴一个 DeepSeek API Key，开聊。
-预构建 APK：[Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) 里的 `deepseek-unrestricted-2.7.56.apk`（115.4 MiB，versionCode 326，SHA-256 `44939b8f18e0431127c4ab41d147ac846735dd45c9f20d986b640c14a75e228e`，详见 [android/README.md](android/README.md)）。
+预构建 APK：[Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) 里的 `deepseek-unrestricted-2.7.57.apk`（115.4 MiB，versionCode 327，SHA-256 `b9c8af0e4edc90684739e6afb09d3256e2f6cdfdb627cc01629ba0930a8caee1`，详见 [android/README.md](android/README.md)）。
 
 ## 📚 文档
 
@@ -99,6 +99,7 @@ KS_PASS=<keystore口令> ./构建APK.sh   # 签名 Android APK
 
 ## 最近版本
 
+- **2.7.57** 快照携带压缩摘要（issue #21）· 图片全屏查看器（裁剪/旋转/发送）· DeepChat 式追加合并导入 —— [§3.112](docs/zh/03-changes.md#3112-快照携带压缩摘要图片查看器与-deepchat-追加合并导入2757)
 - **2.7.56** Telegram 小程序全量适配（去 Worker 化：自包含加密链接、纯下载快照）· 全量快照导出/导入 · 虚拟机页移动端修复 —— [§3.108–§3.111](docs/zh/03-changes.md)
 - **2.7.55** issue #18/#19 反馈落地 · Grok 连接器接入（表头 `grok: <密钥>`）· 输入栏单行收拢 —— [§3.104–§3.105](docs/zh/03-changes.md)
 - **2.7.54** Gemini 一等公民 · MCP 公共中继 B3（根路径 OAuth，11 件工具）· 提示词片段 —— [§3.100–§3.103](docs/zh/03-changes.md)

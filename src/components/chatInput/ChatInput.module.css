@@ -266,10 +266,22 @@
   display: none;
 }
 
-/* issue #19：提示词片段下拉——套用 .toggle 外观，去掉原生 select 箭头 */
-.snippetSelect {
+/* issue #19：提示词片段芯片——图标 + 文案展示，原生 select 透明铺满整颗保持可点 */
+.snippetChip {
+  position: relative;
+}
+
+.snippetNative {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
   appearance: none;
   -webkit-appearance: none;
+  border: none;
+  background: transparent;
 }
 
 .toggle {

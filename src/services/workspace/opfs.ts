@@ -172,3 +172,33 @@ export const requestPersistentStorage = async (): Promise<boolean> => {
     return false
   }
 }
+
+/** 复核真实授权状态：个别引擎 persist() 返回 false 但状态其实已持久化 */
+export const isPersistedStorage = async (): Promise<boolean> => {
+  if (isNativeApp()) {
+    return true
+  }
+  try {
+    return (await navigator.storage?.persisted?.()) ?? false
+  } catch {
+    return false
+  }
+}
+
+export type PersistOutcome = 'granted' | 'denied' | 'container-unsupported'
+
+/**
+ * 申请结果的纯函数判定层（可单测）：以真实状态优先；
+ * Telegram Mini App 里 persist() 恒为 false 是 WebView 宿主未实现授权回调的容器限制，
+ * 重试无效，必须与「浏览器暂时拒绝」区分开，避免「可稍后重试」的误导。
+ */
+export const interpretPersistOutcome = (
+  granted: boolean,
+  persisted: boolean,
+  inTelegram: boolean
+): PersistOutcome => {
+  if (granted || persisted) {
+    return 'granted'
+  }
+  return inTelegram ? 'container-unsupported' : 'denied'
+}

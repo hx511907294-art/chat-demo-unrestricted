@@ -7,6 +7,7 @@ import { IconPhotoErrorFill20, IconRefreshOutline16 } from '../base/icons.js'
 import { Tooltip } from '../base/Tooltip.js'
 import { FileCard } from '../files/FileCard.js'
 import { useFileView } from '../files/useFileView.js'
+import { ImageViewer } from '../viewer/ImageViewer.js'
 import styles from './MessageFile.module.css'
 
 /** 历史或失效附件的补传状态：只在还没有 serverId 时显示 */
@@ -23,19 +24,24 @@ const useUploadState = (file: FileAttachment) =>
  * 消息里的附件：
  * - 图片：纯图片显示 120×120 缩略图，与文件混排时为 64×64；上传中显示 loading 蒙层，
  *   上传失败显示品牌色描边 + 中心重试图标（可重试）或 photo-error 图标（不可重试）。
+ *   光栅图片点开进入全屏查看器（裁剪 / 旋转 / 保存 / 发送到当前对话），SVG 仍走链接。
  * - 文件：显示文件卡片。
  */
 export const MessageFile = ({
   file,
   onRetry,
+  sessionId,
 }: {
   file: FileAttachment
   /** 本条消息补传失败且可重试时提供 */
   onRetry: (() => void) | null
+  /** 图片查看器「发送」落点的会话 */
+  sessionId: string
 }) => {
   const t = useTranslate()
   const { image, url, link } = useFileView(file.id, file.name)
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  const [viewerOpen, setViewerOpen] = useState(false)
   const upload = useUploadState(file)
   const uploading = upload?.status === 'uploading'
   const failed = upload?.status === 'error'
@@ -112,7 +118,30 @@ export const MessageFile = ({
       )
     }
 
-    // 正常态：链接到原件（图片新窗口、SVG 下载，避免脚本执行）
+    // 正常态：光栅图片点开全屏查看器；SVG 保持链接（矢量图无法裁剪导出）
+    const openViewer = image && !/\.svg$/i.test(file.name) && url ? () => setViewerOpen(true) : null
+    if (openViewer) {
+      return (
+        <>
+          <button
+            type="button"
+            className={clsx(styles.image, styles.imageThumb)}
+            title={file.name}
+            onClick={openViewer}
+          >
+            {preview}
+          </button>
+          {viewerOpen && url ? (
+            <ImageViewer
+              src={url}
+              name={file.name}
+              sessionId={sessionId}
+              onClose={() => setViewerOpen(false)}
+            />
+          ) : null}
+        </>
+      )
+    }
     return link ? (
       <a className={clsx(styles.image, styles.imageThumb)} {...link} title={file.name}>
         {preview}

@@ -1,12 +1,13 @@
 import { formatDate } from '../../utils/format.js'
 import * as db from './db.js'
-import { replaceHistory, useChatStore } from './store.js'
+import { mergeHistory as storeMergeHistory, replaceHistory, useChatStore } from './store.js'
+import type { MergeHistoryResult } from './store.js'
 import type { Session } from './types.js'
 
 export { BackupError } from './history/errors.js'
 import type { ImportProgress } from './history/importArchive.js'
 
-export type { ImportProgress }
+export type { ImportProgress, MergeHistoryResult }
 
 // 导入、导出与全部删除串行处理，避免读取归档时数据被清空或两个替换事务交错。
 let backupQueue: Promise<unknown> = Promise.resolve()
@@ -55,6 +56,21 @@ export const importHistory = (
     const { checkArchiveFormat, importArchive } = await import('./history/importArchive.js')
     await checkArchiveFormat(file)
     return replaceHistory(() => importArchive(file, onProgress))
+  })
+
+/**
+ * 追加合并导入（移植自 DeepChat）：校验 ZIP 并写入暂存后增量合入本地，
+ * 绝不删除任何现有会话与附件；同 ID 对话保留消息更全或更新的版本。
+ * 进度语义与覆盖导入一致，返回新增 / 更新 / 保留计数供界面反馈。
+ */
+export const mergeHistory = (
+  file: File,
+  onProgress?: (progress: ImportProgress) => void
+): Promise<MergeHistoryResult> =>
+  enqueueBackup(async () => {
+    const { checkArchiveFormat, importArchive } = await import('./history/importArchive.js')
+    await checkArchiveFormat(file)
+    return storeMergeHistory(() => importArchive(file, onProgress))
   })
 
 /** 确认删除后调用：以空历史原子替换全部本地会话与附件，保留 API Key 和其他设置。 */

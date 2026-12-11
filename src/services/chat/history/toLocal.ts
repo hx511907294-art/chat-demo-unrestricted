@@ -280,6 +280,26 @@ export const toLocalSession = (file: SessionFile): LocalSession => {
     updatedAt: time(file.updated_at),
     ...buildTree(file),
   }
+  // 本地扩展（issue #21）：还原压缩摘要。消息 id 在还原时直接沿用归档数字 id 的字符串形式；
+  // 摘要为空或截止消息不在树里（异常数据）时按未压缩处理，不影响会话本体导入。
+  const archived = file.compression
+  if (archived && archived.summary !== '') {
+    const upToMessageId = String(archived.up_to_message_id)
+    if (session.messages.some((message) => message.id === upToMessageId)) {
+      session.compression = {
+        summary: archived.summary,
+        upToMessageId,
+        rounds: archived.rounds,
+        ...(archived.saved_tokens === undefined || archived.saved_tokens === null
+          ? {}
+          : { savedTokens: archived.saved_tokens }),
+        ...(archived.transcript_tokens === undefined || archived.transcript_tokens === null
+          ? {}
+          : { transcriptTokens: archived.transcript_tokens }),
+        at: archived.at,
+      }
+    }
+  }
   const images = new Map<string, string>()
   for (const message of file.messages) {
     for (const item of message.fragments) {

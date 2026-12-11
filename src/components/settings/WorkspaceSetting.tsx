@@ -21,12 +21,15 @@ import {
 } from '../../services/workspace/store.js'
 import { exportWorkspaceZip, readWorkspaceZip } from '../../services/workspace/archive.js'
 import {
+  interpretPersistOutcome,
   isNativeApp,
+  isPersistedStorage,
   opfsSupported,
   readStorageStatus,
   requestPersistentStorage,
   type StorageStatus,
 } from '../../services/workspace/opfs.js'
+import { isTelegramApp } from '../../services/telegram/sdk.js'
 import { Button } from '../base/Button.js'
 import { Modal } from '../base/Modal.js'
 import { Switch } from '../base/Switch.js'
@@ -287,7 +290,10 @@ export const WorkspaceSetting = () => {
                   : storage.persisted
                     ? // APK 里数据由 Android 管理，和浏览器的持久化授权不是一回事
                       t(isNativeApp() ? 'workspacePersistNative' : 'workspacePersistGranted')
-                    : t('workspacePersistNotGranted')}
+                    : // Telegram 容器里未获授权是 WebView 限制，不是站点问题，直说避免误导
+                      isTelegramApp()
+                      ? t('workspacePersistTgState')
+                      : t('workspacePersistNotGranted')}
             </span>
             {storage?.usage !== null && storage?.usage !== undefined ? (
               <span>
@@ -314,17 +320,28 @@ export const WorkspaceSetting = () => {
                 disabled={storageBusy || !storage?.supported || storage?.persisted}
                 onClick={() => {
                   setStorageBusy(true)
-                  void requestPersistentStorage()
-                    .then(async (granted) => {
+                  void (async () => {
+                    try {
+                      const granted = await requestPersistentStorage()
+                      // persist() 返回 false 也可能是「已持久化但引擎不再重复确认」，复核真实状态
+                      const persisted = granted ? true : await isPersistedStorage()
                       await refreshStorage()
-                      showToast({
-                        key: granted
-                          ? 'workspacePersistGrantedToast'
-                          : 'workspacePersistDeniedToast',
-                        type: granted ? undefined : 'error',
-                      })
-                    })
-                    .finally(() => setStorageBusy(false))
+                      const outcome = interpretPersistOutcome(
+                        granted,
+                        persisted,
+                        isTelegramApp()
+                      )
+                      showToast(
+                        outcome === 'granted'
+                          ? { key: 'workspacePersistGrantedToast' }
+                          : outcome === 'container-unsupported'
+                            ? { key: 'workspacePersistTgDenied', type: 'error' }
+                            : { key: 'workspacePersistDeniedToast', type: 'error' }
+                      )
+                    } finally {
+                      setStorageBusy(false)
+                    }
+                  })()
                 }}
               >
                 {t('workspacePersistRequest')}

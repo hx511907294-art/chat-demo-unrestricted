@@ -889,10 +889,10 @@ const waitForIdle = (sessionId?: string) =>
   })
 
 /**
- * 替换历史对话：先写入暂存，成功后原子替换旧记录；写入为空即删除全部会话与附件。
- * 期间停止生成并禁止修改会话；失败时清除暂存，保留原有记录。
+ * 历史导入类操作的互斥外壳：置 importingHistory、停流 / 压缩 / 标题 / 工具确认、
+ * 等在途写入收敛；收尾恢复标志并重载活动会话。失败时原记录不受影响。
  */
-export const replaceHistory = async (write: () => Promise<void>): Promise<number> => {
+const runExclusiveHistoryOp = async <T>(work: () => Promise<T>): Promise<T> => {
   if (get().importingHistory) {
     throw new Error('History replacement is already in progress')
   }
@@ -906,12 +906,32 @@ export const replaceHistory = async (write: () => Promise<void>): Promise<number
     // 全局拆除：所有会话的流都被 abort，等待中的工具确认一并按拒绝结算，
     // 避免 runAgentToolCall 卡在确认上让下面的 waitForIdle 永远等不完。
     cancelAllToolApprovals()
-    // 已开始的单条删除先同步到内存，避免本次替换失败后列表残留已被删除的记录。
+    // 已开始的单条删除先同步到内存，避免本次操作失败后列表残留已被删除的记录。
     await Promise.all(deletionTasks)
     historyEpoch += 1
     initTask = undefined
     sessionLoads.clear()
     await waitForIdle()
+    return await work()
+  } finally {
+    set({ importingHistory: false })
+    retrySaveSessions()
+    const { activeId, ready } = get()
+    // 操作失败时恢复被取消的详情读取，原有记录继续可用。
+    if (activeId !== null) {
+      void ensureSessionLoaded(activeId)
+    } else if (!ready) {
+      void initChat()
+    }
+  }
+}
+
+/**
+ * 替换历史对话：先写入暂存，成功后原子替换旧记录；写入为空即删除全部会话与附件。
+ * 期间停止生成并禁止修改会话；失败时清除暂存，保留原有记录。
+ */
+export const replaceHistory = (write: () => Promise<void>): Promise<number> =>
+  runExclusiveHistoryOp(async () => {
     await db.clearStaging()
     let summaries: SessionSummary[]
     try {
@@ -935,18 +955,57 @@ export const replaceHistory = async (write: () => Promise<void>): Promise<number
       activeId: null,
     })
     return summaries.length
-  } finally {
-    set({ importingHistory: false })
-    retrySaveSessions()
-    const { activeId, ready } = get()
-    // 替换失败时恢复被取消的详情读取，原有记录继续可用。
-    if (activeId !== null) {
-      void ensureSessionLoaded(activeId)
-    } else if (!ready) {
-      void initChat()
-    }
-  }
+  })
+
+export type MergeHistoryResult = {
+  total: number
+  added: number
+  updated: number
+  kept: number
+  filesAdded: number
 }
+
+/**
+ * 追加合并历史对话（移植自 DeepChat）：绝不删除本地已有对话和旧存档；
+ * 先写入暂存校验，再分小批增量合入正式库（同 ID 保留消息更全或更新的版本）。
+ * 被更新的会话只失效其缓存，其余会话与输入草稿原样保留。
+ */
+export const mergeHistory = (write: () => Promise<void>): Promise<MergeHistoryResult> =>
+  runExclusiveHistoryOp(async () => {
+    await db.clearStaging()
+    try {
+      await write()
+    } catch (error) {
+      await db.clearStaging().catch(db.reportStorageError('clear failed history merge'))
+      throw error
+    }
+    const result = await db.mergeStaging()
+    const updatedSet = new Set(result.updatedIds)
+    for (const id of updatedSet) {
+      sessionAccess.delete(id)
+      unsavedSessions.delete(id)
+      pendingFiles.delete(id)
+    }
+    const prune = <T>(record: Record<string, T>): Record<string, T> =>
+      updatedSet.size > 0
+        ? Object.fromEntries(Object.entries(record).filter(([id]) => !updatedSet.has(id)))
+        : record
+    set((state) => ({
+      ready: true,
+      initError: false,
+      sessions: sortSessions(result.summaries),
+      sessionCache: prune(state.sessionCache),
+      sessionLoadErrors: prune(state.sessionLoadErrors),
+      sessionSaveErrors: prune(state.sessionSaveErrors),
+    }))
+    return {
+      total: result.summaries.length,
+      added: result.added,
+      updated: result.updated,
+      kept: result.kept,
+      filesAdded: result.filesAdded,
+    }
+  })
 
 /**
  * 新建会话。`systemPrompt` 只作用于接下来创建的这个会话，

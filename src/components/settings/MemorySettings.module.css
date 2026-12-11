@@ -266,6 +266,20 @@
   padding: 4px 0 10px;
 }
 
+/* 每个权重一行「标签 + 滑块 + 数值」；窄屏改单列，杜绝固定宽度滑块撑破列宽互相重叠 */
+.weightItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.weightLabel {
+  flex: none;
+  font-size: 13px;
+  color: var(--dsw-alias-label-secondary);
+}
+
 .addCard {
   display: flex;
   flex-direction: column;
@@ -497,6 +511,19 @@
 
   .fieldGrid {
     grid-template-columns: 1fr;
+  }
+
+  .weights {
+    grid-template-columns: 1fr;
+  }
+
+  /* 窄屏标签独占一行，滑块 + 数字整行放下，杜绝换行错位 */
+  .weightItem {
+    flex-wrap: wrap;
+  }
+
+  .weightLabel {
+    width: 100%;
   }
 
   .item {
