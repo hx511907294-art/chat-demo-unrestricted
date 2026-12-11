@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./brand.png" alt="带锁图标里，天才只是门槛" width="50%" hspace="8"><img src="./brand_2.jpg" alt="宇宙最强对抗路神作" width="50%" hspace="8">
+  <img src="./brand.png" alt="带锁图标里，天才只是门槛" width="40%" hspace="8"><img src="./brand_2.jpg" alt="宇宙最强对抗路神作" width="40%" hspace="8">
 </p>
 
 <h1 align="center">DeepSeek Unrestricted</h1>
