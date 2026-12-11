@@ -115,6 +115,7 @@ KS_PASS=<keystore口令> ./构建APK.sh   # 签名 Android APK
 
 **Linux DO 社区**（<https://linux.do/>）的交流、反馈与测试支持 · 上游 chat-demo · SillyTavern · CheerpX/WebVM · Unkernel · 所有提 issue 的各位——#18 #19 #20 的反馈都变成了功能 🐱
 
+<!-- star-history:start -->
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/star-history/star-history-dark.svg" />
@@ -122,5 +123,6 @@ KS_PASS=<keystore口令> ./构建APK.sh   # 签名 Android APK
   <img alt="Star History Chart" src="assets/star-history/star-history-light.svg" width="640" />
 </picture>
 </p>
+<!-- star-history:end -->
 
 <p align="center"><a href="https://github.com/deepseek-ai/deepseek-harness"><img src="https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white" alt="powered by dsh"></a></p>

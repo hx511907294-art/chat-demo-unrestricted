@@ -37,30 +37,42 @@ jobs:
         shell: bash
         run: |
           python3 - <<'PY'
+          import re
           from pathlib import Path
 
-          block = """<picture>
+          # 与 README 设计保持一致：居中容器 + width，重复运行零 diff（幂等）
+          block = """<p align="center">
+          <picture>
             <source media="(prefers-color-scheme: dark)" srcset="assets/star-history/star-history-dark.svg" />
             <source media="(prefers-color-scheme: light)" srcset="assets/star-history/star-history-light.svg" />
-            <img alt="Star History Chart" src="assets/star-history/star-history-light.svg" />
-          </picture>"""
+            <img alt="Star History Chart" src="assets/star-history/star-history-light.svg" width="640" />
+          </picture>
+          </p>"""
+
+          start = "<!-- star-history:start -->"
+          end = "<!-- star-history:end -->"
 
           for filename in ("README.md", "README.zh-CN.md"):
               path = Path(filename)
               content = path.read_text(encoding="utf-8")
 
-              start = "<!-- star-history:start -->"
-              end = "<!-- star-history:end -->"
+              if start in content and end in content:
+                  before, remainder = content.split(start, 1)
+                  _, after = remainder.split(end, 1)
+                  updated = before + start + "\n" + block + "\n" + end + after
+              else:
+                  # 自愈：标记被重构误删时，按 star-history 图片块原位回补标记
+                  match = re.search(
+                      r'(?:<p align="center">\s*)?<picture>.*?star-history.*?</picture>(?:\s*</p>)?',
+                      content,
+                      re.S,
+                  )
+                  if not match:
+                      raise RuntimeError(f"No star-history markers or block found in {filename}")
+                  updated = content[: match.start()] + start + "\n" + block + "\n" + end + content[match.end() :]
+                  print(f"Re-added markers in {filename}")
 
-              if start not in content or end not in content:
-                  raise RuntimeError(f"Missing markers in {filename}")
-
-              before, remainder = content.split(start, 1)
-              _, after = remainder.split(end, 1)
-
-              updated = before + start + "\n" + block + "\n" + end + after
               path.write_text(updated, encoding="utf-8")
-
               print(f"Updated {filename}")
           PY
 
