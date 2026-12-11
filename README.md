@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./brand.png" alt="Behind the lock icon, genius is just the entry bar" width="22%" hspace="8"><img src="./brand_2.jpg" alt="The ultimate open-model showdown" width="22%" hspace="8">
+  <img src="./brand.png" alt="Behind the lock icon, genius is just the entry bar" width="50%" hspace="8"><img src="./brand_2.jpg" alt="The ultimate open-model showdown" width="50%" hspace="8">
 </p>
 
 <h1 align="center">DeepSeek Unrestricted</h1>
