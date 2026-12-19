@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.7.69-6d5efc?style=flat-square">
+  <img src="https://img.shields.io/badge/version-2.7.70-6d5efc?style=flat-square">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-2f9e44?style=flat-square">
   <img src="https://img.shields.io/badge/backend-0-1976d2?style=flat-square">
   <a href="https://chat-unrestricted.fur0.com/"><img src="https://img.shields.io/badge/🌐_在线版-PWA-7c4dff?style=flat-square"></a>
@@ -91,7 +91,7 @@ KS_PASS=<keystore口令> ./构建APK.sh   # 签名 Android APK
 ```
 
 不想动手就用 [在线版](https://chat-unrestricted.fur0.com/)：贴一个 DeepSeek API Key，开聊。
-预构建 APK：[Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) 里的 `deepseek-unrestricted-2.7.69.apk`（122.6 MiB，versionCode 339，SHA-256 `074bf4762766d972f08b31f9901528ebb2a368e156ba7437110cec29535f46d4`，详见 [android/README.md](android/README.md)）。
+预构建 APK：[Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) 里的 `deepseek-unrestricted-2.7.70.apk`（123.1 MiB，versionCode 340，SHA-256 `a6b273e04eee3016337922ac4b3ec462a08bfa87183cea5342ca467b199b96aa`，详见 [android/README.md](android/README.md)）。
 
 ## 📚 文档
 
@@ -99,6 +99,7 @@ KS_PASS=<keystore口令> ./构建APK.sh   # 签名 Android APK
 
 ## 最近版本
 
+- **2.7.70** 压缩摘要形成编辑回环（改完草稿直接「按草稿重新生成」，手改不被静默覆盖）；PTC / 创造模式费用前置（菜单成本行 + 切换 toast + 工具卡片计费说明）；记忆面板把工作区变成知识库——PDF（懒加载 pdf.js 抽文本）/ Markdown / 整个代码目录一键入库并自动增量索引；会话可导出为单个自包含 HTML，离线双击即看 — [§3.129](docs/zh/03-changes.md#3129-摘要回环--费用前置--知识库摄取--自包含-html-导出-2770)
 - **2.7.69** 反馈修复：手机端自定义模型「确定」键移到 API Key 输入框正下方；第三方自定义模型解禁智能搜索（客户端工具走四种协议代执行，V4 Pro 仍禁服务端）；APK 通话开摄像头直接弹系统授权；英文服务通道行窄屏不再一字一行；mmskill 教学图转 WebP，安装包 140.0 → 122.6 MiB — [§3.128](docs/zh/03-changes.md#3128-手机端反馈修复确定键--第三方搜索--摄像头权限--英文换行--apk-瘦身-2769)
 - **2.7.68** 移植 DeepChat 服务通道（自定义 ASR / TTS / 生图 / 联网搜索，密钥只存本机）与连续语音通话（呼吸光球浮层、插话打断、摄像头、通话背景提示词），并与酒馆深度耦合——和角色打电话；手机端语义检索命中按钮不再被裁 — [§3.126](docs/zh/03-changes.md#3126-服务通道自定义-tts--asr--生图--联网搜索-2768)
 - **2.7.67** 世界书与角色卡正式联动（会话侧可附加、还能不选卡直接开聊过剧情），本地语义记忆 + RAG 深度耦合记忆双库（模型与用户都能检索工作区 / 历史 / 记忆，命中一键回生成，全程本地），首屏包体按需加载 9.48MB→8.56MB + 懒加载统一动画 + 酒馆横幅三合一 — [§3.123](docs/zh/03-changes.md#3123-世界书与角色卡正式联动-2767)

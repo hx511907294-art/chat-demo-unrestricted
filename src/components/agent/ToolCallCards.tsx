@@ -180,11 +180,18 @@ const ToolCallCard = ({ call }: { call: ChatToolCall }) => {
 
 /** 一条回复里的全部工具调用；没有调用时返回 null */
 export const ToolCallCards = ({ calls }: { calls: ChatToolCall[] | undefined }) => {
+  const t = useTranslate()
   if (!calls || calls.length === 0) {
     return null
   }
   return (
     <div className={clsx(styles.list)} aria-label="tool calls">
+      {/* 费用前置（2.7.70）：多轮往返时说明每轮都是完整请求计费 */}
+      {calls.length >= 2 ? (
+        <div className={styles.costNote} data-tool-cost-note>
+          {t('toolRoundsCostNote', { count: calls.length })}
+        </div>
+      ) : null}
       {calls.map((call) => (
         <ToolCallCard key={call.id} call={call} />
       ))}

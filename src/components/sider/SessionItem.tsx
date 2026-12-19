@@ -6,6 +6,7 @@ import {
   IconArchiveOutline16,
   IconBranchOutline16,
   IconCheckOutline16,
+  IconDownloadOutline16,
   IconEditOutline16,
   IconEllipsisOutline16,
   IconPinOutline16,
@@ -20,6 +21,9 @@ import {
   setSessionPinned,
   setSessionArchived,
 } from '../../services/chat/store.js'
+import { loadSession } from '../../services/chat/db.js'
+import { sessionToHtml } from '../../services/export/htmlExport.js'
+import { saveFileViaTelegram } from '../../services/telegram/actions.js'
 import type { SessionSummary } from '../../services/chat/types.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
@@ -212,6 +216,35 @@ export const SessionItem = memo(function SessionItem({
                   selectSession(session.id)
                   requestShareSelect(session.id)
                   closeMobileSider()
+                },
+              },
+              {
+                // 自包含 HTML 导出（2.7.70）：纯静态归档，离线可看，与加密分享互补
+                key: 'exportHtml',
+                label: t('exportHtmlEntry'),
+                icon: <IconDownloadOutline16 />,
+                onSelect: () => {
+                  void (async () => {
+                    const full = await loadSession(session.id)
+                    if (!full || full.messages.length === 0) {
+                      showToast({ key: 'exportHtmlEmpty' })
+                      return
+                    }
+                    try {
+                      const { name, blob } = await sessionToHtml(full)
+                      saveFileViaTelegram(blob, name, () => {
+                        const url = URL.createObjectURL(blob)
+                        const link = document.createElement('a')
+                        link.href = url
+                        link.download = name
+                        link.click()
+                        setTimeout(() => URL.revokeObjectURL(url), 10_000)
+                      })
+                      showToast({ key: 'exportHtmlDone' })
+                    } catch {
+                      showToast({ key: 'exportHtmlFailed' })
+                    }
+                  })()
                 },
               },
               {

@@ -5,6 +5,12 @@ declare module '*.module.css' {
 
 declare module '*.css' {}
 
+/** rspack ?url：返回资源的最终 URL（pdf.js worker 懒加载用） */
+declare module '*?url' {
+  const url: string
+  export default url
+}
+
 /** Markdown 文档按原文内联为字符串，见 rspack.config.ts 的 asset/source 规则 */
 declare module '*.md' {
   const source: string

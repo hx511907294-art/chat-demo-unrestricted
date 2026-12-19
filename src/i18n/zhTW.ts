@@ -46,6 +46,10 @@ export const zhTW: Record<keyof typeof zh, string> = {
   searchDateSameYear: '{month} 月 {day} 日',
   searchDateFull: '{year} 年 {month} 月 {day} 日',
   shareEntry: '分享',
+  exportHtmlEntry: '匯出 HTML',
+  exportHtmlDone: '已匯出為自包含 HTML，可離線開啟',
+  exportHtmlFailed: 'HTML 匯出失敗，請重試',
+  exportHtmlEmpty: '該會話沒有可匯出的訊息',
   shareSelectingTitle: '選擇對話',
   shareSelectAll: '全選',
   shareSelectMessage: '選擇這組對話',
@@ -1045,6 +1049,13 @@ export const zhTW: Record<keyof typeof zh, string> = {
   ragBrowserChunks: '{count} 塊',
   ragExplorerHint:
     '檢索範圍含工作區檔案、歷史對話與記憶雙庫；每條命中可一鍵存為長期記憶或產生網狀節點，新記憶會自動進入下一次檢索',
+  ragIngestFiles: '上傳檔案入庫',
+  ragIngestFolder: '上傳資料夾入庫',
+  ragIngestBusy: '正在攝取 {done}/{total}…',
+  ragIngestDone: '已入庫 {saved} 份文件（跳過 {skipped}），索引已自動更新',
+  ragIngestNone: '沒有可入庫的文字文件（跳過 {skipped} 個：二進位、掃描版 PDF 或空檔）',
+  ragIngestFailed: '攝取失敗：{reason}',
+  ragIngestNeedWorkspace: '知識庫底座是虛擬工作區：請先在 設定 → 工作區 啟用',
   memoryGraphTitle: '關係圖',
   memoryGraphHint: '點選節點檢視內容；最多繪製 80 個節點。',
   memoryGraphShowing: '顯示 {shown} / {total} 個節點',
@@ -1803,6 +1814,7 @@ export const zhTW: Record<keyof typeof zh, string> = {
   compressSummarySaved: '已儲存摘要',
   compressSummaryEmpty: '摘要不能為空',
   compressSummaryRegenerate: '重新壓縮',
+  compressSummaryRegenDraft: '按草稿重新生成',
   compressNotSummary: '模型返回的是對話續寫而不是摘要，已拒絕儲存。請重試或手動編輯摘要。',
 
   settingsParseltongue: '輸入擾動',
@@ -2697,6 +2709,9 @@ export const zhTW: Record<keyof typeof zh, string> = {
   chatModeCreatorHint:
     '在 PTC 之上允許模型在虛擬機裡裝執行時、寫新的命令列工具，虛擬機寫操作不再逐次確認',
   chatModeChanged: '已切換到「{mode}」',
+  chatModeCostNote: '⚠ 單則訊息最多 {rounds} 輪工具往返，每輪按完整請求計費',
+  chatModeCostToast: '已切到「{mode}」：單則訊息最多 {rounds} 輪工具往返，每輪都是一次完整請求計費，用量可能遠高於普通對話（明細見統計頁）',
+  toolRoundsCostNote: '本輪 {count} 次工具往返 · 每次按完整請求計費',
   chatModeOffBrowser: '瀏覽器工具主開關已關閉',
   chatModeOffWorkspace: '工作區開關已關閉',
   chatModeOffNanoVM: 'NanoVM / WebVM 或「允許模型呼叫」已關閉',
@@ -3280,6 +3295,15 @@ export const zhTW: Record<keyof typeof zh, string> = {
   changelogV2761Title: 'v2.7.61 · 2026-12',
   changelogV2761Import:
     '設定 → 資料管理 → 匯入歷史對話（覆蓋匯入與追加合併）的確認框新增「匯入選項」：① 編輯過提問或重新生成過回答的對話，可選擇匯入全部分支（預設，匯入後可切換查看各版本）或只匯入目前顯示的分支；② 可只匯入最近更新的若干個對話，留空表示全部，未匯入的對話數會在結果中註明；③ 可限制單個對話最多保留的訊息數，留空表示不限制，超出時保留最近的訊息並從一條完整的提問開始。分支開關預設開啟（匯入全部分支），另外兩項預設留空；不改動時匯入結果與之前一致。',
+  changelogV2770Title: 'v2.7.70 · 2026-12',
+  changelogV2770Loop:
+    '壓縮摘要編輯迴環：摘要面板編輯態新增「按草稿重新生成」——手改的草稿不必先儲存，直接作為「上一版摘要」交給模型做增量重摘要，模型在你改寫的基礎上繼續合併後續輪次，形成 編輯 → 回爐 → 再編輯 的閉環；重新生成按鈕同時明示已儲存摘要會作為上一版參與（不丟手寫內容）。',
+  changelogV2770Cost:
+    '工具往返費用前置：PTC / 創造模式的選單項現在直接寫著「單則訊息最多 16/24 輪工具往返，每輪按完整請求計費」，切到這兩個模式的提示條也換成帶輪次上限的成本版；回覆裡的工具卡片在 ≥2 次往返時顯示計費說明行。讓「意外產生高額呼叫」在點開模式的那一刻就被看見，而不是帳單出來後。',
+  changelogV2770Kb:
+    '工作區知識庫攝取：設定 → 記憶 → 語意檢索面板新增「上傳檔案入庫 / 上傳資料夾入庫」——PDF 走延遲載入的 pdf.js 抽取文字落成 uploads/ 下的 .pdf.md 邊車（掃描版無文字層會明確跳過），Markdown / 程式碼 / 文字依瀏覽器資料夾上傳的相對路徑原樣落 uploads/ 保留結構；落盤即觸發增量重建（簽名機制只嵌入新增文件），入庫後 semantic_search 與檢索面板立刻可查。pdf.js 只在真正上傳 PDF 時才進記憶體，首幀零成本。',
+  changelogV2770Html:
+    '聊天記錄匯出自包含 HTML：側欄會話選單新增「匯出 HTML」——單檔、零外連、雙擊即開，斷網換裝置都能看，與加密分享互補。正文複用應用自己的 markdown 管線（GFM 表格/刪除線/數學），思考過程與工具往返摺疊進 details，圖片附件內聯 dataURL（>4MB 降級佔位），頁面內嵌關鍵字過濾（命中高亮）、一鍵展開/收起、深淺色跟隨系統；所有文字跳脫、連結只放行 http/https/mailto。',
   changelogV2769Title: 'v2.7.69 · 2026-12',
   changelogV2769MobileUx:
     '手機端回饋修復三連：① 設定 → 資料管理的自訂模型「確定」鍵不再藏在頁面最底部——整行確定鍵移到 API Key 輸入框正下方（實測距輸入框 16px），鍵盤彈起也能一眼看到；介面網址與模型 ID 兩行本就帶行內確定，另支援回车儲存。② 英語介面下模型頁「服務通道」標題不再被模式選擇器壓成一字一行的直排——窄螢幕（<768px）標題與描述獨佔一行、選擇器落第二行，零橫向溢出。③ APK 語音通話開啟攝影機改為直接彈系統授權：殼層此前只放行麥克風、視訊請求一律靜默拒絕（所以才提示你去瀏覽器設定裡弄），現在麥克風與攝影機統一申請、按實際授予逐項放行，CAMERA 權限已入清單。',

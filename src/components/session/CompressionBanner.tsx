@@ -57,13 +57,13 @@ export const CompressionBanner = ({ session }: { session: Session }) => {
     }
   }
 
-  const regenerate = () => {
+  const regenerate = (draftPrevious?: string) => {
     if (!apiKey) {
       showToast({ key: 'compressNeedApiKey' })
       return
     }
     setBusy(true)
-    void compressSession(session, apiKey, locale)
+    void compressSession(session, apiKey, locale, undefined, draftPrevious)
       .then((outcome) => {
         if (outcome.ok) {
           setSessionCompression(session.id, outcome.compression)
@@ -140,6 +140,16 @@ export const CompressionBanner = ({ session }: { session: Session }) => {
                 <Button size="s" variant="outlined" onClick={() => setEditing(false)}>
                   {t('compressSummaryCancel')}
                 </Button>
+                {/* 编辑回环（2.7.70）：草稿不必先保存，直接作为上一版摘要重新生成 */}
+                <Button
+                  size="s"
+                  variant="outlined"
+                  disabled={busy || draft.trim() === ''}
+                  onClick={() => regenerate(draft)}
+                  data-compression-regen-draft
+                >
+                  {busy ? t('compressRunning') : t('compressSummaryRegenDraft')}
+                </Button>
               </>
             ) : (
               <>
@@ -164,7 +174,7 @@ export const CompressionBanner = ({ session }: { session: Session }) => {
                 >
                   {t('compressSummaryCopy')}
                 </Button>
-                <Button size="s" variant="outlined" disabled={busy} onClick={regenerate}>
+                <Button size="s" variant="outlined" disabled={busy} onClick={() => regenerate()}>
                   {busy ? t('compressRunning') : t('compressSummaryRegenerate')}
                 </Button>
               </>

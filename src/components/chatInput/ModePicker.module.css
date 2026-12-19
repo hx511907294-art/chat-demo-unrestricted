@@ -169,6 +169,14 @@
   overflow-wrap: anywhere;
 }
 
+/* 费用前置提示：暖色小字，与灰字说明区分开 */
+.optionCost {
+  color: var(--dsw-static-amber-600);
+  font-size: 10.5px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+
 @media not all and (min-width: 768px) {
   .panel {
     width: 320px;

@@ -102,6 +102,15 @@ export const ModePicker = ({
   const choose = (item: ChatMode) => {
     setChatMode(item)
     setOpen(false)
+    // 费用前置（2.7.70）：PTC / 创造的工具轮次多，切换瞬间就用一条带成本的
+    // 提示替代普通切换 toast，不等用户被账单教育
+    if (item === 'ptc' || item === 'creator') {
+      showToast({
+        key: 'chatModeCostToast',
+        params: { mode: t(MODE_LABEL[item]), rounds: modePolicy(item).maxRounds },
+      })
+      return
+    }
     showToast({ key: 'chatModeChanged', params: { mode: t(MODE_LABEL[item]) } })
   }
 
@@ -171,6 +180,12 @@ export const ModePicker = ({
                             {t('chatModeOffHint', {
                               items: off.join(locale === 'en-US' ? ', ' : '、'),
                             })}
+                          </span>
+                        ) : null}
+                        {/* 费用前置：轮次上限在选中前就写在菜单项里 */}
+                        {!disabled && (item === 'ptc' || item === 'creator') ? (
+                          <span className={styles.optionCost} data-mode-cost>
+                            {t('chatModeCostNote', { rounds: modePolicy(item).maxRounds })}
                           </span>
                         ) : null}
                       </span>

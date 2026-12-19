@@ -44,6 +44,10 @@ export const zh = {
   searchDateSameYear: '{month} 月 {day} 日',
   searchDateFull: '{year} 年 {month} 月 {day} 日',
   shareEntry: '分享',
+  exportHtmlEntry: '导出 HTML',
+  exportHtmlDone: '已导出为自包含 HTML，可直接离线打开',
+  exportHtmlFailed: 'HTML 导出失败，请重试',
+  exportHtmlEmpty: '该会话没有可导出的消息',
   shareSelectingTitle: '选择对话',
   shareSelectAll: '全选',
   shareSelectMessage: '选择这组对话',
@@ -1043,6 +1047,13 @@ export const zh = {
   ragBrowserChunks: '{count} 块',
   ragExplorerHint:
     '检索范围含工作区文件、历史聊天与记忆双库；每条命中可一键存为长期记忆或生成网状节点，新记忆会自动进入下一次检索',
+  ragIngestFiles: '上传文件入库',
+  ragIngestFolder: '上传文件夹入库',
+  ragIngestBusy: '正在摄取 {done}/{total}…',
+  ragIngestDone: '已入库 {saved} 篇文档（跳过 {skipped}），索引已自动更新',
+  ragIngestNone: '没有可入库的文本文档（跳过 {skipped} 个：二进制、扫描版 PDF 或空文件）',
+  ragIngestFailed: '摄取失败：{reason}',
+  ragIngestNeedWorkspace: '知识库底座是虚拟工作区：请先在 设置 → 工作区 启用',
   memoryGraphTitle: '关系图',
   memoryGraphHint: '点击节点查看内容；最多绘制 80 个节点。',
   memoryGraphShowing: '显示 {shown} / {total} 个节点',
@@ -1801,6 +1812,7 @@ export const zh = {
   compressSummarySaved: '已保存摘要',
   compressSummaryEmpty: '摘要不能为空',
   compressSummaryRegenerate: '重新压缩',
+  compressSummaryRegenDraft: '按草稿重新生成',
   compressNotSummary: '模型返回的是对话续写而不是摘要，已拒绝保存。请重试或手动编辑摘要。',
 
   settingsParseltongue: '输入扰动',
@@ -2695,6 +2707,9 @@ export const zh = {
   chatModeCreatorHint:
     '在 PTC 之上允许模型在虚拟机里装运行时、写新的命令行工具，虚拟机写操作不再逐次确认',
   chatModeChanged: '已切换到「{mode}」',
+  chatModeCostNote: '⚠ 单条消息最多 {rounds} 轮工具往返，每轮按完整请求计费',
+  chatModeCostToast: '已切到「{mode}」：单条消息最多 {rounds} 轮工具往返，每轮都是一次完整请求计费，用量可能远高于普通对话（明细见统计页）',
+  toolRoundsCostNote: '本轮 {count} 次工具往返 · 每次按完整请求计费',
   chatModeOffBrowser: '浏览器工具主开关已关闭',
   chatModeOffWorkspace: '工作区开关已关闭',
   chatModeOffNanoVM: 'NanoVM / WebVM 或「允许模型调用」已关闭',
@@ -3278,6 +3293,15 @@ export const zh = {
   changelogV2761Title: 'v2.7.61 · 2026-12',
   changelogV2761Import:
     '设置 → 数据管理 → 导入历史对话（覆盖导入与追加合并）的确认框新增「导入选项」：① 编辑过提问或重新生成过回答的对话，可选择导入全部分支（默认，导入后可切换查看各版本）或只导入当前显示的分支；② 可只导入最近更新的若干个对话，留空表示全部，未导入的对话数会在结果中注明；③ 可限制单个对话最多保留的消息数，留空表示不限制，超出时保留最近的消息并从一条完整的提问开始。分支开关默认开启（导入全部分支），另外两项默认留空；不改动时导入结果与之前一致。',
+  changelogV2770Title: 'v2.7.70 · 2026-12',
+  changelogV2770Loop:
+    '压缩摘要编辑回环：摘要面板编辑态新增「按草稿重新生成」——手改的草稿不必先保存，直接作为「上一版摘要」交给模型做增量重摘要，模型在你改写的基础上继续合并后续轮次，形成 编辑 → 回炉 → 再编辑 的闭环；重新生成按钮同时明示已保存摘要会作为上一版参与（不丢手写内容）。',
+  changelogV2770Cost:
+    '工具往返费用前置：PTC / 创造模式的菜单项现在直接写着「单条消息最多 16/24 轮工具往返，每轮按完整请求计费」，切到这两个模式的提示条也换成带轮次上限的成本版；回复里的工具卡片在 ≥2 次往返时显示计费说明行。让「意外产生高额调用」在点开模式的那一刻就被看见，而不是账单出来后。',
+  changelogV2770Kb:
+    '工作区知识库摄取：设置 → 记忆 → 语义检索面板新增「上传文件入库 / 上传文件夹入库」——PDF 走懒加载的 pdf.js 抽取文本落成 uploads/ 下的 .pdf.md 边车（扫描件无文本层会明确跳过），Markdown / 代码 / 文本按浏览器目录上传的相对路径原样落 uploads/ 保留结构；落盘即触发增量重建（签名机制只嵌入新增文档），入库后 semantic_search 与检索面板立刻可查。pdf.js 只在真正上传 PDF 时才进内存，首屏零成本。',
+  changelogV2770Html:
+    '聊天记录导出自包含 HTML：侧栏会话菜单新增「导出 HTML」——单文件、零外链、双击即开，断网换设备都能看，与加密分享链接互补。正文复用应用自己的 markdown 管线（GFM 表格/删除线/数学），思考过程与工具往返折叠进 details，图片附件内联 dataURL（>4MB 降级占位），页面内嵌关键词过滤（命中高亮）、一键展开/收起、深浅色跟随系统；所有文本转义、链接只放行 http/https/mailto。',
   changelogV2769Title: 'v2.7.69 · 2026-12',
   changelogV2769MobileUx:
     '手机端反馈修复三连：① 设置 → 数据管理的自定义模型「确定」键不再藏在页面最底部——整行确定键移到 API Key 输入框正下方（实测距输入框 16px），键盘弹起也能一眼看到；接口地址与模型 ID 两行本就带行内确定，另支持回车保存。② 英语界面下模型页「服务通道」标题不再被模式选择器压成一字一行的竖排——窄屏（<768px）标题与描述独占一行、选择器落第二行，零横向溢出。③ APK 语音通话打开摄像头改为直接弹系统授权：壳层此前只放行麦克风、视频请求一律静默拒绝（所以才提示你去浏览器设置里搞），现在麦克风与摄像头统一申请、按实际授予逐项放行，CAMERA 权限已入清单。',

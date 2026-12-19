@@ -163,7 +163,10 @@ export const compressSession = async (
   session: Session,
   apiKey: string,
   locale: Locale,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  /** 编辑回环（2.7.70）：手动编辑的草稿作为「上一版摘要」参与增量重摘要，
+   *  不传则沿用已保存的 session.compression.summary */
+  previousSummary?: string
 ): Promise<CompressOutcome> => {
   if (!apiKey) {
     return { ok: false, reason: 'noKey' }
@@ -194,7 +197,10 @@ export const compressSession = async (
   try {
     throwIfAborted(signal)
     signal?.addEventListener('abort', onAbort, { once: true })
-    const previous = session.compression?.summary
+    const previous =
+      previousSummary && previousSummary.trim() !== ''
+        ? previousSummary.trim()
+        : session.compression?.summary
     let summary = await summarize(
       apiKey,
       transcript.text,

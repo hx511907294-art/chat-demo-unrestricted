@@ -2274,6 +2274,16 @@ Android: `deepseek-unrestricted-2.7.62.apk` · versionCode 332 · 115.6 MiB · S
 - **APK 瘦身**：mmskill 教学图 46 张 PNG 转 WebP q90（UI 截图视觉无损），22.5MB→5.0MB，安装包 146,831,117→128,550,715 字节（140.0→122.6 MiB）。catalog 的 `file`/`bytes` 同步重写，`renderNcvaOverFigure` 输出改 webp 保证 NCVA 导出包文件名与内容一致；无图回退分支仍产 PNG。剩余大头是 Unkernel 的 Debian 磁盘镜像（74MB，EROFS 已内压、deflate 无空间），做成按需下载需要 `LocalServer` 远端回源改造，列入后续。
 - **验证**：`tests/custom-search-unlock.test.mjs` 10 项（通道就绪判定、工具定义无 `type` 字段防 providerStream 误判、resolve 门控、确定键位置、`RESOURCE_VIDEO_CAPTURE`/`CAMERA`/`MEDIA_REQUEST`、Manifest、connectorRow CSS、无残留 PNG 且 bytes=磁盘实际）；Playwright 三场景实测（英文窄屏几何断言、确定键 gap、搜索按钮有/无通道两态）；lint 566 文件 0 错 / tsc 0 / 1205 测试全绿 / build ✓。
 
+## 3.129 摘要回环 / 费用前置 / 知识库摄取 / 自包含 HTML 导出 (2.7.70)
+
+- **摘要编辑回环**：`compressSession` 新增第 5 参 `previousSummary`——非空草稿优先于已存摘要作为「上一版」参与增量重摘要；`CompressionBanner` 编辑态加「按草稿重新生成」按钮（空草稿禁用），形成 编辑 → 回炉 → 再编辑 闭环，手改内容不再被重新压缩静默覆盖。
+- **工具往返费用前置**：`ModePicker` 的 PTC / 创造菜单项带 `chatModeCostNote` 成本行（轮次上限来自 `modePolicy(item).maxRounds`，暖色 `--dsw-static-amber-600`），切换 toast 对这两个模式改用 `chatModeCostToast`（含模式名与轮次）；`ToolCallCards` 在 ≥2 次往返时于卡片列表顶部显示 `toolRoundsCostNote`。三语新键 ×3。
+- **知识库摄取（RAG 增强）**：新依赖 `pdfjs-dist`（懒加载：`await import('pdfjs-dist')` + worker `?url` 独立 chunk，main.js 零 pdfjs 引用）。`services/rag/pdfText.ts` 按页抽文本（hasEOL 还原换行）；`services/rag/ingest.ts` 把上传文件落进工作区——PDF → `uploads/<名>.pdf.md` 边车（头部记来源与时间，无文本层的扫描件明确跳过并给原因），文本/代码/Markdown 按 `webkitRelativePath` 相对路径落 `uploads/…` 保留目录结构；工作区本就是 `collectDocs` 的 `wsp:` 源，落盘即入库，`saved>0` 时自动 `buildIndex()` 增量重建。`RagExplorer` 加「上传文件入库 / 上传文件夹入库」双按钮 + 进度状态行；工作区未启用先 toast 指路。
+- **自包含 HTML 导出**：新 `services/export/htmlExport.ts`——复用 `toMdAst`（GFM/数学）手写 AST→HTML 序列化器（全文本转义、URL 白名单 http/https/mailto、html 节点原文展示不执行）；用户/助手消息卡片化，思考、注入思维链、服务端工具块、客户端工具往返全进 `<details>`，图片附件内联 dataURL（>4MB 降级文件名占位）；模板内联 CSS（深浅色跟随 `prefers-color-scheme`）+ 约 20 行原生 JS（关键词过滤命中 `<mark>` 高亮、展开/收起全部）。入口在侧栏会话菜单「导出 HTML」（`loadSession` 取全量 → `saveFileViaTelegram` TMA 优先、锚点回退）。与加密分享互补：那条依赖本站托管，这条纯静态离线可看。
+- **验证**：`tests/release-70.test.mjs` 11 项（previousSummary 覆盖、草稿按钮、成本行/toast、≥2 往返说明、markdownToHtml 转义与 URL 白名单与表格、sessionToHtml 自包含与结构、ingest 路径与重建、RagExplorer 挂载、pdfjs 懒加载与 ?url 声明、三语键齐）；Playwright 四场景实测：摘要面板编辑态草稿按钮在场、模式菜单两条成本行 + 成本 toast、会话菜单导出触发下载（验证会话.html，含消息正文与结构标记）、RAG 上传双按钮与目录 input。
+
+Android: `deepseek-unrestricted-2.7.70.apk` · versionCode 340 · 123.1 MiB · SHA-256 `a6b273e04eee3016337922ac4b3ec462a08bfa87183cea5342ca467b199b96aa`
+
 Android: `deepseek-unrestricted-2.7.69.apk` · versionCode 339 · 122.6 MiB · SHA-256 `074bf4762766d972f08b31f9901528ebb2a368e156ba7437110cec29535f46d4`
 
 Android: `deepseek-unrestricted-2.7.68.apk` · versionCode 338 · 122.6 MiB · SHA-256 `7db2cf6d9234fb508c15954409884b1b4b9439db9a0bb2324009d7e2ac6951bd`

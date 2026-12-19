@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.7.69-6d5efc?style=flat-square">
+  <img src="https://img.shields.io/badge/version-2.7.70-6d5efc?style=flat-square">
   <img src="https://img.shields.io/badge/license-AGPL--3.0-2f9e44?style=flat-square">
   <img src="https://img.shields.io/badge/backend-0-1976d2?style=flat-square">
   <a href="https://chat-unrestricted.fur0.com/"><img src="https://img.shields.io/badge/🌐_live-PWA-7c4dff?style=flat-square"></a>
@@ -91,7 +91,7 @@ KS_PASS=<keystore-pass> ./构建APK.sh   # signed Android APK
 ```
 
 Or just use the [live demo](https://chat-unrestricted.fur0.com/): paste a DeepSeek API key and go.
-Prebuilt APK: `deepseek-unrestricted-2.7.69.apk` in [Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) (122.6 MiB, versionCode 339, SHA-256 `074bf4762766d972f08b31f9901528ebb2a368e156ba7437110cec29535f46d4`; see [android/README.md](android/README.md)).
+Prebuilt APK: `deepseek-unrestricted-2.7.70.apk` in [Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) (123.1 MiB, versionCode 340, SHA-256 `a6b273e04eee3016337922ac4b3ec462a08bfa87183cea5342ca467b199b96aa`; see [android/README.md](android/README.md)).
 
 ## Docs
 
@@ -99,6 +99,7 @@ Prebuilt APK: `deepseek-unrestricted-2.7.69.apk` in [Releases](https://github.co
 
 ## Recent releases
 
+- **2.7.70** Compression summaries now loop: edit a draft and “Regenerate from draft” rebuilds on top of your rewrite; PTC/Creator show tool-round costs upfront (menu line + switch toast + card note); the memory panel ingests PDFs (lazy pdf.js), Markdown and whole code folders into the RAG knowledge base via the workspace; sessions export as one self-contained offline HTML — [§3.129](docs/en/03-changes.md#3129-summary-loop--upfront-costs--knowledge-base-ingest--self-contained-html-export-2770)
 - **2.7.69** Feedback fixes: the custom-model confirm button now sits right under the API-key input on mobile, smart search is unlocked for third-party models through the custom web-search channel (client tool across all four protocols; V4 Pro stays server-banned), the APK now actually prompts for camera permission during voice calls, English service-channel rows stop wrapping one character per line on narrow screens, and 46 mmskill figures moved to WebP — APK 140.0 → 122.6 MiB — [§3.128](docs/en/03-changes.md#3128-mobile-feedback-fixes-confirm-button--third-party-search--camera-permission--english-wrapping--apk-slimming-2769)
 - **2.7.68** Ports DeepChat’s service channels (custom ASR / TTS / image generation / web search, keys stay local) and continuous voice calls (breathing-orb overlay, barge-in, camera, call-background prompt), deeply coupled with the tavern — phone-call your character; fixes the clipped memory-action buttons on mobile — [§3.126](docs/en/03-changes.md#3126-service-channels-custom-tts--asr--image-generation--web-search-2768)
 - **2.7.67** World books finally combine with character cards (chat-side attach, or start a story straight from a book with no card), local semantic memory + RAG deeply coupled with both memory stores (model and user search workspace / chats / memories, hits convert back into memories, fully on-device), first-load bundle slimmed 9.48MB → 8.56MB with a unified lazy-load animation and a merged tavern banner — [§3.123](docs/en/03-changes.md#3123-world-books-now-actually-combine-with-character-cards-2767)

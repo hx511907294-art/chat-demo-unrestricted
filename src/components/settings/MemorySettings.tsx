@@ -61,6 +61,7 @@ import {
   useRag,
 } from '../../services/rag/index.js'
 import { listDocuments, searchRag } from '../../services/rag/index.js'
+import { ingestAvailable, ingestFiles } from '../../services/rag/ingest.js'
 import type { RagDocView, RagHit } from '../../services/rag/index.js'
 import {
   disposeEmbedEngine,
@@ -172,6 +173,48 @@ const RagExplorer = () => {
   const [docs, setDocs] = useState<RagDocView[] | null>(null)
   const [docsOpen, setDocsOpen] = useState(false)
   const [expanded, setExpanded] = useState('')
+  // 知识库摄取（2.7.70）
+  const ingestFileRef = useRef<HTMLInputElement>(null)
+  const ingestDirRef = useRef<HTMLInputElement>(null)
+  const [ingesting, setIngesting] = useState(false)
+  const [ingestLabel, setIngestLabel] = useState('')
+  const [ingestDone, setIngestDone] = useState(0)
+  const [ingestTotal, setIngestTotal] = useState(0)
+  const runIngest = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0 || ingesting) {
+      return
+    }
+    if (!ingestAvailable()) {
+      showToast({ key: 'ragIngestNeedWorkspace' })
+      return
+    }
+    setIngesting(true)
+    setIngestLabel('')
+    setIngestDone(0)
+    setIngestTotal(fileList.length)
+    try {
+      const outcome = await ingestFiles([...fileList], (done, total) => {
+        setIngestDone(done)
+        setIngestTotal(total)
+      })
+      setIngestLabel(
+        outcome.saved > 0
+          ? t('ragIngestDone', { saved: outcome.saved, skipped: outcome.skipped })
+          : t('ragIngestNone', { skipped: outcome.skipped })
+      )
+      if (docsOpen) {
+        void listDocuments().then(setDocs)
+      }
+    } catch (error) {
+      setIngestLabel(
+        t('ragIngestFailed', {
+          reason: error instanceof Error ? error.message : String(error),
+        })
+      )
+    } finally {
+      setIngesting(false)
+    }
+  }
   const badge = (row: { kind: string; docId: string }) =>
     row.kind === 'workspace'
       ? t('ragBadgeWorkspace')
@@ -260,6 +303,52 @@ const RagExplorer = () => {
           </Button>
         </div>
         <div className={styles.hint}>{t('ragExplorerHint')}</div>
+        {/* 知识库摄取（2.7.70）：PDF / Markdown / 代码目录 → 工作区 → 自动分块索引 */}
+        <div className={styles.addRow} data-rag-ingest>
+          <input
+            ref={ingestFileRef}
+            type="file"
+            multiple
+            hidden
+            accept=".pdf,.md,.markdown,.txt,.csv,.json,.yaml,.yml,.toml,.ini,.log,.js,.ts,.tsx,.jsx,.py,.java,.c,.h,.cpp,.go,.rs,.sh,.sql,.html,.css"
+            onChange={(event) => {
+              void runIngest(event.target.files)
+              event.target.value = ''
+            }}
+          />
+          <input
+            ref={ingestDirRef}
+            type="file"
+            multiple
+            hidden
+            {...({ webkitdirectory: '', directory: '' } as Record<string, string>)}
+            onChange={(event) => {
+              void runIngest(event.target.files)
+              event.target.value = ''
+            }}
+          />
+          <Button
+            size="s"
+            variant="outlined"
+            disabled={ingesting}
+            onClick={() => ingestFileRef.current?.click()}
+          >
+            {t('ragIngestFiles')}
+          </Button>
+          <Button
+            size="s"
+            variant="outlined"
+            disabled={ingesting}
+            onClick={() => ingestDirRef.current?.click()}
+          >
+            {t('ragIngestFolder')}
+          </Button>
+        </div>
+        {ingesting || ingestLabel !== '' ? (
+          <div className={styles.hint} data-rag-ingest-status>
+            {ingesting ? t('ragIngestBusy', { done: ingestDone, total: ingestTotal }) : ingestLabel}
+          </div>
+        ) : null}
         {searchError !== '' ? <div className={styles.hint}>{searchError}</div> : null}
         {hits !== null ? (
           hits.length === 0 ? (

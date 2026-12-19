@@ -48,6 +48,10 @@ export const en = {
   searchDateSameYear: '{month}/{day}',
   searchDateFull: '{year}/{month}/{day}',
   shareEntry: 'Share',
+  exportHtmlEntry: 'Export HTML',
+  exportHtmlDone: 'Exported as a self-contained HTML file, openable offline',
+  exportHtmlFailed: 'HTML export failed, please retry',
+  exportHtmlEmpty: 'This conversation has no messages to export',
   shareSelectingTitle: 'Select conversation',
   shareSelectAll: 'Select all',
   shareSelectMessage: 'Select this round',
@@ -1136,6 +1140,13 @@ export const en = {
   ragBrowserChunks: '{count} chunks',
   ragExplorerHint:
     'Search covers workspace files, past chats and both memory stores; every hit can become a saved memory or a graph node, and new memories join the next search automatically',
+  ragIngestFiles: 'Upload files',
+  ragIngestFolder: 'Upload folder',
+  ragIngestBusy: 'Ingesting {done}/{total}…',
+  ragIngestDone: '{saved} documents indexed ({skipped} skipped); the index was refreshed automatically',
+  ragIngestNone: 'No ingestible text documents ({skipped} skipped: binary, scanned PDFs or empty)',
+  ragIngestFailed: 'Ingest failed: {reason}',
+  ragIngestNeedWorkspace: 'The knowledge base lives in the virtual workspace — enable it under Settings → Workspace first',
   memoryGraphTitle: 'Relation graph',
   memoryGraphHint: 'Click a node to inspect it; up to 80 nodes are drawn.',
   memoryGraphShowing: 'Showing {shown} / {total} nodes',
@@ -1918,6 +1929,7 @@ export const en = {
   compressSummarySaved: 'Summary saved',
   compressSummaryEmpty: 'The summary cannot be empty',
   compressSummaryRegenerate: 'Regenerate',
+  compressSummaryRegenDraft: 'Regenerate from draft',
   compressNotSummary:
     'The model replied with a continuation instead of a summary, so nothing was saved. Retry or edit the summary manually.',
 
@@ -2868,6 +2880,9 @@ export const en = {
   chatModeCreatorHint:
     'Adds self-installed runtimes and new command-line tools inside NanoVM; WebVM is available too, and VM writes no longer ask each time',
   chatModeChanged: 'Switched to “{mode}”',
+  chatModeCostNote: '⚠ Up to {rounds} tool round-trips per message; each is billed as a full request',
+  chatModeCostToast: 'Switched to “{mode}”: up to {rounds} tool round-trips per message, each billed as a full request — usage can far exceed normal chat (see Stats for details)',
+  toolRoundsCostNote: '{count} tool round-trips this turn · each billed as a full request',
   chatModeOffBrowser: 'the browser-tools master switch is off',
   chatModeOffWorkspace: 'the workspace switch is off',
   chatModeOffNanoVM: 'NanoVM / WebVM or “let the model call the shell” is off',
@@ -3477,6 +3492,15 @@ export const en = {
   changelogV2761Title: 'v2.7.61 · 2026-12',
   changelogV2761Import:
     'The confirm dialog for importing chat history (both replace and merge import, under Settings → Data management) gains an "Import options" section. 1) For chats with edited questions or regenerated answers, choose whether to import all branches (the default; switch between versions after importing) or only the branch currently shown. 2) Import only the most recently updated chats; leave empty for all, and the result states how many were left out. 3) Cap the messages kept per chat; leave empty for no limit. When the cap is exceeded the most recent messages are kept and the chat starts from a complete question. The branch switch is on by default (import all branches) and the other two are empty by default, so an unchanged import behaves as before.',
+  changelogV2770Title: 'v2.7.70 · 2026-12',
+  changelogV2770Loop:
+    'Compression-summary edit loop: the summary panel’s edit mode gains “Regenerate from draft” — an unsaved draft goes straight to the model as the “previous summary” for incremental re-summarization, so the model merges later rounds on top of your own rewrite: edit → regenerate → refine. The existing Regenerate button now also makes clear the saved summary participates as the previous version, so hand-written content is never lost.',
+  changelogV2770Cost:
+    'Tool round-trip costs moved upfront: PTC and Creator menu items now state “up to 16/24 tool round-trips per message, each billed as a full request”, the switch toast for those modes carries the same numbers, and tool cards show a billing note once a turn has ≥2 round-trips — so surprise bills get warned about at the moment the mode is chosen, not after.',
+  changelogV2770Kb:
+    'Workspace knowledge-base ingest: the semantic-search panel (Settings → Memory) gains “Upload files / Upload folder” — PDFs go through lazy-loaded pdf.js into uploads/*.pdf.md sidecar files (scanned PDFs without a text layer are skipped with a clear reason), while Markdown, code and text land under uploads/ keeping the directory structure from the browser’s folder upload; saving triggers an incremental rebuild (only new docs get embedded) and hits show up in semantic_search and the panel immediately. pdf.js never touches first load.',
+  changelogV2770Html:
+    'Self-contained HTML export: the session menu gains “Export HTML” — one file, zero external references, opens with a double click, works offline and on any device, complementing encrypted share links. Bodies render through the app’s own markdown pipeline (GFM tables / strikethrough / math), thinking and tool round-trips collapse into details, image attachments inline as data URLs (over 4MB degrades to a chip), and the page ships with keyword filtering (highlighted hits), expand/collapse-all and system-following dark mode; everything is escaped and only http/https/mailto links pass.',
   changelogV2769Title: 'v2.7.69 · 2026-12',
   changelogV2769MobileUx:
     'Three mobile feedback fixes: ① The “Confirm” button for custom models under Settings → Data no longer hides at the very bottom of the page — the full-width confirm button now sits directly under the API Key input (measured 16px gap), visible even with the keyboard up; the endpoint and model-ID rows already carry inline confirm buttons and save on Enter. ② On the Model page in English, “Service channels” titles no longer get crushed into one-character-per-line vertical text — below 768px the title and description take a full row and the mode selector drops to the next, with zero horizontal overflow. ③ In the APK, turning on the camera during a voice call now raises the system permission dialog directly: the shell previously whitelisted the microphone only and silently denied video requests (hence the “go allow it in browser settings” dead end) — audio and camera are now requested together and granted per what the user actually allowed, with CAMERA declared in the manifest.',
