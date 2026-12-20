@@ -361,6 +361,10 @@ export function simulateWorldInfo(opts: SimOptions): TurnResult[] {
         let text = ''
         for (let i = start; i <= t; i++) {
           const m = messages[i]
+          // scanUserOnly（2.7.72）：窗口内剔除助手消息，与真实回合同一语义
+          if (f.book.scanUserOnly === true && m && m.role !== 'user') {
+            continue
+          }
           if (m && m.content) {
             text += (text ? '\n' : '') + m.content
           }

@@ -238,10 +238,14 @@ function normalizeLoreEntry(value: unknown): LoreEntry | null {
       entry[key] = value
     }
   }
+  // 单选触发（issue #24，2.7.72 修复）：store 保存路径此前丢字段，导致开关「点了没反应」
+  if (item.exclusive === true) {
+    entry.exclusive = true
+  }
   return entry
 }
 
-/** 世界书入参宽松兜底：entries 截到 ENTRIES_PER_BOOK（逐条 normalize，坏条目丢弃）；scanDepth 1–10 默认 2 */
+/** 世界书入参宽松兜底：entries 截到 ENTRIES_PER_BOOK（逐条 normalize，坏条目丢弃）；scanDepth 0–10 默认 2 */
 export function normalizeBookInput(value: unknown): LoreBook | null {
   if (typeof value !== 'object' || value === null) {
     return null
@@ -259,7 +263,9 @@ export function normalizeBookInput(value: unknown): LoreBook | null {
     name,
     entries,
     recursive: item.recursive === true,
-    scanDepth: intOf(item.scanDepth, 2, 1, 10),
+    // 2.7.72：下限放开到 0（只扫本轮提问）——此前钳到 1 让「深度 0」在保存路径失效
+    scanDepth: intOf(item.scanDepth, 2, 0, 10),
+    ...(item.scanUserOnly === true ? { scanUserOnly: true } : {}),
     budgetTokens: intOf(item.budgetTokens, 1024, 0, 200_000),
   }
 }

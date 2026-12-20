@@ -2299,6 +2299,15 @@ Android: `deepseek-unrestricted-2.7.62.apk` · versionCode 332 · 115.6 MiB · S
 - **澄清**：扫描文本自始至终只含历史消息与本轮提问，`persona`/卡描述等静态字段从未进入 `scanText`——issue 猜测的「扫描静态块」实为共享窗口+强制递归的叠加症状；命中键溯源见开发者工具酒馆检查器（`loreHitStats` 逐行匹配键展示）与触发模拟器。
 - **验证**：`tests/release-71.test.mjs` 11 项——matchLore 单选抑制/常量保留/多单选共存/无单选旧行为、递归开关门控 A→B 链、normalizeEntry/Book 键与钳制、ST exclusive 导入导出往返、模拟器深度 0 中性消息零复触发与 exclusive-lost 留痕、tavernTurn 源码断言、双许可链路、编辑器控件。
 
+## 3.132 issue #24 追加修复：store 归一化吞配置 / Unicode 整词 / 只扫用户消息 (2.7.72)
+
+- **保存路径回归**：2.7.71 放开了引擎侧的 exclusive 与深度 0，但酒馆 store（`tavernStore.ts`）另有一套 `normalizeLoreEntry`/`normalizeBookInput` 白名单归一化——exclusive 不在名单里，开关拨上即被保存吞掉；`scanDepth` 仍钳 1–10，输入框 `min={1}` 又挡一层，「深度 0」根本进不去。修复：store 归一化补 exclusive 透传（仅 true 落键）、scanDepth 下限放开到 0、input `min={0}`。三处均有测试从**保存路径**断言（不再只测引擎）。
+- **Unicode 整词边界**：`isBoundary` 此前用「ASCII 字母数字下划线 + CJK」判词字符——西里尔、希腊、带音标拉丁都不算，导致 кот 命中 который、душ 命中 подушка（issue 追加报告，判断完全正确）。改为 `[\p{L}\p{N}_]`（u 标志）判词内字符，CJK 邻接仍算边界的既有中文行为原样保留（回归用例覆盖 café/Кот/爱cat 三类边界）；顺带删除失去引用的 `isAsciiWord`/`isWordChar`。
+- **lore 回环与「只扫用户消息」**：报告人观察到 Depth notes (d1) 反复注入花园/浴室等「最近两条消息没有关键词」的条目——窗口构造本身已修好（3.131 复测 notes=0），真身是 lore 反馈回环：注入的设定让角色在回复里复述关键词，scanDepth≥1 的窗口含最近一条助手消息，于是下一轮被角色自己的回复再触发，永不断电；而报告人想用的两个逃生门（深度 0、单选）恰好被上一条 UI 回归堵死。新增书级 `scanUserOnly`：扫描窗口剔除助手消息，角色说什么都不会触发自己。引擎（`scanTextFor`）、模拟器（扫描循环角色过滤）、编辑器开关（三语文案）、ST 导入导出（`scan_user_only`）四处同步，模拟器与真实回合语义一致的回归用例双向断言（开/关）。
+- **验证**：`tests/release-72.test.mjs` 9 项——кот/который 与 подушка 不误中、独立词与大小写敏感仍对、café 词内、ASCII/CJK 旧行为不回退、store 保存路径 exclusive/0/scanUserOnly 三字段、input min=0 源码断言、planTavernTurn 开/关对照（默认复现回环、开启断开）、模拟器同语义、ST 往返、三语键。
+
+Android: `deepseek-unrestricted-2.7.72.apk` · versionCode 342 · 123.1 MiB · SHA-256 `827d57a87894887cb401c0de0806a1f6608dee4aaa61ca12b04288278a709621`
+
 Android: `deepseek-unrestricted-2.7.71.apk` · versionCode 341 · 123.1 MiB · SHA-256 `c48a5a1d0f578bd726a29c6da928e1d00942c1cf18c4d293cac60223c373485f`
 
 Android: `deepseek-unrestricted-2.7.70.apk` · versionCode 340 · 123.1 MiB · SHA-256 `a6b273e04eee3016337922ac4b3ec462a08bfa87183cea5342ca467b199b96aa`

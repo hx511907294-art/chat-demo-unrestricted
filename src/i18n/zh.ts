@@ -3293,6 +3293,9 @@ export const zh = {
   changelogV2761Title: 'v2.7.61 · 2026-12',
   changelogV2761Import:
     '设置 → 数据管理 → 导入历史对话（覆盖导入与追加合并）的确认框新增「导入选项」：① 编辑过提问或重新生成过回答的对话，可选择导入全部分支（默认，导入后可切换查看各版本）或只导入当前显示的分支；② 可只导入最近更新的若干个对话，留空表示全部，未导入的对话数会在结果中注明；③ 可限制单个对话最多保留的消息数，留空表示不限制，超出时保留最近的消息并从一条完整的提问开始。分支开关默认开启（导入全部分支），另外两项默认留空；不改动时导入结果与之前一致。',
+  changelogV2772Title: 'v2.7.72 · 2026-12',
+  changelogV2772Fixes:
+    'issue #24 追加修复三连：① 2.7.71 的两处 UI 回归——「单选」开关点了没反应、扫描深度输不进 0，根因是酒馆 store 的保存路径有一套自己的条目/书归一化，exclusive 字段不在名单里被直接丢弃、scanDepth 又钳回 1–10（外加输入框 min=1）；现在保存路径与引擎同一语义，0 与单选都能真正落盘。② 整词匹配 Unicode 化——词边界判定此前只认 ASCII 字母数字，俄语 кот 会命中 который、душ 命中 подушка；现在按 Unicode 字母/数字判词内字符（变音 café 同理），中文「CJK 邻接算边界」的既有行为保持不变。③ 世界书新增「只扫用户消息」开关——深度笔记卡着旧条目不放的真身是 lore 回环：注入的设定让角色在回复里复述关键词，下一轮扫描（深度≥1 含最近一条助手消息）又被自己的回复触发，如此自激；开启后扫描窗口剔除助手消息，角色说什么都不会触发自己，配合深度 0 / 单选三件套彻底告别换场景不翻篇。触发模拟器同语义，ST 导入导出往返。',
   changelogV2771Title: 'v2.7.71 · 2026-12',
   changelogV2771DualLicense:
     '项目改为双许可：AGPL-3.0-only 或 MITNC-1.0（MIT + NO CLAUDE）二选一（SPDX `AGPL-3.0-only OR LicenseRef-MITNC-1.0`，接收方自选）。LICENSE 变为双许可声明页，全文拆入 LICENSE-AGPL-3.0 与 LICENSE-MITNC-1.0 并随构建复制进 dist。MITNC-1.0 是 MIT 风格的宽松许可，免除 AGPL 的 copyleft 义务，但附加两条硬规则：其一，不授予 Anthropic, PBC 及其关联公司、以及为它们运行的一切爬虫/训练管线/模型/服务任何权利（含文本与数据挖掘的明示退出）；其二，版权声明与 NO CLAUDE 条款必须随所有再分发、再授权与演绎作品流转（包括由此训练的权重、数据集与基准），违反即自动终止违约方权利、30 天内善意补正可恢复。选择 AGPL 路线则一切照旧。NOTICE、README、docs 许可章与应用内文档页三语已全链路同步；第三方组件义务不受选择影响。',
@@ -3582,6 +3585,8 @@ export const zh = {
   tavernBookScanDepthHint: '扫描最近几条消息 + 本轮提问来找关键词；0 = 只看本轮提问',
   tavernBookBudgetHint: '本书注入正文的总预算（估算 token），超出按优先级丢弃',
   tavernBookRecursiveHint: '递归激活：已注入条目的正文再参与一轮关键词扫描',
+  tavernBookUserOnly: '只扫用户消息',
+  tavernBookUserOnlyHint: '扫描窗口剔除角色回复：角色带着设定复述的关键词不会再触发自己，打断深度笔记的 lore 回环（换场景后旧条目不再赖着注入）',
   tavernBookAddEntry: '添加条目',
   tavernBookEntryComment: '备注名',
   tavernBookEntryKeys: '关键词（逗号分隔）',

@@ -192,6 +192,7 @@ export const normalizeBook = (raw: unknown): LoreBook | null => {
     entries,
     recursive: toBool(item.recursive, false),
     scanDepth: toInt(item.scanDepth, 2, 0, 10),
+    ...(item.scanUserOnly === true ? { scanUserOnly: true } : {}),
     budgetTokens: toInt(item.budgetTokens, 1024, 100, 32000),
   }
 }
@@ -200,14 +201,10 @@ export const normalizeBook = (raw: unknown): LoreBook | null => {
 
 const CJK_PATTERN = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]/
 
-/** ASCII 词字符：字母数字下划线（决定 \b 风格边界） */
-const isAsciiWord = (ch: string): boolean =>
-  (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch === '_'
-
 const isCjk = (ch: string): boolean => CJK_PATTERN.test(ch)
 
-/** 词字符（含 CJK，供语义参考；边界判定见 isBoundary） */
-const isWordChar = (ch: string): boolean => isAsciiWord(ch) || isCjk(ch)
+/** Unicode 词字符：任何字母/数字/下划线（西里尔、带音标拉丁、希腊等都算词内字符，2.7.72） */
+const UNICODE_WORD_PATTERN = /[\p{L}\p{N}_]/u
 
 /**
  * 整词匹配的词边界判定。ST 用 /\b/，但 JS 正则里 CJK 不算词字符，中文关键词
@@ -224,7 +221,9 @@ const isBoundary = (text: string, index: number): boolean => {
   if (isCjk(ch)) {
     return true
   }
-  return !isWordChar(ch)
+  // 2.7.72（issue #24 追加）：ASCII 判定换成 Unicode 词字符——此前俄语 кот
+  // 能命中 который（西里尔不算 ASCII 词字符，被当成边界）
+  return !UNICODE_WORD_PATTERN.test(ch)
 }
 
 type KeywordFlags = { caseSensitive: boolean; wholeWord: boolean; useRegex: boolean }

@@ -3295,6 +3295,9 @@ export const zhTW: Record<keyof typeof zh, string> = {
   changelogV2761Title: 'v2.7.61 · 2026-12',
   changelogV2761Import:
     '設定 → 資料管理 → 匯入歷史對話（覆蓋匯入與追加合併）的確認框新增「匯入選項」：① 編輯過提問或重新生成過回答的對話，可選擇匯入全部分支（預設，匯入後可切換查看各版本）或只匯入目前顯示的分支；② 可只匯入最近更新的若干個對話，留空表示全部，未匯入的對話數會在結果中註明；③ 可限制單個對話最多保留的訊息數，留空表示不限制，超出時保留最近的訊息並從一條完整的提問開始。分支開關預設開啟（匯入全部分支），另外兩項預設留空；不改動時匯入結果與之前一致。',
+  changelogV2772Title: 'v2.7.72 · 2026-12',
+  changelogV2772Fixes:
+    'issue #24 追加修復三連：① 2.7.71 的兩處 UI 回歸——「單選」開關點了沒反應、掃描深度輸不進 0，根因是酒館 store 的儲存路徑有一套自己的條目/書歸一化，exclusive 欄位不在名單裡被直接丟棄、scanDepth 又鉗回 1–10（外加輸入框 min=1）；現在儲存路徑與引擎同一語義，0 與單選都能真正落盤。② 整詞匹配 Unicode 化——詞邊界判定此前只認 ASCII 字母數字，俄語 кот 會命中 который、душ 命中 подушка；現在按 Unicode 字母/數字判詞內字元（變音 café 同理），中文「CJK 鄰接算邊界」的既有行為保持不變。③ 世界書新增「只掃用戶訊息」開關——深度筆記卡著舊條目不放的真是 lore 迴環：注入的設定讓角色在回覆裡複述關鍵字，下一輪掃描（深度≥1 含最近一條助手訊息）又被自己的回覆觸發，如此自激；開啟後掃描視窗剔除助手訊息，角色說什麼都不會觸發自己，配合深度 0 / 單選三件套徹底告別換場景不翻篇。觸發模擬器同語義，ST 匯入匯出往返。',
   changelogV2771Title: 'v2.7.71 · 2026-12',
   changelogV2771DualLicense:
     '專案改為雙許可：AGPL-3.0-only 或 MITNC-1.0（MIT + NO CLAUDE）二選一（SPDX `AGPL-3.0-only OR LicenseRef-MITNC-1.0`，由接收方自選）。LICENSE 變為雙許可宣告頁，全文拆入 LICENSE-AGPL-3.0 與 LICENSE-MITNC-1.0 並隨建置複製進 dist。MITNC-1.0 是 MIT 風格的寬鬆許可，免除 AGPL 的 copyleft 義務，但附加兩條硬規則：其一，不授予 Anthropic, PBC 及其關聯公司、以及為它們運行的一切爬蟲/訓練管線/模型/服務任何權利（含文字與資料探勘的明示退出）；其二，版權聲明與 NO CLAUDE 條款必須隨所有再散布、再授權與演繹作品流轉（包括由此訓練的權重、資料集與基準），違反即自動終止違約方權利、30 天內善意補正可恢復。選 AGPL 路線則一切照舊。NOTICE、README、docs 許可章與應用內文件頁三語已全鏈路同步；第三方元件義務不受選擇影響。',
@@ -3584,6 +3587,8 @@ export const zhTW: Record<keyof typeof zh, string> = {
   tavernBookScanDepthHint: '掃描最近幾條訊息 + 本輪提問來找關鍵字；0 = 只看本輪提問',
   tavernBookBudgetHint: '本書注入正文的總預算（估算 token），超出按優先順序丟棄',
   tavernBookRecursiveHint: '遞迴啟用：已注入條目的正文再參與一輪關鍵字掃描',
+  tavernBookUserOnly: '只掃用戶訊息',
+  tavernBookUserOnlyHint: '掃描視窗剔除角色回覆：角色帶著設定複述的關鍵字不會再觸發自己，打斷深度筆記的 lore 迴環（換場景後舊條目不再賴著注入）',
   tavernBookAddEntry: '新增條目',
   tavernBookEntryComment: '備註名',
   tavernBookEntryKeys: '關鍵字（逗號分隔）',

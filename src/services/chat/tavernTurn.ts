@@ -386,7 +386,11 @@ export const planTavernTurn = (
     if (depth <= 0) {
       return questionText
     }
-    return [...history.slice(-(depth * 2 - 1)).map((item) => item.content), questionText].join('\n')
+    // scanUserOnly（2.7.72）：窗口内剔除助手回复——角色带着设定复述的关键词
+    // 不会再触发自己，打断深度笔记的 lore 回环（issue #24 追加报告）
+    const window = history.slice(-(depth * 2 - 1))
+    const items = book.scanUserOnly === true ? window.filter((item) => item.role === 'user') : window
+    return [...items.map((item) => item.content), questionText].join('\n')
   }
 
   const macroCtx = {

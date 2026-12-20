@@ -96,6 +96,11 @@ export type LoreBook = {
   recursive: boolean
   /** 扫描最近几条消息文本（含本轮提问）；0–10，默认 2；0 = 只扫本轮提问（issue #24） */
   scanDepth: number
+  /**
+   * 只扫用户消息（2.7.72，issue #24 追加）：扫描窗口剔除助手回复——切断
+   * 「注入的设定让角色复述关键词 → 下一轮又被自己的回复触发」的 lore 回环。
+   */
+  scanUserOnly?: boolean
   /** 注入预算（估算 token）；超出按 order 截断 */
   budgetTokens: number
 }

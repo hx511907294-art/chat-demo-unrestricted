@@ -91,7 +91,7 @@ KS_PASS=<keystore口令> ./构建APK.sh   # 签名 Android APK
 ```
 
 不想动手就用 [在线版](https://chat-unrestricted.fur0.com/)：贴一个 DeepSeek API Key，开聊。
-预构建 APK：[Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) 里的 `deepseek-unrestricted-2.7.71.apk`（123.1 MiB，versionCode 341，SHA-256 `c48a5a1d0f578bd726a29c6da928e1d00942c1cf18c4d293cac60223c373485f`，详见 [android/README.md](android/README.md)）。
+预构建 APK：[Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) 里的 `deepseek-unrestricted-2.7.72.apk`（123.1 MiB，versionCode 342，SHA-256 `827d57a87894887cb401c0de0806a1f6608dee4aaa61ca12b04288278a709621`，详见 [android/README.md](android/README.md)）。
 
 ## 📚 文档
 
@@ -99,6 +99,7 @@ KS_PASS=<keystore口令> ./构建APK.sh   # 签名 Android APK
 
 ## 最近版本
 
+- **2.7.72** issue #24 追加修复：酒馆 store 保存路径不再吞掉「单选」开关与扫描深度 0；整词匹配 Unicode 化（俄语 кот 不再命中 который，中文行为不变）；世界书新增书级「只扫用户消息」开关，切断让深度笔记卡死旧条目的 lore 回环 — [§3.132](docs/zh/03-changes.md#3132-issue-24-追加修复store-归一化吞配置--unicode-整词--只扫用户消息-2772)
 - **2.7.71** 双许可：AGPL-3.0-only 或 MITNC-1.0（MIT + NO CLAUDE）二选一——MITNC 免除 copyleft，但不授予 Anthropic 及为其运行的系统任何权利并强制条款流转；世界书触发修复（issue #24）：逐书扫描窗口、书级递归严格生效、扫描深度支持 0、条目「单选」独占触发，群聊与触发模拟器行为对齐 — [§3.130](docs/zh/03-changes.md#3130-双许可agpl-30-only-or-mitnc-10-2771)
 - **2.7.70** 压缩摘要形成编辑回环（改完草稿直接「按草稿重新生成」，手改不被静默覆盖）；PTC / 创造模式费用前置（菜单成本行 + 切换 toast + 工具卡片计费说明）；记忆面板把工作区变成知识库——PDF（懒加载 pdf.js 抽文本）/ Markdown / 整个代码目录一键入库并自动增量索引；会话可导出为单个自包含 HTML，离线双击即看 — [§3.129](docs/zh/03-changes.md#3129-摘要回环--费用前置--知识库摄取--自包含-html-导出-2770)
 - **2.7.69** 反馈修复：手机端自定义模型「确定」键移到 API Key 输入框正下方；第三方自定义模型解禁智能搜索（客户端工具走四种协议代执行，V4 Pro 仍禁服务端）；APK 通话开摄像头直接弹系统授权；英文服务通道行窄屏不再一字一行；mmskill 教学图转 WebP，安装包 140.0 → 122.6 MiB — [§3.128](docs/zh/03-changes.md#3128-手机端反馈修复确定键--第三方搜索--摄像头权限--英文换行--apk-瘦身-2769)

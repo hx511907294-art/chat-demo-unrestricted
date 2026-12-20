@@ -1236,7 +1236,7 @@ const BookEditor = ({ bookId, onClose }: { bookId: string; onClose: () => void }
           <input
             className={styles.numInput}
             type="number"
-            min={1}
+            min={0}
             max={10}
             value={book.scanDepth}
             title={t('tavernBookScanDepthHint')}
@@ -1269,6 +1269,15 @@ const BookEditor = ({ bookId, onClose }: { bookId: string; onClose: () => void }
             label={t('tavernBookRecursive')}
           />
           <span>{t('tavernBookRecursive')}</span>
+        </label>
+        {/* 2.7.72（issue #24 追加）：扫描窗口剔除助手回复，打断 lore 回环 */}
+        <label className={styles.flagToggle} title={t('tavernBookUserOnlyHint')}>
+          <Switch
+            checked={book.scanUserOnly === true}
+            onChange={(value) => patch({ scanUserOnly: value || undefined })}
+            label={t('tavernBookUserOnly')}
+          />
+          <span>{t('tavernBookUserOnly')}</span>
         </label>
       </div>
       {book.entries.map((entry) => (

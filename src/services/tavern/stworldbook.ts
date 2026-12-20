@@ -125,6 +125,7 @@ export const parseStWorldbook = (json: unknown): LoreBook | null => {
     entries,
     recursive: toBool(root.recursive_filter) || toBool(root.recursive),
     scanDepth: clampNum(root.scan_depth, 0, 10, 2),
+    ...(toBool(root.scan_user_only) ? { scanUserOnly: true } : {}),
     budgetTokens: clampNum(root.token_budget ?? root.budgetTokens, 100, 32000, 1024),
   }
 }
@@ -133,6 +134,7 @@ export const parseStWorldbook = (json: unknown): LoreBook | null => {
 export const loreBookToSt = (book: LoreBook): Record<string, unknown> => ({
   name: book.name,
   scan_depth: book.scanDepth,
+  scan_user_only: book.scanUserOnly === true,
   token_budget: book.budgetTokens,
   recursive_filter: book.recursive,
   entries: Object.fromEntries(
