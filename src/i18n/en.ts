@@ -3492,6 +3492,11 @@ export const en = {
   changelogV2761Title: 'v2.7.61 · 2026-12',
   changelogV2761Import:
     'The confirm dialog for importing chat history (both replace and merge import, under Settings → Data management) gains an "Import options" section. 1) For chats with edited questions or regenerated answers, choose whether to import all branches (the default; switch between versions after importing) or only the branch currently shown. 2) Import only the most recently updated chats; leave empty for all, and the result states how many were left out. 3) Cap the messages kept per chat; leave empty for no limit. When the cap is exceeded the most recent messages are kept and the chat starts from a complete question. The branch switch is on by default (import all branches) and the other two are empty by default, so an unchanged import behaves as before.',
+  changelogV2771Title: 'v2.7.71 · 2026-12',
+  changelogV2771DualLicense:
+    'The project is now dual-licensed: AGPL-3.0-only OR MITNC-1.0 (MIT + NO CLAUDE), at the recipient’s option (SPDX `AGPL-3.0-only OR LicenseRef-MITNC-1.0`). LICENSE became a dual-license declaration, with full texts in LICENSE-AGPL-3.0 and LICENSE-MITNC-1.0, both copied into dist by the build. MITNC-1.0 is MIT-style permissive — no copyleft — but adds two hard rules: it grants no rights whatsoever to Anthropic, PBC, its affiliates, or any crawler, training pipeline, model or service operated for their benefit (an explicit machine-readable opt-out from text and data mining), and its notice plus the NO CLAUDE terms must flow down into every redistribution, sublicense and derivative, including weights, datasets and benchmarks trained on this work; violations auto-terminate the breaching party’s rights, curable in 30 days if unintentional. The AGPL path is unchanged. NOTICE, both READMEs, the docs license chapters and the in-app docs page are synced across all three languages; third-party component obligations apply under either choice.',
+  changelogV2771LoreFix:
+    'World book trigger fixes (issue #24, group chat diverging from the simulator): ① scan windows are now built per book — previously every book shared one text assembled from the maximum of book depths and the global floor, so a depth-1 book got dragged into old messages and re-fired keywords turns later (the “silent this turn, burst on ‘...’ two turns later” symptom); the global scan depth is now only a fallback for malformed books, matching its documented meaning. ② Recursive activation strictly follows the per-book switch — the global toggle used to OR-force recursion on every book, chaining 4–5 linked entries from one mention; off now means off. ③ Scan depth 0 is supported: match against the current input only, never re-picking keys from the previous assistant reply. ④ Entries gain an “Exclusive” (solo trigger) switch: when one matches, all other non-constant keyword entries are suppressed for the turn (multiple exclusives coexist by priority), the simulator traces “exclusive-lost”, and ST import/export round-trips the flag. Clarification: the scanned text has always been history messages plus the current question — user persona and character-card fields were never scanned; the suspected “static block scanning” was ①+② compounding, and every matched key can be verified line by line in Dev tools → Tavern inspector and the trigger simulator.',
   changelogV2770Title: 'v2.7.70 · 2026-12',
   changelogV2770Loop:
     'Compression-summary edit loop: the summary panel’s edit mode gains “Regenerate from draft” — an unsaved draft goes straight to the model as the “previous summary” for incremental re-summarization, so the model merges later rounds on top of your own rewrite: edit → regenerate → refine. The existing Regenerate button now also makes clear the saved summary participates as the previous version, so hand-written content is never lost.',
@@ -3767,6 +3772,8 @@ export const en = {
   tavernBookEntryEnabledHint: 'Turn off to exclude this entry from activation',
   tavernBookEntryConstantHint: 'Constant: injected every turn regardless of keywords, by priority',
   tavernBookEntrySelectiveHint: 'Selective: needs a primary key AND a secondary key to activate',
+  tavernBookEntryExclusive: 'Exclusive',
+  tavernBookEntryExclusiveHint: 'Solo trigger: when this entry matches, every other non-constant keyword entry is suppressed for the turn (prevents chain bloat when switching scenes)',
   tavernBookEntryCaseHint: 'Match keywords case-sensitively',
   tavernBookEntryWholeHint: 'Whole word: keys must sit at word boundaries (cat misses category)',
   tavernBookEntryRegexHint: 'Treat keys as regex (invalid patterns fall back to literals)',
@@ -3775,7 +3782,7 @@ export const en = {
   tavernBookEntryOrderHint: 'Priority: higher numbers claim the injection budget first',
   tavernBookEntryDepthHint: 'Injection depth: how many messages back from the latest',
   tavernBookScanDepthHint:
-    'How many recent messages plus the current question are scanned for keys',
+    'How many recent messages plus the current question are scanned for keys; 0 = current question only',
   tavernBookBudgetHint:
     'Total injection budget for this book (estimated tokens); overflow drops by priority',
   tavernBookRecursiveHint: 'Recursive: newly activated text feeds one more scan round',

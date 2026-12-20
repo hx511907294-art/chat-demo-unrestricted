@@ -183,7 +183,7 @@ const zh: DocsDoc = {
         },
         {
           type: 'note',
-          text: '酒馆模式移植 / 参考自 SillyTavern：https://github.com/SillyTavern/SillyTavern 。自 2.7.45 起全项目以 AGPL-3.0-only 许可，详见「许可与致谢」。',
+          text: '酒馆模式移植 / 参考自 SillyTavern：https://github.com/SillyTavern/SillyTavern 。自 2.7.45 起以 AGPL-3.0-only 再许可，2.7.71 起改为 AGPL-3.0-only 与 MITNC-1.0（MIT + NO CLAUDE）双许可二选一，详见「许可与致谢」。',
         },
       ],
     },
@@ -1395,7 +1395,7 @@ const en: DocsDoc = {
         },
         {
           type: 'note',
-          text: 'Ported from / referenced from SillyTavern: https://github.com/SillyTavern/SillyTavern . From 2.7.45 the whole project is licensed AGPL-3.0-only — see “License and credits”.',
+          text: 'Ported from / referenced from SillyTavern: https://github.com/SillyTavern/SillyTavern . Licensed AGPL-3.0-only from 2.7.45, and from 2.7.71 dual-licensed AGPL-3.0-only OR MITNC-1.0 (MIT + NO CLAUDE), at your option — see “License and credits”.',
         },
       ],
     },

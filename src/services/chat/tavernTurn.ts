@@ -375,15 +375,19 @@ export const planTavernTurn = (
   // 卡状态条（上一轮 <status> 抽取结果）：既喂 {{status}} 宏，也单独注进 system
   const cardStatus = groupField(cards, (card) => card.status ?? '')
 
-  // 扫描文本：最近若干条历史 + 本轮提问；扫描深度取「全局下限」与「书内值」的较大者
+  // 扫描文本（issue #24 修复）：逐书构建各自的窗口——此前用「所有书的最大深度 +
+  // 全局下限」拼一份共享文本，depth=1 的书会被别的书拖进旧消息里反复重触发
+  // （用户看到的「延迟几轮集中爆发」），现在每书只扫自己的 scanDepth；
+  // 0 = 只扫本轮提问。全局设置退为书字段无效时的兜底，与设置页文案一致。
   const contextWindow = contextWindowFor(model)
-  const scanDepth = books.length
-    ? Math.max(...books.map((book) => Math.max(book.scanDepth, settings.tavernScanDepth)))
-    : settings.tavernScanDepth
-  const scanText = [
-    ...history.slice(-(scanDepth * 2 - 1)).map((item) => item.content),
-    questionText,
-  ].join('\n')
+  const scanTextFor = (book: (typeof books)[number]): string => {
+    const raw = Number.isFinite(book.scanDepth) ? Math.round(book.scanDepth) : settings.tavernScanDepth
+    const depth = Math.min(Math.max(raw, 0), 10)
+    if (depth <= 0) {
+      return questionText
+    }
+    return [...history.slice(-(depth * 2 - 1)).map((item) => item.content), questionText].join('\n')
+  }
 
   const macroCtx = {
     charName,
@@ -402,9 +406,11 @@ export const planTavernTurn = (
   const defsHits: LoreHit[] = []
   const depthHits: LoreHit[] = []
   for (const book of books) {
-    const recursive = book.recursive || settings.tavernRecursiveScan
-    const scanBook = recursive && !book.recursive ? { ...book, recursive: true } : book
-    const hits = matchLore([scanBook], scanText, { estimate: estimateTokens })
+    // 递归严格看书级开关（issue #24）：书里关了就是关了，全局开关只在字段
+    // 缺失（旧数据/异常导入）时兜底，不再 OR 强制
+    const recursive = typeof book.recursive === 'boolean' ? book.recursive : settings.tavernRecursiveScan
+    const scanBook = recursive === book.recursive ? book : { ...book, recursive }
+    const hits = matchLore([scanBook], scanTextFor(book), { estimate: estimateTokens })
     if (!hits.length) {
       continue
     }

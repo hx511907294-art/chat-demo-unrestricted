@@ -1,7 +1,7 @@
 ## 11. 许可与致谢
 
 - 本项目是 [deepseek-ai/chat-demo](https://github.com/deepseek-ai/chat-demo) 的非官方修改版（fork）。上游核心原为 MIT 许可，Copyright (c) deepseek-ai；原 MIT 文本的义务通过保留上游版权声明满足，见 [NOTICE](../../NOTICE)。
-- 自 **2.7.45** 起整体作品遵循 [GNU AGPL-3.0-only](../../LICENSE) 许可，由本 fork 维护者 xiaohuangbo 决定。Copyright (c) 2026 xiaohuangbo 与 DeepSeek。构建会把 `LICENSE` 与 `NOTICE` 复制到 `dist/`，分发时请一并保留。组合作品还包含 [NOTICE](../../NOTICE) 列出的其它 AGPL-3.0 / GPL-2.0 与专有组件。
+- 自 **2.7.45** 起整体作品由本 fork 维护者 xiaohuangbo 决定再许可为 [GNU AGPL-3.0-only](../../LICENSE-AGPL-3.0)；自 **2.7.71** 起改为**双许可**：**AGPL-3.0-only 或 MITNC-1.0（MIT + NO CLAUDE）二选一**（声明见 [`LICENSE`](../../LICENSE)，全文见 [`LICENSE-AGPL-3.0`](../../LICENSE-AGPL-3.0) 与 [`LICENSE-MITNC-1.0`](../../LICENSE-MITNC-1.0)，SPDX `AGPL-3.0-only OR LicenseRef-MITNC-1.0`）。MITNC-1.0 是 MIT 风格的宽松许可，但额外规定：不授予 Anthropic, PBC 及其关联公司（含为其运行的爬虫、训练管线、模型与服务）任何权利，且版权声明与 NO CLAUDE 条款必须随一切再分发、再授权与演绎作品（含由此训练的权重、数据集、基准）流转；违反即自动终止违约方权利，善意第三方合规接收者不受影响。选 AGPL 则承担 copyleft（网络使用视同分发），选 MITNC 则免除 copyleft 但受上述排除条款约束。Copyright (c) 2026 xiaohuangbo 与 DeepSeek。构建会把 `LICENSE`、`LICENSE-AGPL-3.0`、`LICENSE-MITNC-1.0` 与 `NOTICE` 复制到 `dist/`，分发时请一并保留。组合作品还包含 [NOTICE](../../NOTICE) 列出的其它 AGPL-3.0 / GPL-2.0 与专有组件——无论选择哪个许可，这些组件自身的义务都不变。
 - 头图 `brand.png` 与 `brand_2.jpg` 为仓库作者提供的素材，版权归其作者；项目与 DeepSeek 官方无关联。
 - 本仓库是个人修改版，不是 DeepSeek 官方项目；使用前请自行确认所用 API 服务的规则与费用。
 - 感谢 [Linux DO 社区](https://linux.do/)：为本项目提供交流、反馈与测试支持。

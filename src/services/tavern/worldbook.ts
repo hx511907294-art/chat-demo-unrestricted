@@ -140,6 +140,10 @@ export const normalizeEntry = (raw: unknown): LoreEntry | null => {
       entry[key] = value
     }
   }
+  // 单选触发（issue #24）：仅显式 true 落键，旧数据行为不变
+  if (toBool(item.exclusive, false)) {
+    entry.exclusive = true
+  }
   return entry
 }
 
@@ -187,7 +191,7 @@ export const normalizeBook = (raw: unknown): LoreBook | null => {
     name: toStr(item.name, TAVERN_LIMITS.BOOK_NAME),
     entries,
     recursive: toBool(item.recursive, false),
-    scanDepth: toInt(item.scanDepth, 2, 1, 10),
+    scanDepth: toInt(item.scanDepth, 2, 0, 10),
     budgetTokens: toInt(item.budgetTokens, 1024, 100, 32000),
   }
 }
@@ -311,6 +315,7 @@ type ScanHit = LoreHit & {
   entryIdx: number
   group: string
   groupWeight: number
+  exclusive: boolean
 }
 
 /**
@@ -387,6 +392,7 @@ export const matchLore = (
             typeof entry.groupWeight === 'number' && Number.isFinite(entry.groupWeight)
               ? entry.groupWeight
               : 100,
+          exclusive: entry.exclusive === true,
         })
         // 只允许递归书的正文回灌扫描文本
         if (book.recursive === true && key !== '' && entry.content) {
@@ -407,10 +413,14 @@ export const matchLore = (
   const sorted = hits.sort(
     (a, b) => b.order - a.order || a.bookIdx - b.bookIdx || a.entryIdx - b.entryIdx
   )
+  // 单选触发（issue #24）：任一 exclusive 关键词条目命中时，本轮只保留常量条目
+  // 与 exclusive 条目（多条 exclusive 同中时按 order 全部保留），其余关键词条目抑制
+  const hasSolo = sorted.some((hit) => hit.exclusive && hit.key !== '')
+  const eligible = hasSolo ? sorted.filter((hit) => hit.key === '' || hit.exclusive) : sorted
   // 包含组竞争（2.7.46，rolecard-editor 语义）：同组一轮内只激活一条——
   // 组权重高者胜，平局沿用排序（order 降序 → 原序）
   const groupBest = new Map<string, ScanHit>()
-  for (const hit of sorted) {
+  for (const hit of eligible) {
     if (hit.group === '') {
       continue
     }
@@ -421,7 +431,7 @@ export const matchLore = (
   }
   const out: (LoreHit & { comment: string })[] = []
   const emitted = new Set<string>()
-  for (const hit of sorted) {
+  for (const hit of eligible) {
     if (emitted.has(hit.entryId)) {
       continue
     }

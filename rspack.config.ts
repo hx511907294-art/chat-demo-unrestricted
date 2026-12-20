@@ -88,6 +88,9 @@ export const createConfig = ({
     new rspack.CopyRspackPlugin({
       patterns: [
         { from: path.resolve(root, 'LICENSE'), to: 'LICENSE', toType: 'file' },
+        // 双许可全文随包分发：AGPL-3.0-only OR MITNC-1.0，二选一
+        { from: path.resolve(root, 'LICENSE-AGPL-3.0'), to: 'LICENSE-AGPL-3.0', toType: 'file' },
+        { from: path.resolve(root, 'LICENSE-MITNC-1.0'), to: 'LICENSE-MITNC-1.0', toType: 'file' },
         // SEO 分享图：入口页的 og:image / twitter:image / JSON-LD 都指向它
         { from: path.resolve(root, 'public/brand_2.jpg'), to: 'brand_2.jpg', toType: 'file' },
         { from: path.resolve(root, 'NOTICE'), to: 'NOTICE', toType: 'file' },

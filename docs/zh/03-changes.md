@@ -2282,6 +2282,25 @@ Android: `deepseek-unrestricted-2.7.62.apk` · versionCode 332 · 115.6 MiB · S
 - **自包含 HTML 导出**：新 `services/export/htmlExport.ts`——复用 `toMdAst`（GFM/数学）手写 AST→HTML 序列化器（全文本转义、URL 白名单 http/https/mailto、html 节点原文展示不执行）；用户/助手消息卡片化，思考、注入思维链、服务端工具块、客户端工具往返全进 `<details>`，图片附件内联 dataURL（>4MB 降级文件名占位）；模板内联 CSS（深浅色跟随 `prefers-color-scheme`）+ 约 20 行原生 JS（关键词过滤命中 `<mark>` 高亮、展开/收起全部）。入口在侧栏会话菜单「导出 HTML」（`loadSession` 取全量 → `saveFileViaTelegram` TMA 优先、锚点回退）。与加密分享互补：那条依赖本站托管，这条纯静态离线可看。
 - **验证**：`tests/release-70.test.mjs` 11 项（previousSummary 覆盖、草稿按钮、成本行/toast、≥2 往返说明、markdownToHtml 转义与 URL 白名单与表格、sessionToHtml 自包含与结构、ingest 路径与重建、RagExplorer 挂载、pdfjs 懒加载与 ?url 声明、三语键齐）；Playwright 四场景实测：摘要面板编辑态草稿按钮在场、模式菜单两条成本行 + 成本 toast、会话菜单导出触发下载（验证会话.html，含消息正文与结构标记）、RAG 上传双按钮与目录 input。
 
+## 3.130 双许可：AGPL-3.0-only OR MITNC-1.0 (2.7.71)
+
+- **结构**：`LICENSE` 改为双许可声明页（SPDX `AGPL-3.0-only OR LicenseRef-MITNC-1.0`），全文拆为 `LICENSE-AGPL-3.0`（原 AGPL 文本原样迁移）与 `LICENSE-MITNC-1.0`（维护者自拟的 MIT + NO CLAUDE，逐字收录）；`rspack.config.ts` 复制清单同步三个文件进 `dist/`，分发时随包。
+- **MITNC-1.0 语义**：MIT 式授权（使用/复制/修改/合并/发布/散布/再授权/销售），但 ① 不授予 Anthropic, PBC、其关联公司、为其行事的个人/代理、以及为其运行的一切爬虫/训练管线/评测框架/模型/服务任何权利，含对 EU Directive 2019/790 Art. 4(3) 及各地等效法律的机器可读 TDM 明示退出；② 声明与排除条款必须随再分发与演绎（含训练的权重/数据集/基准）流转，向 Excluded Party 的再授权无效；③ 违反自动终止违约方权利，不影响合规接收者，非故意违约 30 天补正可恢复；④ 不可执行部分按最大法定范围回退为不授权。公共仓库托管/发布本身不构成违反。
+- **同步面**：package.json license 表达式、README×2（badge + 许可行）、NOTICE §1/§3（再许可史补 2.7.71 双许可段）、docs/zh+en 11-license、docsContent（zh/en）与 docsTW 应用内许可句、i18n 更新日志。第三方组件（unkernel GPL-2.0 wasm、CheerpX 专有、SillyTavern/helm-d 衍生 AGPL 部分）义务不受许可选择影响，NOTICE 已注明。
+- **验证**：`tests/release-71.test.mjs` 双许可全链路断言（声明页/两全文/SPDX 表达式/rspack 复制/badge×2/NOTICE/docs×2/应用内三语文案）。
+
+## 3.131 世界书触发修复：逐书窗口 / 严格递归 / 深度 0 / 单选触发 (2.7.71, issue #24)
+
+- **根因**：`tavernTurn.ts` 把所有世界书的扫描窗口合并成一份共享文本——深度取「书内值与全局 `tavernScanDepth` 的下限最大值」，全局开关 `tavernRecursiveScan` 又对书的 recursive 做 OR 强制。结果：depth=1 的书被同会话里深度大的书拖进旧消息，关键词在后续轮反复重触发（「当轮不响、两三轮后发『…』集中爆发」）；关了递归的书仍被连锁拉出关联条目（「提一个地点冒出四五条」）。设置页两行文案写的都是「书未单独指定时的全局兜底」，代码语义与文案相悖——本项把代码拉回文档语义。
+- **逐书窗口**：`scanTextFor(book)` 按各书 `scanDepth`（0–10，无效时兜底全局）各自构建；`matchLore([scanBook], scanTextFor(book))` 逐书扫描。群聊与单聊共用这条链路，行为与触发模拟器（逐行扫描、书级深度）对齐。
+- **严格递归**：`typeof book.recursive === 'boolean' ? book.recursive : settings.tavernRecursiveScan`——书级开关优先，全局仅字段缺失（异常导入）兜底；`matchLore` 内部本就只对 recursive 书做正文回灌，门在调用方被绕过的问题已修。
+- **深度 0**：`normalizeBook`/ST 导入钳制放开到 0–10；编辑器数字框允许 0（并修掉 `Number(x)||2` 把 0 吞成 2 的老毛病）；真实回合 depth≤0 只扫本轮提问；模拟器 `normDepth` 允许 0 且窗口收敛为当前消息。
+- **单选触发（exclusive）**：`LoreEntry.exclusive?: boolean`（仅显式 true 落键，旧数据行为不变）；`matchLore` 在排序后、组竞争前做抑制——任一 exclusive 关键词条目命中时只保留常量与 exclusive 条目；`loreSim` 同语义并新增 `exclusive-lost` skipTrace（中英标签）；条目编辑器「单选」开关 + 三语文案；`stworldbook` 导入导出同名往返。
+- **澄清**：扫描文本自始至终只含历史消息与本轮提问，`persona`/卡描述等静态字段从未进入 `scanText`——issue 猜测的「扫描静态块」实为共享窗口+强制递归的叠加症状；命中键溯源见开发者工具酒馆检查器（`loreHitStats` 逐行匹配键展示）与触发模拟器。
+- **验证**：`tests/release-71.test.mjs` 11 项——matchLore 单选抑制/常量保留/多单选共存/无单选旧行为、递归开关门控 A→B 链、normalizeEntry/Book 键与钳制、ST exclusive 导入导出往返、模拟器深度 0 中性消息零复触发与 exclusive-lost 留痕、tavernTurn 源码断言、双许可链路、编辑器控件。
+
+Android: `deepseek-unrestricted-2.7.71.apk` · versionCode 341 · 123.1 MiB · SHA-256 `c48a5a1d0f578bd726a29c6da928e1d00942c1cf18c4d293cac60223c373485f`
+
 Android: `deepseek-unrestricted-2.7.70.apk` · versionCode 340 · 123.1 MiB · SHA-256 `a6b273e04eee3016337922ac4b3ec462a08bfa87183cea5342ca467b199b96aa`
 
 Android: `deepseek-unrestricted-2.7.69.apk` · versionCode 339 · 122.6 MiB · SHA-256 `074bf4762766d972f08b31f9901528ebb2a368e156ba7437110cec29535f46d4`

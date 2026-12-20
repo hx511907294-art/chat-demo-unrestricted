@@ -3293,6 +3293,11 @@ export const zh = {
   changelogV2761Title: 'v2.7.61 · 2026-12',
   changelogV2761Import:
     '设置 → 数据管理 → 导入历史对话（覆盖导入与追加合并）的确认框新增「导入选项」：① 编辑过提问或重新生成过回答的对话，可选择导入全部分支（默认，导入后可切换查看各版本）或只导入当前显示的分支；② 可只导入最近更新的若干个对话，留空表示全部，未导入的对话数会在结果中注明；③ 可限制单个对话最多保留的消息数，留空表示不限制，超出时保留最近的消息并从一条完整的提问开始。分支开关默认开启（导入全部分支），另外两项默认留空；不改动时导入结果与之前一致。',
+  changelogV2771Title: 'v2.7.71 · 2026-12',
+  changelogV2771DualLicense:
+    '项目改为双许可：AGPL-3.0-only 或 MITNC-1.0（MIT + NO CLAUDE）二选一（SPDX `AGPL-3.0-only OR LicenseRef-MITNC-1.0`，接收方自选）。LICENSE 变为双许可声明页，全文拆入 LICENSE-AGPL-3.0 与 LICENSE-MITNC-1.0 并随构建复制进 dist。MITNC-1.0 是 MIT 风格的宽松许可，免除 AGPL 的 copyleft 义务，但附加两条硬规则：其一，不授予 Anthropic, PBC 及其关联公司、以及为它们运行的一切爬虫/训练管线/模型/服务任何权利（含文本与数据挖掘的明示退出）；其二，版权声明与 NO CLAUDE 条款必须随所有再分发、再授权与演绎作品流转（包括由此训练的权重、数据集与基准），违反即自动终止违约方权利、30 天内善意补正可恢复。选择 AGPL 路线则一切照旧。NOTICE、README、docs 许可章与应用内文档页三语已全链路同步；第三方组件义务不受选择影响。',
+  changelogV2771LoreFix:
+    '世界书触发修复（issue #24，群聊与触发模拟不一致）：① 扫描窗口改为逐书构建——此前所有书共用「书内深度与全局值的最大者」拼的一份文本，depth=1 的书会被别的书拖进旧消息反复重触发，这就是「关键词当轮不响、两三轮后发『…』集中爆发」的根因；现在每书只扫自己的 scanDepth，全局「扫描深度」退为书字段无效时的兜底（与设置页文案一致）。② 递归激活严格看书级开关——全局开关此前是 OR 强制，书里关了也会被连锁拉出四五条关联条目；现在关了就是关了。③ 扫描深度支持 0：只扫本轮提问，不再从上一条助手回复里捡关键词。④ 条目新增「单选」（exclusive）开关：命中时本轮其它非常量关键词条目全部抑制（多条单选同中按优先级共存），换场景不再上下文膨胀，触发模拟器带「单选独占」留痕；ST 导入导出映射同名往返。另外澄清：扫描文本从来只含历史消息与本轮提问，人设与角色卡静态字段不在扫描范围内——此前的「疑似扫描静态块」实为 ①② 的叠加症状；每条命中关键词可在 开发者工具 → 酒馆检查器 与触发模拟器逐行核对。',
   changelogV2770Title: 'v2.7.70 · 2026-12',
   changelogV2770Loop:
     '压缩摘要编辑回环：摘要面板编辑态新增「按草稿重新生成」——手改的草稿不必先保存，直接作为「上一版摘要」交给模型做增量重摘要，模型在你改写的基础上继续合并后续轮次，形成 编辑 → 回炉 → 再编辑 的闭环；重新生成按钮同时明示已保存摘要会作为上一版参与（不丢手写内容）。',
@@ -3565,6 +3570,8 @@ export const zh = {
   tavernBookEntryEnabledHint: '关掉后本条目不参与激活',
   tavernBookEntryConstantHint: '常量：无视关键词，每轮都按优先级注入',
   tavernBookEntrySelectiveHint: '选择性：主关键词与副关键词同时命中才激活',
+  tavernBookEntryExclusive: '单选',
+  tavernBookEntryExclusiveHint: '单选触发：本条命中时，本轮其它非常量关键词条目全部抑制（换场景防连锁膨胀）',
   tavernBookEntryCaseHint: '区分大小写匹配关键词',
   tavernBookEntryWholeHint: '整词：关键词两侧须是词边界（cat 不命中 category）',
   tavernBookEntryRegexHint: '把关键词当正则解释（非法正则自动回退字面量）',
@@ -3572,7 +3579,7 @@ export const zh = {
     '并入定义 = 拼进系统提示；按深度插入 = 作为独立 system 消息插到历史倒数第 N 条之前',
   tavernBookEntryOrderHint: '优先级：数字大者先进入注入预算',
   tavernBookEntryDepthHint: '注入深度：从最新消息往回数几条',
-  tavernBookScanDepthHint: '扫描最近几条消息 + 本轮提问来找关键词',
+  tavernBookScanDepthHint: '扫描最近几条消息 + 本轮提问来找关键词；0 = 只看本轮提问',
   tavernBookBudgetHint: '本书注入正文的总预算（估算 token），超出按优先级丢弃',
   tavernBookRecursiveHint: '递归激活：已注入条目的正文再参与一轮关键词扫描',
   tavernBookAddEntry: '添加条目',

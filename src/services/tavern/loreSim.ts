@@ -49,7 +49,7 @@ export type ActivationTrace = {
 export type SkippedTrace = {
   entryId: string
   comment: string
-  reason: 'probability' | 'cooldown' | 'group-lost' | 'budget' | 'disabled' | 'no-match'
+  reason: 'probability' | 'cooldown' | 'group-lost' | 'exclusive-lost' | 'budget' | 'disabled' | 'no-match'
   detail: string
 }
 
@@ -181,7 +181,8 @@ const macroView = (entry: LoreEntry, userName?: string, charName?: string): Lore
 /** 扫描深度归一：非有限值退兜底，钳 1–10（对齐 normalizeBook 的取值域） */
 const normDepth = (raw: number | undefined, fallback: number): number => {
   const n = typeof raw === 'number' && Number.isFinite(raw) ? Math.round(raw) : NaN
-  return Number.isFinite(n) ? Math.min(10, Math.max(1, n)) : fallback
+  // 0 = 只看当前消息（issue #24 的扫描深度 0），1–10 为往回数 N 条
+  return Number.isFinite(n) ? Math.min(10, Math.max(0, n)) : fallback
 }
 
 const normBudget = (raw: number | undefined): number =>
@@ -355,7 +356,8 @@ export function simulateWorldInfo(opts: SimOptions): TurnResult[] {
           continue
         }
         const depth = depthOf(f.book)
-        const start = Math.max(0, t - depth + 1)
+        // depth 0：扫描窗口只含当前消息（与真实回合「只扫本轮提问」对齐，issue #24）
+        const start = depth <= 0 ? t : Math.max(0, t - depth + 1)
         let text = ''
         for (let i = start; i <= t; i++) {
           const m = messages[i]
@@ -391,6 +393,35 @@ export function simulateWorldInfo(opts: SimOptions): TurnResult[] {
         }
       }
 
+      // —— 单选触发（issue #24）：exclusive 条目命中时，本轮其它非常量、
+      //    非 exclusive 的触发候选（含 sticky 延续）全部抑制并留痕 ——
+      const losers = new Set<Candidate>()
+      const solo = candidates.find(
+        (c) => c.flat.entry.exclusive === true && (c.base === 'keyword' || c.base === 'delay')
+      )
+      if (solo) {
+        const soloLabel = entryLabel(solo.flat.comment, solo.flat.view.keys, solo.flat.id)
+        for (const c of candidates) {
+          if (c === solo || c.base === 'constant' || c.flat.entry.exclusive === true) {
+            continue
+          }
+          losers.add(c)
+          skipTrace(
+            c.flat,
+            'exclusive-lost',
+            tw
+              ? `本輪由單選條目「${soloLabel}」獨占，其餘關鍵詞觸發被抑制`
+              : `本轮由单选条目「${soloLabel}」独占，其余关键词触发被抑制`
+          )
+        }
+        // 就地移除被抑制候选，后续组竞争不再评估它们（candidates 是 const 数组）
+        for (let i = candidates.length - 1; i >= 0; i -= 1) {
+          if (losers.has(candidates[i])) {
+            candidates.splice(i, 1)
+          }
+        }
+      }
+
       // —— 组竞争（确定性：weight 降 → order 降 → 原序；不消耗 rng） ——
       const byGroup = new Map<string, Candidate[]>()
       for (const c of candidates) {
@@ -405,7 +436,6 @@ export function simulateWorldInfo(opts: SimOptions): TurnResult[] {
           byGroup.set(g, [c])
         }
       }
-      const losers = new Set<Candidate>()
       for (const [g, members] of byGroup) {
         if (members.length === 0) {
           continue
@@ -597,6 +627,7 @@ const SKIP_ZH: Record<SkippedTrace['reason'], string> = {
   probability: '概率落空',
   cooldown: '冷却休眠',
   'group-lost': '组内落败',
+  'exclusive-lost': '单选独占',
   budget: '预算超限',
   disabled: '未启用',
   'no-match': '关键词未命中',
@@ -614,6 +645,7 @@ const SKIP_TW: Record<SkippedTrace['reason'], string> = {
   probability: '機率落空',
   cooldown: '冷卻休眠',
   'group-lost': '組內落敗',
+  'exclusive-lost': '單選獨占',
   budget: '預算超限',
   disabled: '未啟用',
   'no-match': '關鍵字未命中',

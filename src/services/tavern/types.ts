@@ -81,6 +81,11 @@ export type LoreEntry = {
   cooldown?: number
   /** 延迟：命中后等 N 轮才首次注入 */
   delay?: number
+  /**
+   * 单选触发（issue #24）：本条命中时压制同轮其它「非常量、非 exclusive」的
+   * 关键词条目（常量条目不受影响），防止换场景时旧关键词连锁膨胀上下文。
+   */
+  exclusive?: boolean
 }
 
 export type LoreBook = {
@@ -89,7 +94,7 @@ export type LoreBook = {
   entries: LoreEntry[]
   /** 递归激活：已激活条目的正文再参与关键词扫描（有迭代上限） */
   recursive: boolean
-  /** 扫描最近几条消息文本（含本轮提问）；1–10，默认 2 */
+  /** 扫描最近几条消息文本（含本轮提问）；0–10，默认 2；0 = 只扫本轮提问（issue #24） */
   scanDepth: number
   /** 注入预算（估算 token）；超出按 order 截断 */
   budgetTokens: number

@@ -13,7 +13,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/version-2.7.70-6d5efc?style=flat-square">
-  <img src="https://img.shields.io/badge/license-AGPL--3.0-2f9e44?style=flat-square">
+  <img src="https://img.shields.io/badge/license-AGPL--3.0%20OR%20MITNC--1.0-2f9e44?style=flat-square">
   <img src="https://img.shields.io/badge/backend-0-1976d2?style=flat-square">
   <a href="https://chat-unrestricted.fur0.com/"><img src="https://img.shields.io/badge/🌐_在线版-PWA-7c4dff?style=flat-square"></a>
   <a href="https://github.com/xiaohuangbo/chat-demo-unrestricted/releases"><img src="https://img.shields.io/badge/📱_Android-APK-3ddc84?style=flat-square"></a>
@@ -91,7 +91,7 @@ KS_PASS=<keystore口令> ./构建APK.sh   # 签名 Android APK
 ```
 
 不想动手就用 [在线版](https://chat-unrestricted.fur0.com/)：贴一个 DeepSeek API Key，开聊。
-预构建 APK：[Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) 里的 `deepseek-unrestricted-2.7.70.apk`（123.1 MiB，versionCode 340，SHA-256 `a6b273e04eee3016337922ac4b3ec462a08bfa87183cea5342ca467b199b96aa`，详见 [android/README.md](android/README.md)）。
+预构建 APK：[Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) 里的 `deepseek-unrestricted-2.7.71.apk`（123.1 MiB，versionCode 341，SHA-256 `c48a5a1d0f578bd726a29c6da928e1d00942c1cf18c4d293cac60223c373485f`，详见 [android/README.md](android/README.md)）。
 
 ## 📚 文档
 
@@ -99,6 +99,7 @@ KS_PASS=<keystore口令> ./构建APK.sh   # 签名 Android APK
 
 ## 最近版本
 
+- **2.7.71** 双许可：AGPL-3.0-only 或 MITNC-1.0（MIT + NO CLAUDE）二选一——MITNC 免除 copyleft，但不授予 Anthropic 及为其运行的系统任何权利并强制条款流转；世界书触发修复（issue #24）：逐书扫描窗口、书级递归严格生效、扫描深度支持 0、条目「单选」独占触发，群聊与触发模拟器行为对齐 — [§3.130](docs/zh/03-changes.md#3130-双许可agpl-30-only-or-mitnc-10-2771)
 - **2.7.70** 压缩摘要形成编辑回环（改完草稿直接「按草稿重新生成」，手改不被静默覆盖）；PTC / 创造模式费用前置（菜单成本行 + 切换 toast + 工具卡片计费说明）；记忆面板把工作区变成知识库——PDF（懒加载 pdf.js 抽文本）/ Markdown / 整个代码目录一键入库并自动增量索引；会话可导出为单个自包含 HTML，离线双击即看 — [§3.129](docs/zh/03-changes.md#3129-摘要回环--费用前置--知识库摄取--自包含-html-导出-2770)
 - **2.7.69** 反馈修复：手机端自定义模型「确定」键移到 API Key 输入框正下方；第三方自定义模型解禁智能搜索（客户端工具走四种协议代执行，V4 Pro 仍禁服务端）；APK 通话开摄像头直接弹系统授权；英文服务通道行窄屏不再一字一行；mmskill 教学图转 WebP，安装包 140.0 → 122.6 MiB — [§3.128](docs/zh/03-changes.md#3128-手机端反馈修复确定键--第三方搜索--摄像头权限--英文换行--apk-瘦身-2769)
 - **2.7.68** 移植 DeepChat 服务通道（自定义 ASR / TTS / 生图 / 联网搜索，密钥只存本机）与连续语音通话（呼吸光球浮层、插话打断、摄像头、通话背景提示词），并与酒馆深度耦合——和角色打电话；手机端语义检索命中按钮不再被裁 — [§3.126](docs/zh/03-changes.md#3126-服务通道自定义-tts--asr--生图--联网搜索-2768)
@@ -119,7 +120,7 @@ KS_PASS=<keystore口令> ./构建APK.sh   # 签名 Android APK
 
 ## ⚠️ 声明与许可
 
-本项目是 [deepseek-ai/chat-demo](https://github.com/deepseek-ai/chat-demo) 的**非官方 fork**。主程序 **AGPL-3.0-only**（2.7.45 起由上游 MIT 再许可）；`src/services/unrestricted/` AGPL-3.0；`public/unkernel/` GPL-2.0；CheerpX / WebVM 为 Leaning Technologies 专有运行时。完整声明见 [NOTICE](NOTICE) 与 [docs/zh/11-license.md](docs/zh/11-license.md)。
+本项目是 [deepseek-ai/chat-demo](https://github.com/deepseek-ai/chat-demo) 的**非官方 fork**。主程序自 2.7.71 起**双许可：AGPL-3.0-only 或 MITNC-1.0**（MIT + NO CLAUDE）二选一（2.7.45 起由上游 MIT 再许可）；`src/services/unrestricted/` AGPL-3.0；`public/unkernel/` GPL-2.0；CheerpX / WebVM 为 Leaning Technologies 专有运行时。完整声明见 [NOTICE](NOTICE) 与 [docs/zh/11-license.md](docs/zh/11-license.md)。
 
 ## 鸣谢
 

@@ -86,6 +86,10 @@ export const stEntryToLore = (raw: unknown, index: number): LoreEntry | null => 
       entry[key] = value
     }
   }
+  // 单选触发（issue #24）：ST 无此字段，按同名布尔导入；仅 true 落键
+  if (item.exclusive === true || item.exclusive === 1 || item.exclusive === 'true') {
+    entry.exclusive = true
+  }
   return entry
 }
 
@@ -120,7 +124,7 @@ export const parseStWorldbook = (json: unknown): LoreBook | null => {
     name: toStr(root.name, TAVERN_LIMITS.BOOK_NAME) || 'World Book',
     entries,
     recursive: toBool(root.recursive_filter) || toBool(root.recursive),
-    scanDepth: clampNum(root.scan_depth, 1, 10, 2),
+    scanDepth: clampNum(root.scan_depth, 0, 10, 2),
     budgetTokens: clampNum(root.token_budget ?? root.budgetTokens, 100, 32000, 1024),
   }
 }
@@ -155,6 +159,7 @@ export const loreBookToSt = (book: LoreBook): Record<string, unknown> => ({
         sticky: entry.sticky ?? 0,
         cooldown: entry.cooldown ?? 0,
         delay: entry.delay ?? 0,
+        exclusive: entry.exclusive === true,
       },
     ])
   ),

@@ -1064,6 +1064,7 @@ const EntryRow = ({
               [
                 ['constant', 'tavernBookEntryConstant', 'tavernBookEntryConstantHint'],
                 ['selective', 'tavernBookEntrySelective', 'tavernBookEntrySelectiveHint'],
+                ['exclusive', 'tavernBookEntryExclusive', 'tavernBookEntryExclusiveHint'],
                 ['caseSensitive', 'tavernBookEntryCase', 'tavernBookEntryCaseHint'],
                 ['wholeWord', 'tavernBookEntryWhole', 'tavernBookEntryWholeHint'],
                 ['useRegex', 'tavernBookEntryRegex', 'tavernBookEntryRegexHint'],
@@ -1071,7 +1072,7 @@ const EntryRow = ({
             ).map(([key, labelKey, hintKey]) => (
               <label key={key} className={styles.flagToggle} title={t(hintKey)}>
                 <Switch
-                  checked={entry[key]}
+                  checked={entry[key] === true}
                   onChange={(value) => patch({ [key]: value } as Partial<LoreEntry>)}
                   label={t(labelKey)}
                 />
@@ -1240,7 +1241,7 @@ const BookEditor = ({ bookId, onClose }: { bookId: string; onClose: () => void }
             value={book.scanDepth}
             title={t('tavernBookScanDepthHint')}
             onChange={(event) =>
-              patch({ scanDepth: Math.min(Math.max(Number(event.target.value) || 2, 1), 10) })
+              patch({ scanDepth: Math.min(Math.max(Number.isFinite(Number(event.target.value)) ? Number(event.target.value) : 2, 0), 10) })
             }
           />
         </label>

@@ -158,7 +158,7 @@ export const zhTW: DocsDoc = {
         },
         {
           type: 'note',
-          text: '酒館模式移植 / 參考自 SillyTavern：https://github.com/SillyTavern/SillyTavern 。自 2.7.45 起全專案以 AGPL-3.0-only 許可，詳見「許可與致謝」。',
+          text: '酒館模式移植 / 參考自 SillyTavern：https://github.com/SillyTavern/SillyTavern 。自 2.7.45 起以 AGPL-3.0-only 再許可，2.7.71 起改為 AGPL-3.0-only 與 MITNC-1.0（MIT + NO CLAUDE）雙許可二選一，詳見「許可與致謝」。',
         },
       ],
     },

@@ -13,7 +13,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/version-2.7.70-6d5efc?style=flat-square">
-  <img src="https://img.shields.io/badge/license-AGPL--3.0-2f9e44?style=flat-square">
+  <img src="https://img.shields.io/badge/license-AGPL--3.0%20OR%20MITNC--1.0-2f9e44?style=flat-square">
   <img src="https://img.shields.io/badge/backend-0-1976d2?style=flat-square">
   <a href="https://chat-unrestricted.fur0.com/"><img src="https://img.shields.io/badge/🌐_live-PWA-7c4dff?style=flat-square"></a>
   <a href="https://github.com/xiaohuangbo/chat-demo-unrestricted/releases"><img src="https://img.shields.io/badge/📱_Android-APK-3ddc84?style=flat-square"></a>
@@ -91,7 +91,7 @@ KS_PASS=<keystore-pass> ./构建APK.sh   # signed Android APK
 ```
 
 Or just use the [live demo](https://chat-unrestricted.fur0.com/): paste a DeepSeek API key and go.
-Prebuilt APK: `deepseek-unrestricted-2.7.70.apk` in [Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) (123.1 MiB, versionCode 340, SHA-256 `a6b273e04eee3016337922ac4b3ec462a08bfa87183cea5342ca467b199b96aa`; see [android/README.md](android/README.md)).
+Prebuilt APK: `deepseek-unrestricted-2.7.71.apk` in [Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) (123.1 MiB, versionCode 341, SHA-256 `c48a5a1d0f578bd726a29c6da928e1d00942c1cf18c4d293cac60223c373485f`; see [android/README.md](android/README.md)).
 
 ## Docs
 
@@ -99,6 +99,7 @@ Prebuilt APK: `deepseek-unrestricted-2.7.70.apk` in [Releases](https://github.co
 
 ## Recent releases
 
+- **2.7.71** Dual license: AGPL-3.0-only OR MITNC-1.0 (MIT + NO CLAUDE), pick either — MITNC drops copyleft but bars Anthropic and systems operated for its benefit from any rights, with notice flow-down; world book triggers fixed (issue #24): per-book scan windows, strict per-book recursion, scan depth 0 and per-entry “Exclusive” solo triggers, group chat now matching the simulator — [§3.130](docs/en/03-changes.md#3130-dual-license-agpl-30-only-or-mitnc-10-2771)
 - **2.7.70** Compression summaries now loop: edit a draft and “Regenerate from draft” rebuilds on top of your rewrite; PTC/Creator show tool-round costs upfront (menu line + switch toast + card note); the memory panel ingests PDFs (lazy pdf.js), Markdown and whole code folders into the RAG knowledge base via the workspace; sessions export as one self-contained offline HTML — [§3.129](docs/en/03-changes.md#3129-summary-loop--upfront-costs--knowledge-base-ingest--self-contained-html-export-2770)
 - **2.7.69** Feedback fixes: the custom-model confirm button now sits right under the API-key input on mobile, smart search is unlocked for third-party models through the custom web-search channel (client tool across all four protocols; V4 Pro stays server-banned), the APK now actually prompts for camera permission during voice calls, English service-channel rows stop wrapping one character per line on narrow screens, and 46 mmskill figures moved to WebP — APK 140.0 → 122.6 MiB — [§3.128](docs/en/03-changes.md#3128-mobile-feedback-fixes-confirm-button--third-party-search--camera-permission--english-wrapping--apk-slimming-2769)
 - **2.7.68** Ports DeepChat’s service channels (custom ASR / TTS / image generation / web search, keys stay local) and continuous voice calls (breathing-orb overlay, barge-in, camera, call-background prompt), deeply coupled with the tavern — phone-call your character; fixes the clipped memory-action buttons on mobile — [§3.126](docs/en/03-changes.md#3126-service-channels-custom-tts--asr--image-generation--web-search-2768)
@@ -119,7 +120,7 @@ Earlier: in-app **Settings → Changelog**.
 
 ## ⚠️ Disclaimer & license
 
-Unofficial fork of [deepseek-ai/chat-demo](https://github.com/deepseek-ai/chat-demo). Main program **AGPL-3.0-only** (relicensed from upstream MIT since 2.7.45); `src/services/unrestricted/` AGPL-3.0; `public/unkernel/` GPL-2.0; CheerpX / WebVM are proprietary Leaning Technologies runtimes. Full statements in [NOTICE](NOTICE) and [docs/en/11-license.md](docs/en/11-license.md).
+Unofficial fork of [deepseek-ai/chat-demo](https://github.com/deepseek-ai/chat-demo). Main program **dual-licensed AGPL-3.0-only OR MITNC-1.0** (MIT + NO CLAUDE) since 2.7.71 — pick either; relicensed from upstream MIT since 2.7.45; `src/services/unrestricted/` AGPL-3.0; `public/unkernel/` GPL-2.0; CheerpX / WebVM are proprietary Leaning Technologies runtimes. Full statements in [NOTICE](NOTICE) and [docs/en/11-license.md](docs/en/11-license.md).
 
 ## Credits
 

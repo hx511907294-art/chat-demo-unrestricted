@@ -4,7 +4,7 @@
 - Based on [deepseek-ai/chat-demo](https://github.com/deepseek-ai/chat-demo)
 - Copyright (c) 2026 DeepSeek
 - Copyright (c) 2026 xiaohuangbo
-- Licensed under the GNU Affero General Public License v3.0 only (AGPL-3.0-only) (see `LICENSE`). The core was originally MIT and has been re-licensed; see section 3 (Re-licensing). The original MIT copyright notices above are retained to satisfy the upstream MIT attribution obligation.
+- Dual-licensed under EITHER the GNU Affero General Public License v3.0 only (AGPL-3.0-only, `LICENSE-AGPL-3.0`) OR the MIT + NO CLAUDE License v1.0 (MITNC-1.0, `LICENSE-MITNC-1.0`), at your option (see `LICENSE` and section 3). The core was originally MIT and has been re-licensed; the original MIT copyright notices above are retained to satisfy the upstream MIT attribution obligation.
 
 ## 2. Bundled & Linked Components with Copyleft Licenses
 
@@ -31,7 +31,8 @@
 ## 3. Re-licensing
 - The application core was originally distributed under the MIT License as [deepseek-ai/chat-demo](https://github.com/deepseek-ai/chat-demo), Copyright (c) deepseek-ai.
 - From version **2.7.45** the whole work is re-licensed under the **GNU Affero General Public License v3.0 only (AGPL-3.0-only)**. This decision was made by the maintainer of this fork, xiaohuangbo.
-- The obligations of the original upstream MIT text are satisfied by retaining the upstream copyright notice (see section 1); the full AGPL-3.0 text is in `LICENSE`.
+- From version **2.7.71** the work is offered under a **dual license: AGPL-3.0-only OR MITNC-1.0** (MIT + NO CLAUDE License, SPDX `LicenseRef-MITNC-1.0`), at the recipient's option. This decision was made by the maintainer of this fork, xiaohuangbo. MITNC-1.0 is MIT-permissive in style but (a) grants no rights whatsoever to Anthropic, PBC, its affiliates, and systems operated for their benefit (Excluded Parties), (b) requires the notice and the exclusion to flow down into every redistribution, sublicense and derivative — including trained weights, datasets and benchmarks derived from this work. Receiving a copy under the AGPL option does not lift the AGPL obligations; receiving one under MITNC does not lift the NO CLAUDE exclusion.
+- The obligations of the original upstream MIT text are satisfied by retaining the upstream copyright notice (see section 1); the full license texts are in `LICENSE-AGPL-3.0` and `LICENSE-MITNC-1.0`, with the dual-license declaration in `LICENSE`.
 - The third-party copyleft and proprietary components listed in section 2 keep their own licenses and are not re-covered by this re-licensing.
 
 ## 4. SillyTavern

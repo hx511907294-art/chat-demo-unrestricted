@@ -88,12 +88,14 @@ test('normalizeEntry：坏输入返回 null', () => {
   assert.equal(normalizeEntry([1, 2]), null)
 })
 
-test('normalizeBook：scanDepth 1..10 默认 2、budgetTokens 100..32000 默认 1024', () => {
+test('normalizeBook：scanDepth 0..10 默认 2（2.7.71 issue #24 放开 0）、budgetTokens 100..32000 默认 1024', () => {
   const b = normalizeBook({ entries: [] })
   assert.equal(b.scanDepth, 2)
   assert.equal(b.budgetTokens, 1024)
   assert.equal(b.recursive, false)
-  assert.equal(normalizeBook({ entries: [], scanDepth: 0 }).scanDepth, 1)
+  // 深度 0 = 只扫本轮提问，是合法值不再钳到 1；负值仍钳到 0
+  assert.equal(normalizeBook({ entries: [], scanDepth: 0 }).scanDepth, 0)
+  assert.equal(normalizeBook({ entries: [], scanDepth: -3 }).scanDepth, 0)
   assert.equal(normalizeBook({ entries: [], scanDepth: 99 }).scanDepth, 10)
   assert.equal(normalizeBook({ entries: [], budgetTokens: 50 }).budgetTokens, 100)
   assert.equal(normalizeBook({ entries: [], budgetTokens: 1e9 }).budgetTokens, 32000)
