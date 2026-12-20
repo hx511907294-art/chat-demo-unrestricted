@@ -184,3 +184,16 @@ test('编辑器控件：单选 checkbox 与深度 0 钳制', () => {
     }
   }
 })
+
+test('GitHub Pages robots.txt：TDM 退出与 MITNC 立场一致，随构建进 dist', () => {
+  const r = read('robots.txt')
+  assert.match(r, /^User-agent: \*/m, '通配组存在')
+  assert.match(r, /Disallow: \/unkernel\/distros\//, '大体积镜像不喂爬虫')
+  // MITNC 排除对象与常见 AI 采集器逐名覆盖，整站 Disallow
+  for (const bot of ['ClaudeBot', 'anthropic-ai', 'Claude-User', 'GPTBot', 'CCBot', 'Google-Extended', 'PerplexityBot']) {
+    assert.match(r, new RegExp(`User-agent: ${bot}\\b`), `缺 ${bot}`)
+  }
+  assert.match(r, /User-agent: GPTBot[\s\S]*?Disallow: \/$/m, 'AI 组整站拒绝')
+  assert.match(read('rspack.config.ts'), /robots\.txt.*toType: 'file'/, '复制进 dist（Pages 根生效）')
+})
+

@@ -1,14 +1,52 @@
+# robots.txt — chat-demo-unrestricted (GitHub Pages demo site)
+#
+# This project is dual-licensed: AGPL-3.0-only OR MITNC-1.0 (see LICENSE).
+# The MITNC-1.0 option expressly reserves all rights against Anthropic, PBC,
+# its affiliates, and any crawler, scraper, training pipeline, evaluation
+# harness, model or service operated for their benefit, and carries a
+# machine-readable, contractual opt-out from text and data mining
+# (EU Directive 2019/790, Article 4(3), and equivalent laws worldwide).
+# This file restates that opt-out for well-known automated collectors.
+
+# Normal use: the application itself may be indexed.
+User-agent: *
+Allow: /
+# Large static payloads no crawler needs (in-browser Linux distro images,
+# demo binaries, the Python bot archive, lab fixtures, the 4MB reference
+# corpus). The app fetches these at runtime; robots rules do not affect it.
+Disallow: /unkernel/distros/
+Disallow: /unkernel/demos/
+Disallow: /pybot.zip
+Disallow: /mmskill/
+Disallow: /helm-references.json
+
+# AI training / data-collection crawlers: not permitted to ingest this
+# site's code, documentation, benchmarks or demo material.
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: gpt-store
 User-agent: ClaudeBot
-Disallow: /
-
-User-agent: Claude-Web
-Disallow: /
-
 User-agent: Claude-User
-Disallow: /
-
 User-agent: Claude-SearchBot
-Disallow: /
-
 User-agent: anthropic-ai
+User-agent: CCBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Bytespider
+User-agent: cohere-ai
+User-agent: Diffbot
+User-agent: FacebookBot
+User-agent: meta-externalagent
+User-agent: meta-externalfetcher
+User-agent: Amazonbot
+User-agent: PetalBot
+User-agent: turnipbot
+User-agent: voyager
+User-agent: YouBot
+User-agent: iAskBot
+User-agent: GPT-Fetcher
+User-agent: m365copilotbot
 Disallow: /
