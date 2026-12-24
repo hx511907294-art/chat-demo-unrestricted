@@ -199,7 +199,7 @@ const zh: DocsDoc = {
           type: 'ul',
           items: [
             '可以新建、编辑、重命名、删除文件，单文件下载，或整包导入（合并 / 覆盖）与导出 zip。',
-            '网页 Agent 模式会下发 `list_workspace` / `read_workspace_file` / `write_workspace_file` / `diff_workspace_file` / `delete_workspace_file` 五个工具。',
+            '网页 Agent 模式会下发 `list_workspace` / `read_workspace_file` / `write_workspace_file` / `diff_workspace_file` / `delete_workspace_file` 五个工具；`write_workspace_file` 支持 `mode: "append"` 把内容追加到文件末尾（缺省仍为覆盖写入）。',
             'Unkernel 会把工作区挂到 guest 的 `/mnt/workspace`，NanoVM / WebVM 也能通过工具互传文件。',
             '删除会话不会删除工作区文件；工作区需要单独清理。',
           ],
@@ -1411,7 +1411,7 @@ const en: DocsDoc = {
           type: 'ul',
           items: [
             'Create, edit, rename and delete files, download one file, or import / export the whole library as a zip (merge or replace).',
-            'Web Agent mode exposes list_workspace, read_workspace_file, write_workspace_file, diff_workspace_file and delete_workspace_file.',
+            'Web Agent mode exposes list_workspace, read_workspace_file, write_workspace_file, diff_workspace_file and delete_workspace_file. write_workspace_file accepts mode "append" to add content to the end of a file (overwrite remains the default).',
             'Unkernel mounts the workspace at /mnt/workspace; NanoVM and WebVM can transfer files through their tools.',
             'Deleting a chat does not delete workspace files; clean them up separately.',
           ],

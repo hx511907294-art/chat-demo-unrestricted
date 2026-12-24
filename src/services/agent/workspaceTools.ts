@@ -97,16 +97,21 @@ const writeTool: AgentTool = {
   id: 'write_workspace_file',
   label: '写入工作区文件',
   labelEn: 'Write workspace file',
-  summary: '把完整内容写入虚拟工作区文件，可新建；执行前需要确认。',
+  summary: '把内容写入虚拟工作区文件，可新建、可覆盖、可追加；执行前需要确认。',
   summaryEn:
-    'Write full content to a workspace file, creating it if needed; asks for confirmation.',
+    'Write content to a workspace file — overwrite or append, creating it if needed; asks for confirmation.',
   description:
-    '把完整内容写入工作区文件，允许新建文件。写入前需要用户确认；内容只保存在浏览器本地的虚拟工作区里。写入会覆盖同名文件的全部内容。',
+    '把内容写入工作区文件，允许新建文件。写入前需要用户确认；内容只保存在浏览器本地的虚拟工作区里。mode 缺省为 overwrite，会覆盖同名文件的全部内容；做流水账、笔记追加这类「只加不改」的场景传 mode=append，把 content 追加到文件末尾（文件不存在则新建），不必先读整个文件。',
   inputSchema: {
     type: 'object',
     properties: {
       path: { type: 'string', description: '相对路径，例如 notes/plan.md' },
-      content: { type: 'string', description: '完整文件内容（覆盖写入）' },
+      content: { type: 'string', description: '要写入的文件内容' },
+      mode: {
+        type: 'string',
+        enum: ['overwrite', 'append'],
+        description: 'overwrite（缺省）覆盖整文件；append 追加到文件末尾，适合日志式增量记录',
+      },
     },
     required: ['path', 'content'],
     additionalProperties: false,
@@ -116,7 +121,20 @@ const writeTool: AgentTool = {
   run: async (input) => {
     const path = str(input, 'path')
     const content = str(input, 'content')
-    const result = saveWorkspaceFile(path, content)
+    const append = input.mode === 'append'
+    let finalContent = content
+    if (append) {
+      const existing = readWorkspaceFile(path)
+      if (existing) {
+        if (!isTextFile(existing)) {
+          return fail(`「${path}」是二进制文件，无法按文本追加。请改用覆盖写入。`)
+        }
+        // 追加不插额外换行——分隔符（如每行开头的 "- " 或空行）由调用方写进 content，
+        // 让模型自己掌控日志格式，比工具猜一个 \n 更稳定。
+        finalContent = existing.content + content
+      }
+    }
+    const result = saveWorkspaceFile(path, finalContent)
     if (!result.ok) {
       const reasons: Record<string, string> = {
         path: '路径不合法：只允许相对路径，且不能包含 ..',
@@ -127,7 +145,11 @@ const writeTool: AgentTool = {
       return fail(reasons[result.reason] ?? '写入失败')
     }
     return ok(
-      `已${result.created ? '创建' : '更新'}文件「${result.file.path}」（${content.length} 字符）。`
+      result.created
+        ? `已创建文件「${result.file.path}」（${finalContent.length} 字符）。`
+        : append
+          ? `已向「${result.file.path}」追加 ${content.length} 字符（现共 ${finalContent.length} 字符）。`
+          : `已更新文件「${result.file.path}」（${finalContent.length} 字符）。`
     )
   },
 }

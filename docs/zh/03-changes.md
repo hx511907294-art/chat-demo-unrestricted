@@ -2306,6 +2306,20 @@ Android: `deepseek-unrestricted-2.7.62.apk` · versionCode 332 · 115.6 MiB · S
 - **lore 回环与「只扫用户消息」**：报告人观察到 Depth notes (d1) 反复注入花园/浴室等「最近两条消息没有关键词」的条目——窗口构造本身已修好（3.131 复测 notes=0），真身是 lore 反馈回环：注入的设定让角色在回复里复述关键词，scanDepth≥1 的窗口含最近一条助手消息，于是下一轮被角色自己的回复再触发，永不断电；而报告人想用的两个逃生门（深度 0、单选）恰好被上一条 UI 回归堵死。新增书级 `scanUserOnly`：扫描窗口剔除助手消息，角色说什么都不会触发自己。引擎（`scanTextFor`）、模拟器（扫描循环角色过滤）、编辑器开关（三语文案）、ST 导入导出（`scan_user_only`）四处同步，模拟器与真实回合语义一致的回归用例双向断言（开/关）。
 - **验证**：`tests/release-72.test.mjs` 9 项——кот/который 与 подушка 不误中、独立词与大小写敏感仍对、café 词内、ASCII/CJK 旧行为不回退、store 保存路径 exclusive/0/scanUserOnly 三字段、input min=0 源码断言、planTavernTurn 开/关对照（默认复现回环、开启断开）、模拟器同语义、ST 往返、三语键。
 
+## 3.133 酒馆工具轮正文去重 (2.7.74, issue #25)
+
+- **现象与根因**：酒馆会话经 outgoing 正则追加 OOC 指令让模型「先静默调用 write_workspace_file 再写回复」时，模型经常先把整段角色扮演正文当作「调用前草稿」输出完才发起 tool_use，拿到 tool_result 的续写轮又把全文重新生成一遍——工具循环里每轮的内容块按接收顺序并进同一条消息，一个气泡里就粘了两份全文。这是模型行为与协议拼接的叠加产物：Anthropic 协议本就允许「text → tool_use → text」在同一条 assistant 消息里共存，客户端此前照单全收。
+- **修复**：`store.ts` 的工具往返循环在酒馆会话进入工具分支时记录此刻正文长度（`countAnswerChars`，模板提示不计入），最终轮（stop_reason 不再是 tool_use）调 `dropTavernDraftPrefix` 把这段草稿前缀按块剥离——切断点落在块中间时保留该块剩余文本，整块属于草稿时连引用标记一起作废；思考块与工具徽章块原样不动。两条安全阀：工具后续写没有产出新正文时草稿保留原样（绝不把回复裁成空）；剥离只作用于展示与落库的回复对象，回传给模型的 `tool_use` 历史仍按协议含草稿原文，配对与语义不受影响。去重放在 response 正则、不完整句裁剪与状态条抽取之前，后处理链看到的都是去重后的文本。
+- **验证**：`tests/release-74.test.mjs` 10 项——计数排除模板、重复正文只留最终版、无新正文不裁空、跨块切断与引用作废、模板块不被裁、零长短路、append schema 与三种落盘路径、二进制拒绝、store 接线顺序源码断言。
+
+## 3.134 write_workspace_file 追加模式 (2.7.74, issue #25)
+
+- **动机**：把 workspace 文件当流水账（notes.md 记一行算一行）时，覆盖写要求模型先读回整个文件再原样带回，费 token 且一旦模型偷懒就丢历史行。issue 建议新增 append 工具或参数，取参数方案——五个工具的清单不变，模型在同一个 schema 里自然发现。
+- **实现**：`mode` 入参取 `overwrite`（缺省，行为与此前完全一致）或 `append`：文件存在则把 `content` 原样拼接到末尾（不擅自插换行——日志分隔交给调用方的 content 掌控，格式确定性更高），不存在则新建；二进制文件追加明确报错改走覆盖。容量与文件数上限沿用 `saveWorkspaceFile` 的既有校验（tooLarge/tooManyFiles/totalTooLarge 对拼接后的总大小生效）。成功回显区分三种话术：新建 / 「已追加 N 字符（现共 M 字符）」/ 更新。工具 description 同步说明适用场景，随 schema 下发。
+- **验证**：release-74 测试覆盖 append 新建→两次追加的文件内容逐字符断言、缺省覆盖不回归、二进制拒绝、schema 枚举与非必填。
+
+Android: `deepseek-unrestricted-2.7.74.apk` · versionCode 344 · 123.1 MiB · SHA-256 `aee11ffe705f6bf8d2f68112493b5beb5bfa3ff037f3d050792a0b4a1571ea3e`
+
 Android: `deepseek-unrestricted-2.7.72.apk` · versionCode 342 · 123.1 MiB · SHA-256 `827d57a87894887cb401c0de0806a1f6608dee4aaa61ca12b04288278a709621`
 
 Android: `deepseek-unrestricted-2.7.71.apk` · versionCode 341 · 123.1 MiB · SHA-256 `c48a5a1d0f578bd726a29c6da928e1d00942c1cf18c4d293cac60223c373485f`

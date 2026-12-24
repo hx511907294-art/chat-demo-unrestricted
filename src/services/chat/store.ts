@@ -184,6 +184,8 @@ import {
   applyCustomBody,
   applyEvent,
   canContinueReply,
+  countAnswerChars,
+  dropTavernDraftPrefix,
   getContextRounds,
   getReplyAnswerText,
   getReplyThinking,
@@ -3764,6 +3766,10 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
   /** 客户端工具往返：每轮把 tool_use 收齐，执行后作为 tool_result 追加到下一轮请求 */
   const toolMessages: MessageParam[] = []
   let toolRounds = 0
+  // 酒馆工具轮草稿（2.7.74 · issue #25）：最后一次 tool_use 之前已流出的正文字符数。
+  // 模型爱在调工具前把整段 RP 回复写完、拿到结果后再写一遍，两段并进同一条消息就是重复正文；
+  // 最终轮用它剥掉工具前的草稿前缀。
+  let tavernDraftChars = 0
   try {
     for (let attempt = 0; ; attempt += 1) {
       /** 附件补齐前出错属于上传失败，请求还没有发出 */
@@ -4477,6 +4483,19 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         // 酒馆回复后处理：response 正则脚本 + 不完整句裁剪；仅在最终轮（无工具续跑）应用一次，
         // 避免工具多轮里对中间文本重复变换。
         if (tavernPlan && reply.stopReason !== 'tool_use') {
+          // 草稿去重（2.7.74 · issue #25）：工具轮之前流出的正文是「被打断的草稿」，
+          // 续写轮如果产出了新正文就把它从块里剥掉，一个气泡只留最后一版；
+          // 续写没有新正文时原样保留，绝不把整条回复裁空。放在 response 正则之前，
+          // 让后处理与状态条抽取看到的都是去重后的文本。
+          if (tavernDraftChars > 0) {
+            const trimmed = dropTavernDraftPrefix(reply, tavernDraftChars)
+            if (trimmed !== reply) {
+              reply = trimmed
+              updateReply(sessionId, reply)
+              persist(sessionId)
+            }
+            tavernDraftChars = 0
+          }
           const tavernState2 = useTavern.getState()
           const sessionRegexIds = tavernMeta?.regexIds
           const responseScripts = tavernState2.regexScripts.filter(
@@ -4534,6 +4553,11 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         ) {
           const originalContent = continuation.content()
           toolRounds += 1
+          // 酒馆会话：记下此刻已流出的正文字符数。工具后续写若再次输出正文，
+          // 前缀这一段就是被打断的草稿，最终轮按它去重（issue #25）。
+          if (tavernMeta) {
+            tavernDraftChars = countAnswerChars(reply)
+          }
           const calls: ChatToolCall[] = [...toolSlots.values()].map((slot) => {
             let input: unknown = {}
             if (slot.json.trim() !== '') {

@@ -202,6 +202,52 @@ export const applyCustomBody = (
   }
 }
 
+/** 正文块（不含模板提示）的总字符数，用于工具轮草稿定位 */
+export const countAnswerChars = (reply: Pick<AssistantMessage, 'blocks'>): number => {
+  let total = 0
+  for (const block of reply.blocks) {
+    if (block.type === 'text' && !block.isTemplate) {
+      total += block.text.length
+    }
+  }
+  return total
+}
+
+/**
+ * 酒馆工具轮草稿去重（2.7.74 · issue #25）。
+ * 模型在角色扮演回复中途调用工具时，常先把整段 RP 回复写完才发起 tool_use，
+ * 拿到工具结果后又把整段回复重新生成一遍——两段文本按接收顺序并进同一条消息，
+ * 表现为「一个气泡里粘了两份全文」。
+ * draftChars 传最后一次 tool_use 之前的正文总长：若现在正文比草稿更长
+ * （说明工具之后模型确实续写了新正文），按块序剥掉草稿前缀；
+ * 若工具之后没有新正文（模型只回了工具、续写轮空手），保留草稿原样——绝不把回复清成空。
+ * 思考块与工具徽章块不动，模板提示不参与计数也不被裁剪。
+ */
+export const dropTavernDraftPrefix = (
+  reply: AssistantMessage,
+  draftChars: number
+): AssistantMessage => {
+  if (draftChars <= 0 || countAnswerChars(reply) <= draftChars) {
+    return reply
+  }
+  let cut = draftChars
+  const blocks: ReplyBlock[] = []
+  for (const block of reply.blocks) {
+    if (cut <= 0 || block.type !== 'text' || block.isTemplate) {
+      blocks.push(block)
+      continue
+    }
+    if (block.text.length <= cut) {
+      // 整块都属于草稿；引用标记随正文一起作废
+      cut -= block.text.length
+      continue
+    }
+    blocks.push({ type: 'text', text: block.text.slice(cut) })
+    cut = 0
+  }
+  return { ...reply, blocks }
+}
+
 /**
  * 回复是否保留了服务端已下发的正文或思维链。
  * 拒绝回复默认被清空，只有开启防撤回时才有内容，界面据此决定是否按正常回复展示。

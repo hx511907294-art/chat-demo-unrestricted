@@ -174,7 +174,7 @@ export const zhTW: DocsDoc = {
           type: 'ul',
           items: [
             '可以新建、編輯、重新命名、刪除檔案，單檔案下載，或整包匯入（合併 / 覆蓋）與匯出 zip。',
-            '網頁 Agent 模式會下發 `list_workspace` / `read_workspace_file` / `write_workspace_file` / `diff_workspace_file` / `delete_workspace_file` 五個工具。',
+            '網頁 Agent 模式會下發 `list_workspace` / `read_workspace_file` / `write_workspace_file` / `diff_workspace_file` / `delete_workspace_file` 五個工具；`write_workspace_file` 支援 `mode: "append"` 把內容追加到檔案末尾（缺省仍為覆蓋寫入）。',
             'Unkernel 會把工作區掛到 guest 的 `/mnt/workspace`，NanoVM / WebVM 也能通過工具互傳檔案。',
             '刪除會話不會刪除工作區檔案；工作區需要單獨清理。',
           ],

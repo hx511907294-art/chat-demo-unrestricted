@@ -91,7 +91,7 @@ KS_PASS=<keystore-pass> ./构建APK.sh   # signed Android APK
 ```
 
 Or just use the [live demo](https://chat-unrestricted.fur0.com/): paste a DeepSeek API key and go.
-Prebuilt APK: `deepseek-unrestricted-2.7.72.apk` in [Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) (123.1 MiB, versionCode 342, SHA-256 `827d57a87894887cb401c0de0806a1f6608dee4aaa61ca12b04288278a709621`; see [android/README.md](android/README.md)).
+Prebuilt APK: `deepseek-unrestricted-2.7.74.apk` in [Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) (123.1 MiB, versionCode 344, SHA-256 `aee11ffe705f6bf8d2f68112493b5beb5bfa3ff037f3d050792a0b4a1571ea3e`; see [android/README.md](android/README.md)).
 
 ## Docs
 
@@ -99,6 +99,7 @@ Prebuilt APK: `deepseek-unrestricted-2.7.72.apk` in [Releases](https://github.co
 
 ## Recent releases
 
+- **2.7.74** Issue #25: tavern tool-round answer dedup — when the model writes the full roleplay reply as a pre-tool draft and regenerates it after the tool result, the bubble now keeps only the final version (a draft is never trimmed into emptiness); `write_workspace_file` gains a `mode: "append"` for running-log notes without reading the whole file back — [§3.133](docs/en/03-changes.md#3133-tavern-tool-round-answer-deduplication-2774-issue-25) · [§3.134](docs/en/03-changes.md#3134-write_workspace_file-append-mode-2774-issue-25)
 - **2.7.72** Issue #24 follow-ups: the tavern store no longer swallows the Exclusive toggle or scan depth 0 on save, whole-word matching is Unicode-aware (Russian кот stops firing inside который; CJK behavior unchanged), and world books gain a per-book “User messages only” switch that breaks the lore feedback loop keeping depth notes stuck — [§3.132](docs/en/03-changes.md#3132-issue-24-follow-ups-store-normalizer-swallowing-config--unicode-whole-word--user-only-scanning-2772)
 - **2.7.71** Dual license: AGPL-3.0-only OR MITNC-1.0 (MIT + NO CLAUDE), pick either — MITNC drops copyleft but bars Anthropic and systems operated for its benefit from any rights, with notice flow-down; world book triggers fixed (issue #24): per-book scan windows, strict per-book recursion, scan depth 0 and per-entry “Exclusive” solo triggers, group chat now matching the simulator — [§3.130](docs/en/03-changes.md#3130-dual-license-agpl-30-only-or-mitnc-10-2771)
 - **2.7.70** Compression summaries now loop: edit a draft and “Regenerate from draft” rebuilds on top of your rewrite; PTC/Creator show tool-round costs upfront (menu line + switch toast + card note); the memory panel ingests PDFs (lazy pdf.js), Markdown and whole code folders into the RAG knowledge base via the workspace; sessions export as one self-contained offline HTML — [§3.129](docs/en/03-changes.md#3129-summary-loop--upfront-costs--knowledge-base-ingest--self-contained-html-export-2770)
