@@ -3492,6 +3492,9 @@ export const en = {
   changelogV2761Title: 'v2.7.61 · 2026-12',
   changelogV2761Import:
     'The confirm dialog for importing chat history (both replace and merge import, under Settings → Data management) gains an "Import options" section. 1) For chats with edited questions or regenerated answers, choose whether to import all branches (the default; switch between versions after importing) or only the branch currently shown. 2) Import only the most recently updated chats; leave empty for all, and the result states how many were left out. 3) Cap the messages kept per chat; leave empty for no limit. When the cap is exceeded the most recent messages are kept and the chat starts from a complete question. The branch switch is on by default (import all branches) and the other two are empty by default, so an unchanged import behaves as before.',
+  changelogV2775Title: 'v2.7.75 · 2026-12',
+  changelogV2775BookEditor:
+    'Issue #26, three world book editor fixes: ① the entry Comment field swallowed trailing spaces — the same bug #18 fixed for the book name and keys: the store trims on every save while onChange wrote straight through, so a space typed mid-word vanished instantly and you had to back up to re-insert it. Comment now uses the same draft input, committed and re-read on blur or Enter. ② Newly created entries default to “Insert at depth” instead of “Into definitions” — the old default stitched lore near the top of the prompt, so every dynamically triggered entry invalidated the whole prefix cache; one quick-add no longer silently kills cache hits. ③ The entry list gains a sort dropdown: creation order (default), Name A–Z (localeCompare — Cyrillic follows its own alphabet, é doesn’t fly past Z, 条目2 sorts before 条目10; empty comments fall back to the primary keys), Priority (order ascending) and Enabled first. Sorting is display-only: the book’s stored array and id-based updates are untouched, so entry creation order never changes.',
   changelogV2774Title: 'v2.7.74 · 2026-12',
   changelogV2774ToolDup:
     'Fixed duplicated assistant text around tool calls in Tavern (issue #25): models often emit the entire roleplay reply as a "draft" before calling a workspace tool, then regenerate the whole thing once the tool result arrives, gluing two full versions into one bubble. In Tavern sessions the final round now compares against the answer length recorded at the last tool_use: if the continuation produced new text, the draft prefix is stripped block by block and the bubble keeps only the final version; if it produced none, the draft is kept as-is — never trimmed to empty. The draft still goes back to the model per protocol; only the stored/displayed reply is deduplicated. Response regexes, incomplete-sentence trimming and status extraction now run on the deduplicated text.',
@@ -3795,6 +3798,12 @@ export const en = {
     'Total injection budget for this book (estimated tokens); overflow drops by priority',
   tavernBookRecursiveHint: 'Recursive: newly activated text feeds one more scan round',
   tavernBookUserOnly: 'User messages only',
+  tavernBookSort: 'Sort',
+  tavernBookSortHint: 'Reorders the list display only; stored order and injection behavior are unchanged',
+  tavernBookSortNone: 'Creation order',
+  tavernBookSortName: 'Name A–Z',
+  tavernBookSortPriority: 'Priority',
+  tavernBookSortEnabled: 'Enabled first',
   tavernBookUserOnlyHint: 'Exclude assistant replies from the scan window — keywords the characters echo from injected lore can no longer re-trigger themselves, breaking the depth-note feedback loop',
   tavernBookAddEntry: 'Add entry',
   tavernBookEntryComment: 'Comment',

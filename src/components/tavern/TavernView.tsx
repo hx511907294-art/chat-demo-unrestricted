@@ -1,7 +1,7 @@
 import { tavernTW } from '../../i18n/tavernTW.js'
 import { useSettings } from '../../services/settings.js'
 import clsx from 'clsx'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSiderCollapsed } from '../../app/viewport.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
@@ -30,6 +30,7 @@ import {
   svgAvatar,
 } from '../../services/tavern/chara.js'
 import { loreBookToSt, parseStWorldbook } from '../../services/tavern/stworldbook.js'
+import { sortLoreEntries, type LoreSortMode } from '../../services/tavern/worldbook.js'
 import { parseStChat, stMessagesToTurns } from '../../services/tavern/stchat.js'
 import {
   TAVERN_LIMITS,
@@ -138,7 +139,9 @@ const freshEntry = (): LoreEntry => ({
   useRegex: false,
   order: 100,
   depth: 4,
-  position: 'defs',
+  // issue #26：新条目默认「按深度注入」——into defs 会把条目拼进提示词前部，
+  // 条目动态触发时前缀缓存整段作废；深度注入落在末尾，误建不再拖垮缓存命中。
+  position: 'depth',
   enabled: true,
 })
 
@@ -913,9 +916,14 @@ const EntryRow = ({
   // entryId 变化（切换编辑的条目）时重新同步草稿。
   const [keysDraft, setKeysDraft] = useState(entry.keys.join(', '))
   const [secondaryDraft, setSecondaryDraft] = useState(entry.secondaryKeys.join(', '))
+  // issue #26：Comment 与 #18 的 Keys 同模式——store 的 normalizeLoreEntry 每次保存都
+  // trim+截断，onChange 直连 store 时尾随空格按键即被吞（打字中途想留空格都留不住）。
+  // 改为草稿态输入、失焦（或回车）才提交并回读归一值。
+  const [commentDraft, setCommentDraft] = useState(entry.comment)
   useEffect(() => {
     setKeysDraft(entry.keys.join(', '))
     setSecondaryDraft(entry.secondaryKeys.join(', '))
+    setCommentDraft(entry.comment)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entry.id])
   const parseKeys = (raw: string): string[] =>
@@ -957,10 +965,21 @@ const EntryRow = ({
             <span className={styles.fieldLabel}>{t('tavernBookEntryComment')}</span>
             <input
               className={styles.input}
-              value={entry.comment}
+              value={commentDraft}
               placeholder={t('tavernBookEntryComment')}
               maxLength={TAVERN_LIMITS.NAME}
-              onChange={(event) => patch({ comment: event.target.value })}
+              onChange={(event) => setCommentDraft(event.target.value)}
+              onBlur={() => {
+                const committed = commentDraft.trim().slice(0, TAVERN_LIMITS.NAME)
+                patch({ comment: committed })
+                setCommentDraft(committed)
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  event.currentTarget.blur()
+                }
+              }}
             />
           </label>
           <label className={styles.labeledField}>
@@ -1174,11 +1193,19 @@ const BookEditor = ({ bookId, onClose }: { bookId: string; onClose: () => void }
   // issue #18：世界书名称用草稿态输入，onChange 不即时归一（否则尾随空格被吞、清空被回填），
   // 只在失焦时提交给 store 统一 trim + 回退 + 截断。切书时重新同步草稿。
   const [nameDraft, setNameDraft] = useState(book?.name ?? '')
+  // issue #26：50+ 条目的大书找条目费劲——列表加显示层排序（名称按 localeCompare，
+  // 西里尔/带音标拉丁/数字混排都按语言习惯；优先级=order 升序；启用在前）。
+  // 只排渲染顺序，book.entries 底层数组不动：patch/delete 均按 id 回写，新建顺序不受影响。
+  const [entrySort, setEntrySort] = useState<LoreSortMode>('none')
   useEffect(() => {
     setNameDraft(book?.name ?? '')
     // 仅在切换书籍时重置草稿；编辑期间保持用户正在输入的原文（含空格/空串）
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookId])
+  const entriesSource = book?.entries
+  const sortedEntries = useMemo(() => {
+    return sortLoreEntries(entriesSource ?? [], entrySort)
+  }, [entriesSource, entrySort])
   if (!book) {
     return null
   }
@@ -1279,8 +1306,22 @@ const BookEditor = ({ bookId, onClose }: { bookId: string; onClose: () => void }
           />
           <span>{t('tavernBookUserOnly')}</span>
         </label>
+        <label className={styles.miniField} title={t('tavernBookSortHint')}>
+          <span className={styles.fieldLabel}>{t('tavernBookSort')}</span>
+          <Select
+            value={entrySort}
+            options={[
+              { value: 'none', label: t('tavernBookSortNone') },
+              { value: 'name', label: t('tavernBookSortName') },
+              { value: 'priority', label: t('tavernBookSortPriority') },
+              { value: 'enabled', label: t('tavernBookSortEnabled') },
+            ]}
+            onChange={(value) => setEntrySort(value as LoreSortMode)}
+            ariaLabel={t('tavernBookSort')}
+          />
+        </label>
       </div>
-      {book.entries.map((entry) => (
+      {sortedEntries.map((entry) => (
         <EntryRow
           key={entry.id}
           entry={entry}

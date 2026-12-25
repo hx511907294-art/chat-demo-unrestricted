@@ -535,3 +535,33 @@ export const bookStats = (book: LoreBook | null | undefined): LoreStats => {
   }
   return { total: entries.length, enabled, constants, regex }
 }
+
+/**
+ * 书内条目列表的显示排序（issue #26，2.7.75）。只产出新数组，绝不改动传入顺序——
+ * book.entries 的存储序（创建顺序、批量编辑的引用性）保持原样，UI 的回写一律按 id。
+ * name 用 localeCompare(numeric, base)：西里尔按字母表序、é 不甩到 Z 后、条目2 排在条目10 前；
+ * comment 为空的条目拿主关键词顶上，和列表标题的取法一致。
+ */
+export type LoreSortMode = 'none' | 'name' | 'priority' | 'enabled'
+
+export const sortLoreEntries = <
+  T extends { comment: string; keys: string[]; order: number; enabled: boolean }
+>(
+  entries: readonly T[],
+  mode: LoreSortMode
+): T[] => {
+  const list = [...entries]
+  if (mode === 'name') {
+    list.sort((a, b) =>
+      (a.comment || a.keys.join(', ')).localeCompare(b.comment || b.keys.join(', '), undefined, {
+        numeric: true,
+        sensitivity: 'base',
+      })
+    )
+  } else if (mode === 'priority') {
+    list.sort((a, b) => a.order - b.order)
+  } else if (mode === 'enabled') {
+    list.sort((a, b) => Number(b.enabled) - Number(a.enabled))
+  }
+  return list
+}

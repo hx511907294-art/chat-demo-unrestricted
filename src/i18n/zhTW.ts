@@ -3295,6 +3295,9 @@ export const zhTW: Record<keyof typeof zh, string> = {
   changelogV2761Title: 'v2.7.61 · 2026-12',
   changelogV2761Import:
     '設定 → 資料管理 → 匯入歷史對話（覆蓋匯入與追加合併）的確認框新增「匯入選項」：① 編輯過提問或重新生成過回答的對話，可選擇匯入全部分支（預設，匯入後可切換查看各版本）或只匯入目前顯示的分支；② 可只匯入最近更新的若干個對話，留空表示全部，未匯入的對話數會在結果中註明；③ 可限制單個對話最多保留的訊息數，留空表示不限制，超出時保留最近的訊息並從一條完整的提問開始。分支開關預設開啟（匯入全部分支），另外兩項預設留空；不改動時匯入結果與之前一致。',
+  changelogV2775Title: 'v2.7.75 · 2026-12',
+  changelogV2775BookEditor:
+    'issue #26 世界書編輯器三連：① 條目 Comment 輸入框吞尾隨空格——與 #18 修過的書名/關鍵字同病：store 每次儲存都 trim，而 onChange 直連 store，空格鍵按下即被吞，只能先連打再回頭補。現在 Comment 採用 #18 同款草稿態輸入，失焦（或回车）才提交並回讀歸一值，帶空格的標題正常連打。② 新建條目預設位置改為「按深度注入」——原預設「併入定義」把 lore 拼進提示詞前部，條目一動態觸發就整段作廢前綴快取；改預設值堵住「快速建條目顺手砸快取」的坑。③ 條目清單新增排序下拉：建立順序（預設）、名稱 A–Z（localeCompare——俄語按西里爾字母表序、é 不甩到 Z 後、條目2 排在條目10 前，空標題回退用主關鍵字）、優先級（order 升序）、啟用在前；只排顯示，書內底層陣列與按 id 回寫一動不動，新條目落位不受排序影響。',
   changelogV2774Title: 'v2.7.74 · 2026-12',
   changelogV2774ToolDup:
     '修復酒館工具輪正文重複（issue #25）：模型在回覆中途呼叫工作區工具時，常先把整段角色扮演回覆當作「呼叫前草稿」寫完，拿到工具結果後又把全文重新生成一遍，兩段併進同一個氣泡，看起來就是「一則回覆兩份全文」。現在酒館會話在最終輪定稿時，依最後一次 tool_use 時刻的正文長度比對：工具之後若產出新正文，就逐塊剝除草稿前綴，氣泡裡只留最終版；工具之後沒有新正文則草稿原樣保留，絕不裁成空。草稿仍依協議回傳給模型，只對顯示與寫入做去重；response 正則、不完整句裁減與狀態條抽取此後看到的都是去重後的文字。',
@@ -3593,6 +3596,12 @@ export const zhTW: Record<keyof typeof zh, string> = {
   tavernBookBudgetHint: '本書注入正文的總預算（估算 token），超出按優先順序丟棄',
   tavernBookRecursiveHint: '遞迴啟用：已注入條目的正文再參與一輪關鍵字掃描',
   tavernBookUserOnly: '只掃用戶訊息',
+  tavernBookSort: '排序',
+  tavernBookSortHint: '僅調整列表顯示順序，條目的儲存順序與注入行為不受影響',
+  tavernBookSortNone: '建立順序',
+  tavernBookSortName: '名稱 A–Z',
+  tavernBookSortPriority: '優先級',
+  tavernBookSortEnabled: '啟用在前',
   tavernBookUserOnlyHint: '掃描視窗剔除角色回覆：角色帶著設定複述的關鍵字不會再觸發自己，打斷深度筆記的 lore 迴環（換場景後舊條目不再賴著注入）',
   tavernBookAddEntry: '新增條目',
   tavernBookEntryComment: '備註名',

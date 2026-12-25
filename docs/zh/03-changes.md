@@ -2318,6 +2318,15 @@ Android: `deepseek-unrestricted-2.7.62.apk` · versionCode 332 · 115.6 MiB · S
 - **实现**：`mode` 入参取 `overwrite`（缺省，行为与此前完全一致）或 `append`：文件存在则把 `content` 原样拼接到末尾（不擅自插换行——日志分隔交给调用方的 content 掌控，格式确定性更高），不存在则新建；二进制文件追加明确报错改走覆盖。容量与文件数上限沿用 `saveWorkspaceFile` 的既有校验（tooLarge/tooManyFiles/totalTooLarge 对拼接后的总大小生效）。成功回显区分三种话术：新建 / 「已追加 N 字符（现共 M 字符）」/ 更新。工具 description 同步说明适用场景，随 schema 下发。
 - **验证**：release-74 测试覆盖 append 新建→两次追加的文件内容逐字符断言、缺省覆盖不回归、二进制拒绝、schema 枚举与非必填。
 
+## 3.135 世界书编辑器三连：Comment 草稿态 / 默认按深度注入 / 条目排序 (2.7.75, issue #26)
+
+- **Comment 吞尾随空格**：与 #18 修过的书名/关键词同病——`tavernStore.normalizeLoreEntry` 保存路径每次 `trimStr`，而条目编辑器的 Comment 输入框 onChange 直连 store，每个按键都走一轮「写入→归一→回读」，尾随空格按键即被吞。修复对齐 #18 模式：`commentDraft` 本地草稿态、`entry.id` 切换时重同步（并入既有条目键草稿的 effect）、失焦或回车才提交并回读归一值。Group 字段保持 onChange 即 trim 不变——组名是匹配键，前导/尾随空格本无意义。
+- **新条目默认「按深度注入」**：`freshEntry()` 的 `position` 从 `'defs'` 改为 `'depth'`。into defs 把条目拼进提示词定义区（前部），条目动态触发即整段前缀缓存失效；depth 注入落在对话尾部，误建不砸缓存。store 兜底（非法 position 归 `'depth'`）与 ST 导入映射（0/1/3→defs、2→depth）不动——显式语义仍归显式数据管，只改「用户没选时」的默认。
+- **书内条目排序**：`worldbook.ts` 新增纯函数 `sortLoreEntries(entries, mode)`（`none|name|priority|enabled`）：name 用 `localeCompare(undefined, { numeric: true, sensitivity: 'base' })`——西里尔按自身字母表（кот 在 который 前）、é 不甩到 Z 后、条目2 排在条目10 前，comment 空时回退主关键词（与列表标题取法一致）；priority 按 `order` 升序；enabled 启用在前（组内稳定保序）。BookEditor 头部加排序下拉（三语 `tavernBookSort*` 六键），列表渲染换成 `sortedEntries`；**只排显示**——`book.entries` 存储数组与按 id 的 patch/delete 回写完全不动，新建条目永远追加在真实数组末尾。
+- **验证**：`tests/release-75.test.mjs` 9 项——西里尔/数字感知/大小写不敏感、comment 空回退、priority/enabled 稳定、none 返回副本不伤源、freshEntry 默认源码断言、Comment 草稿接线断言、显示排序与按 id 回写断言、三语键、ST position 导入映射不回归。
+
+Android: `deepseek-unrestricted-2.7.75.apk` · versionCode 345 · 123.1 MiB · SHA-256 `7c5c02541a97c5cd1cc98130628ff10121c2f40a64c7cccb55ebf85769f61565`
+
 Android: `deepseek-unrestricted-2.7.74.apk` · versionCode 344 · 123.1 MiB · SHA-256 `aee11ffe705f6bf8d2f68112493b5beb5bfa3ff037f3d050792a0b4a1571ea3e`
 
 Android: `deepseek-unrestricted-2.7.72.apk` · versionCode 342 · 123.1 MiB · SHA-256 `827d57a87894887cb401c0de0806a1f6608dee4aaa61ca12b04288278a709621`
