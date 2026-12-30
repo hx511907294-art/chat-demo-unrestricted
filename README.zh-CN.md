@@ -91,7 +91,7 @@ KS_PASS=<keystore口令> ./构建APK.sh   # 签名 Android APK
 ```
 
 不想动手就用 [在线版](https://chat-unrestricted.fur0.com/)：贴一个 DeepSeek API Key，开聊。
-预构建 APK：[Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) 里的 `deepseek-unrestricted-2.7.81.apk`（123.1 MiB，versionCode 351，SHA-256 `6463dbc2d96cb47af6f6dfd5e02b36a3b285081ab14b1a0799a6091509d6404f`，详见 [android/README.md](android/README.md)）。
+预构建 APK：[Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) 里的 `deepseek-unrestricted-2.7.82.apk`（123.1 MiB，versionCode 352，SHA-256 `86e7c6dd6d8c97bfe88d33f473773b03727fa8f0f0219959f4e89afc6b92f1ab`，详见 [android/README.md](android/README.md)）。
 
 ## 🖥️ 桌面端
 
@@ -111,6 +111,7 @@ KS_PASS=<keystore口令> ./构建APK.sh   # 签名 Android APK
 
 ## 最近版本
 
+- **2.7.82** 每轮检查全部附件：超出服务端 20 个 document 块的纯文本附件全部并入各自提问正文（issue #29）——修掉「并入正文」从未生效的根因（落库丢 `inline` 标记，附件被补传成文档块、正文从未进入请求），并把判定从「加文件时只处理新加的一个」改成「每轮按请求顺序处理全部附件」；最早的 20 个文档块不动，请求前缀跨轮逐字节稳定，缓存命中不再被打掉；加文件时的选择窗随之移除 — [§3.143](docs/zh/03-changes.md#3143-每轮检查全部附件超出文档预算的纯文本并入各自提问-2782)
 - **2.7.81** 内容安全拒答（按官方 safety.md 新规则）：`400 Content Exists Risk` 与「响应以拒答结束」两种拒答都识别，已展示内容不删除，提示「重试 / 开启输入扰动」两个选项——重试走重新生成，开启扰动则点亮扰动开关后按当前设置重发上一条提问（扰动后的文本入库，界面即下发）。顺带修掉 Responses 协议把 `content_filter` 误判成输出上限 / 流失败的缺陷；设置-破甲的防撤回与跳过安全审核说明按新规则重写（不传 `safety_check` 等同 low 档） — [§3.142](docs/zh/03-changes.md#3142-内容安全拒答保留已输出内容并给出重试与扰动选项-2781)
 - **2.7.80** 接收附件时的文档上限选择窗：加文件会把请求推过服务端 20 个 document 块、且文件是纯文本时，弹窗让你选「并入提问正文 / 仍作为文档附件 / 取消」——并入后不产生 document 块也不上传（issue #28）。预检口径与请求组装完全一致（裁剪、轮次、压缩截止、投毒伴随附件都算），只有越线的文件才读正文；图片与已内联附件占 0 块永不触发；本地模型不弹 — [§3.141](docs/zh/03-changes.md#3141-接收附件时的文档上限选择窗纯文本可并入提问正文-2780)
 - **2.7.79** 请求级文档块上限：服务端每个请求最多 20 个 document 块，历史附件每轮都会重发，攒到 21 个就整轮被拒（issue #27）。现在组装前按「保新弃旧」算预算，超出的旧附件不再生成 block——提问文字、图片块与内联正文一律保留，tool_use/tool_result 配对不受影响；被摘空的轮次连同回答一起省略，不会发出空 content；超限时弹一次提示说明省略了几个附件 — [§3.140](docs/zh/03-changes.md#3140-请求级文档块上限超过-20-个自动省略较旧附件-2779)

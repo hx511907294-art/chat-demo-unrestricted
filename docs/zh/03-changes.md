@@ -2395,6 +2395,16 @@ Android: `deepseek-unrestricted-2.7.62.apk` · versionCode 332 · 115.6 MiB · S
 - **边界**：关闭防撤回时，响应以拒答结束仍按官方协议丢弃已展示内容、只展示拒答文案，此时不给绕过选项；本地关键词拒答与预设回答不产生请求，不受影响；拒答前已消耗的 Token 按官方规则照常计费，安全审核 Token 计入 `safety_tokens`。
 - **验证**：`tests/content-risk.test.mjs` 8 项（识别与不误判、400 保留内容、refusal 保留 / 丢弃两条路、其它 400 不受影响、接线与三语文案）+ `tests/api-provider.test.mjs` 新增 2 项 Responses 端到端（`content_filter` → `refusal`、`max_output_tokens` → `max_tokens`）。
 
+## 3.143 每轮检查全部附件：超出文档预算的纯文本并入各自提问 (2.7.82)
+
+- **依据**：issue #29 报告「并入正文」看起来生效、缓存命中却丢失，第 24 个文件时提示写「将携带 24 个文档块」，且只并入了最新的一个。根因有两层：① **2.7.80 的「并入提问正文」从未真正生效**——`sendMessage` 落库时丢了 `inline` 标记，于是附件被补传成 document 块、正文一个字节都没拼进请求（同一根因也让「实验性 1M 上下文」的附件失效）；② 判定只在**加文件时**对新加的那一个文件做，而不是每轮对全部附件做。
+- **现在的做法**：**每轮组装请求时**按请求顺序（历史轮次从旧到新，再接本轮提问）数 document 块，**最早的 20 个保持 document 块不动**；排在预算之外的附件只要是纯文本、原件读得到、体积在 1M 上下文内，就**全部并入它所在的那条提问**（文本块，不产生 document 块、不上传）。并入只改请求副本、不写回会话，下一轮按同样的顺序重新判定。
+- **缓存**：最早的 20 个文档块与早期消息跨轮逐字节不变，并入只发生在尾部，因此请求前缀稳定、缓存命中不再被打掉；无法并入的附件（非纯文本 / 读不到原件 / 超过 1M token）仍按 2.7.79 的保新弃旧摘掉并提示。
+- **移除**：加文件时的「文档上限选择窗」（2.7.80 / issue #28）已删除——它只能在加文件时处理新加的单个文件，与「每轮处理全部附件」矛盾。
+- **验证**：`tests/document-inline-every-turn.test.mjs` 9 项（候选顺序、inline 不发 document 块、25 个 txt 端到端只发 20 个 document 块、跨轮前缀逐字节稳定、无法并入时仍保新弃旧、接线与三语文案）；全量 1363 pass / 0 fail。
+
+Android: `deepseek-unrestricted-2.7.82.apk` · versionCode 352 · 123.1 MiB · SHA-256 `86e7c6dd6d8c97bfe88d33f473773b03727fa8f0f0219959f4e89afc6b92f1ab`
+
 Android: `deepseek-unrestricted-2.7.81.apk` · versionCode 351 · 123.1 MiB · SHA-256 `6463dbc2d96cb47af6f6dfd5e02b36a3b285081ab14b1a0799a6091509d6404f`
 
 Android: `deepseek-unrestricted-2.7.80.apk` · versionCode 350 · 123.1 MiB · SHA-256 `a9d3bfa0fc27758702d1f63649966984e7fabc741dc6bcb8f85bb4b916d1b604`

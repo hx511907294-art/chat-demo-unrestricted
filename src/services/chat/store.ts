@@ -149,7 +149,13 @@ import { createRequestUsageRecorder, noteLedgerUsage } from './usageLedger.js'
 import { noteDailyUsage } from './dailyUsage.js'
 import { contextWindowFor, useContextUsage } from './contextUsage.js'
 import { showToast } from '../../components/base/toastState.js'
-import { readAttachmentText } from '../attachmentLargeText.js'
+import {
+  INLINE_CONTEXT_TOKEN_LIMIT,
+  isTextAttachmentName,
+  readAttachmentText,
+  textTokenWeight,
+} from '../attachmentLargeText.js'
+import { planDocumentInlineCandidates } from './documentBudget.js'
 import { computeAutoTuneParams } from '../unrestricted/autotune.js'
 import { applyParseltongue } from '../unrestricted/parseltongue.js'
 import { depthDirective, jailbreakSystemPrompt } from '../unrestricted/prompts.js'
@@ -2342,18 +2348,22 @@ export const sendMessage = (targetSessionId: string | null) => {
     id: createId(),
     role: 'user',
     content,
-    files: files.map(({ id, serverId, name, size, isImage, mimeType, poison, generated }) => ({
-      id,
-      serverId: serverId === '' ? null : serverId,
-      // 草稿附件已上传成功，每张图片都在上传前检查过长边，超限的已缩小。
-      ...(isImage ? { imageSizeChecked: true } : {}),
-      name,
-      size,
-      isImage,
-      mimeType,
-      ...(poison !== undefined ? { poison } : {}),
-      ...(generated ? { generated: true } : {}),
-    })),
+    files: files.map(
+      ({ id, serverId, name, size, isImage, mimeType, poison, generated, inline }) => ({
+        id,
+        serverId: serverId === '' ? null : serverId,
+        // 草稿附件已上传成功，每张图片都在上传前检查过长边，超限的已缩小。
+        ...(isImage ? { imageSizeChecked: true } : {}),
+        name,
+        size,
+        isImage,
+        mimeType,
+        ...(poison !== undefined ? { poison } : {}),
+        ...(generated ? { generated: true } : {}),
+        // 直接放入上下文的附件不能丢标记：丢了就会被补传成 document 块、正文也拼不进请求
+        ...(inline ? { inline: true } : {}),
+      })
+    ),
     createdAt: now,
     ...(current.betaMode === 'fim' && prepared.fimSuffix ? { fimSuffix: prepared.fimSuffix } : {}),
   }
@@ -3050,10 +3060,8 @@ const applyCheckedImageIds = (sessionId: string, checked: ReadonlyMap<string, st
 const inlineTextCache = new Map<string, string>()
 const INLINE_TEXT_CACHE_LIMIT = 4
 
-const inlineTextOf = async (file: FileAttachment): Promise<string | undefined> => {
-  if (!file.inline) {
-    return undefined
-  }
+/** 附件原件的正文（按附件 id 缓存）；本地没有原件或读不出文本时返回 undefined */
+const attachmentTextOf = async (file: FileAttachment): Promise<string | undefined> => {
   const cached = inlineTextCache.get(file.id)
   if (cached !== undefined) {
     return cached
@@ -3076,6 +3084,10 @@ const inlineTextOf = async (file: FileAttachment): Promise<string | undefined> =
   return text
 }
 
+/** 已标记并入正文的附件正文；没标记的不读，省掉无谓的 IndexedDB 往返 */
+const inlineTextOf = async (file: FileAttachment): Promise<string | undefined> =>
+  file.inline ? attachmentTextOf(file) : undefined
+
 /** 给请求副本里的用户消息补上 inlineText；没有直接放入上下文的附件时原样返回 */
 const enrichInlineText = async <T extends UserMessage>(message: T): Promise<T> => {
   if (!message.files.some((file) => file.inline)) {
@@ -3090,6 +3102,82 @@ const enrichInlineText = async <T extends UserMessage>(message: T): Promise<T> =
   return files.some((file, index) => file !== message.files[index])
     ? { ...message, files }
     : message
+}
+
+/** 纯文本、体积在 1M 上下文内、原件读得到——三条都满足才允许并入正文 */
+const readInlinableText = async (file: FileAttachment): Promise<string | undefined> => {
+  if (file.isImage || !isTextAttachmentName(file.name)) {
+    return undefined
+  }
+  const text = await attachmentTextOf(file)
+  if (text === undefined || text.trim() === '') {
+    return undefined
+  }
+  return textTokenWeight(text) <= INLINE_CONTEXT_TOKEN_LIMIT ? text : undefined
+}
+
+/**
+ * 每轮检查全部附件（issue #29）：请求里的 document 块超过服务端上限时，把排在预算之外的
+ * 纯文本附件并入它所在的那条提问——不产生 document 块、也不上传。
+ *
+ * 只改请求副本、不写回会话：下一轮按同样的顺序重新判定，最早的 20 个文档块保持不变，
+ * 请求前缀逐字节稳定，缓存命中不会被打掉。轮次口径与 toRequestMessages 一致（含压缩截止）。
+ */
+const inlineOverLimitDocuments = async (
+  sessionId: string,
+  history: Message[],
+  question: UserMessage,
+  model: ChatModel
+): Promise<{ history: Message[]; question: UserMessage; inlined: number }> => {
+  let rounds = getContextRounds(history)
+  const compression = getSession(sessionId)?.compression
+  if (compression && supportsServerTools(model)) {
+    const cutoff = history.findIndex((message) => message.id === compression.upToMessageId)
+    if (cutoff >= 0) {
+      const kept = new Set(history.slice(cutoff + 1).map((message) => message.id))
+      rounds = rounds.filter(([user]) => kept.has(user.id))
+    }
+  }
+  const candidates = planDocumentInlineCandidates(
+    rounds.map(([user]) => user),
+    question
+  )
+  if (candidates.length === 0) {
+    return { history, question, inlined: 0 }
+  }
+  const filesByMessage = new Map<string, FileAttachment[]>()
+  for (const [user] of rounds) {
+    filesByMessage.set(user.id, user.files)
+  }
+  filesByMessage.set(question.id, question.files)
+  const texts = new Map<string, string>()
+  for (const { messageId, fileId } of candidates) {
+    const file = filesByMessage.get(messageId)?.find((item) => item.id === fileId)
+    if (!file) {
+      continue
+    }
+    const text = await readInlinableText(file)
+    if (text !== undefined) {
+      texts.set(fileId, text)
+    }
+  }
+  if (texts.size === 0) {
+    return { history, question, inlined: 0 }
+  }
+  const mark = <T extends UserMessage>(message: T): T =>
+    message.files.some((file) => texts.has(file.id))
+      ? {
+          ...message,
+          files: message.files.map((file) =>
+            texts.has(file.id) ? { ...file, inline: true, inlineText: texts.get(file.id) } : file
+          ),
+        }
+      : message
+  return {
+    history: history.map((message) => (message.role === 'user' ? mark(message) : message)),
+    question: mark(question),
+    inlined: texts.size,
+  }
 }
 
 /**
@@ -3152,7 +3240,12 @@ const refreshRequest = (sessionId: string, request: Request): Request => {
  * - 历史轮次（仅进入上下文的）中没有 serverId 的附件，多为导入的图片：从最新的消息往前逐张补传，
  *   失败静默跳过，该附件不进入本次请求，下次发送时再试。
  */
-const prepareFiles = async (sessionId: string, request: Request, signal: AbortSignal) => {
+const prepareFiles = async (
+  sessionId: string,
+  request: Request,
+  signal: AbortSignal,
+  model: ChatModel
+) => {
   const epoch = historyEpoch
   // 服务端判定 file_id 失效时会清掉会话里的 serverId，先用最新消息替换请求快照，
   // 否则快照里仍是旧 id，补传会直接复用它。
@@ -3223,8 +3316,15 @@ const prepareFiles = async (sessionId: string, request: Request, signal: AbortSi
       message.role === 'user' ? enrichInlineText(resolve(message as UserMessage)) : resolve(message)
     )
   )
-  const question = await enrichInlineText(resolve(request.question))
-  return { history, question, prefix: request.prefix }
+  const resolvedQuestion = await enrichInlineText(resolve(request.question))
+  // issue #29：每轮把超出文档预算的纯文本附件并入各自提问（只改请求副本）
+  const inlined = await inlineOverLimitDocuments(sessionId, history, resolvedQuestion, model)
+  return {
+    history: inlined.history,
+    question: inlined.question,
+    prefix: request.prefix,
+    inlined: inlined.inlined,
+  }
 }
 
 /** 本次请求实际会用到的服务端 file_id */
@@ -3232,7 +3332,8 @@ const collectServerFileIds = (request: Request): Set<string> => {
   const ids = new Set<string>()
   const add = (files: FileAttachment[]) => {
     for (const file of files) {
-      if (file.serverId) {
+      // 并入正文的附件不发 file_id：服务端不会点名它，也不该被当成失效附件重传
+      if (file.serverId && !file.inline) {
         ids.add(file.serverId)
       }
     }
@@ -3803,9 +3904,17 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
       let receivedContent = false
       try {
         const prepared = localModel
-          ? { history: request.history, question: request.question, prefix: request.prefix }
-          : await prepareFiles(sessionId, request, controller.signal)
+          ? {
+              history: request.history,
+              question: request.question,
+              prefix: request.prefix,
+              inlined: 0,
+            }
+          : await prepareFiles(sessionId, request, controller.signal, initial.model ?? MODEL)
         preparing = false
+        if (prepared.inlined > 0) {
+          showToast({ key: 'requestDocumentsInlined', params: { count: prepared.inlined } })
+        }
         // 附件就绪后获取本轮信息；续写沿用原回答快照，重新生成的快照独立保存。
         // 搜索投毒开启时以其自定义日期为准，不叠加标题伪造，避免两者互相影响。
         const latestReminder = prepared.prefix

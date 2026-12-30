@@ -3,8 +3,7 @@ import { createPortal } from 'react-dom'
 import { useTranslate } from '../../i18n/index.js'
 import { waitForUploads } from '../../services/attachments.js'
 import { addDraftFiles, getDraft } from '../../services/chat/drafts.js'
-import { countHistoryDocuments } from '../../services/chat/documentLimit.js'
-import { sendMessage, useChatStore } from '../../services/chat/store.js'
+import { sendMessage } from '../../services/chat/store.js'
 import { isLocalModel } from '../../services/local/catalog.js'
 import { useBackHandler } from '../../services/nativeBack.js'
 import { useSettings } from '../../services/settings.js'
@@ -259,9 +258,7 @@ export const ImageViewer = ({
       const hadContent =
         draftBefore.text.trim() !== '' || draftBefore.attachments.length > 0
       const before = new Set(draftBefore.attachments.map((attachment) => attachment.id))
-      const error = await addDraftFiles(sessionId, [file], useSettings.getState().apiKey ?? '', {
-        historyDocuments: countHistoryDocuments(useChatStore.getState().sessionCache[sessionId]),
-      })
+      const error = await addDraftFiles(sessionId, [file], useSettings.getState().apiKey ?? '')
       if (error) {
         showToast({ ...error, type: 'error' })
         return

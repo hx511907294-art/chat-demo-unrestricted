@@ -2328,15 +2328,8 @@ export const en = {
     'Current: experimental 1M context mode · the text skips document parsing and goes straight into the prompt; files above 1M tokens are refused.',
   requestDocumentsLimit:
     'The request exceeds the server limit of 20 document blocks, so the {omitted} oldest attachments were dropped; the request was still sent.',
-  documentLimitDialogTitle: 'Attachments would exceed the document cap',
-  documentLimitDialogBody:
-    'This request would then carry {projected} document blocks, past the server limit of {limit}. {count} of these files are text-only and can be combined into the user message instead — no document block, no upload.',
-  documentLimitDialogFiles: 'Files involved:',
-  documentLimitDialogNotInlineable:
-    '{count} more file(s) are not text-only or are too large to combine, so they still take a document block.',
-  documentLimitDialogCombine: 'Combine into the message',
-  documentLimitDialogKeep: 'Keep as documents',
-  documentLimitDialogCancel: 'Cancel',
+  requestDocumentsInlined:
+    'The request exceeds the server limit of 20 document blocks, so {count} text-only attachment(s) were combined into their own user messages; the request was still sent.',
   attachmentsLargeTextPartsLimited:
     'The parts exceed the per-session limit, so only the first {count} were added.',
   attachmentsLargeTextTooLarge:
@@ -3550,6 +3543,9 @@ export const en = {
   changelogV2761Title: 'v2.7.61 · 2026-12',
   changelogV2761Import:
     'The confirm dialog for importing chat history (both replace and merge import, under Settings → Data management) gains an "Import options" section. 1) For chats with edited questions or regenerated answers, choose whether to import all branches (the default; switch between versions after importing) or only the branch currently shown. 2) Import only the most recently updated chats; leave empty for all, and the result states how many were left out. 3) Cap the messages kept per chat; leave empty for no limit. When the cap is exceeded the most recent messages are kept and the chat starts from a complete question. The branch switch is on by default (import all branches) and the other two are empty by default, so an unchanged import behaves as before.',
+  changelogV2782Title: 'v2.7.82 · 2026-12',
+  changelogV2782Documents:
+    'Check every attachment each turn (issue #29): document blocks are counted in request order, the earliest 20 stay untouched, and every text-only attachment past the budget is combined into the user message it belongs to — a text block, no document block, no upload. Fixes the root cause that made "combine into the message" a no-op: sendMessage dropped the inline flag when storing the question, so the attachment was re-uploaded as a document block and not a single byte of its body entered the request (the same bug also broke the "experimental 1M context" attachments). The decision moves from "only the newly added file, at add time" to "every attachment, every turn"; the earliest 20 document blocks and the earlier messages stay byte-identical across turns, so the request prefix is stable and cache hits survive; attachments that cannot be combined (not text-only, no readable original, over 1M tokens) are still dropped by the keep-newest budget with a toast. The add-time document-cap dialog is removed accordingly.',
   changelogV2781Title: 'v2.7.81 · 2026-12',
   changelogV2781ContentRisk:
     'Content-safety refusals reworked to the official rules: both a blocked request (400 Content Exists Risk) and "the response ends in a refusal" are recognised, already-shown content is not deleted, and a notice offers "Retry / Enable input perturbation". Retry regenerates the answer; enabling perturbation turns the switch on and re-sends the previous question under the current settings, storing the perturbed text (what you see is what is dispatched) while the old branch and the kept content stay untouched. Also fixes the Responses path misreading content_filter as an output limit / stream failure (now mapped to refusal / max_tokens). The jailbreak-page descriptions for anti-withdrawal and skipping the safety check are rewritten to the new rules: omitting safety_check equals the low level, high is stricter and meant for serving external users. With anti-withdrawal off the shown content is still discarded per protocol.',

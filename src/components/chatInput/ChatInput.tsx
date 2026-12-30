@@ -44,7 +44,6 @@ import {
   syncDraftSidecars,
   useDrafts,
 } from '../../services/chat/drafts.js'
-import { countHistoryDocuments } from '../../services/chat/documentLimit.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import { IconButton } from '../base/IconButton.js'
 import { Tooltip } from '../base/Tooltip.js'
@@ -152,12 +151,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const canPickFiles = () =>
     !officialOnlyBlocked() && (isLocalModel(useSettings.getState().model) || ensureApiKey())
 
-  /** 下一轮请求已经占用的 document 块数量（issue #28 的预检口径；新对话为 0） */
-  const historyDocuments = () =>
-    countHistoryDocuments(
-      sessionId === null ? null : useChatStore.getState().sessionCache[sessionId]
-    )
-
   const acceptFiles = (files: File[]) => {
     // 本地模型不需要 API Key：文本附件在发送时由页面直接读取
     const needsKey = !isLocalModel(useSettings.getState().model)
@@ -170,9 +163,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       return
     }
     // 大文本附件要读文件再拆分，所以是异步的；期间用户可以继续输入
-    void addDraftFiles(sessionId, files, useSettings.getState().apiKey ?? '', {
-      historyDocuments: historyDocuments(),
-    }).then(
+    void addDraftFiles(sessionId, files, useSettings.getState().apiKey ?? '').then(
       (error) => {
         if (error) {
           showToast(error)
@@ -330,9 +321,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')
     const file = new File([body], `long-text-${stamp}.txt`, { type: 'text/plain' })
     const before = new Set(getDraft(sessionId).attachments.map((attachment) => attachment.id))
-    const error = await addDraftFiles(sessionId, [file], settingsState.apiKey ?? '', {
-      historyDocuments: historyDocuments(),
-    })
+    const error = await addDraftFiles(sessionId, [file], settingsState.apiKey ?? '')
     if (error) {
       showToast(error)
       return

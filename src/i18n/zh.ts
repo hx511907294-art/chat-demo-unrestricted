@@ -2189,15 +2189,8 @@ export const zh = {
   attachmentsLargeTextInlineHint:
     '当前：实验性 1M 上下文模式 · 文本不经过文档解析，直接进入 prompt；超过 1M token 会拒绝添加。',
   requestDocumentsLimit: '请求里的附件超过服务端上限（最多 20 个文档块），已自动省略较旧的 {omitted} 个附件；本轮仍会照常发送。',
-  documentLimitDialogTitle: '附件会超过文档上限',
-  documentLimitDialogBody:
-    '加入后本轮请求会携带 {projected} 个文档块，超过服务端上限（{limit} 个）。其中 {count} 个纯文本文件可以并入提问正文——并入后不产生文档块，也不上传。',
-  documentLimitDialogFiles: '涉及的文件：',
-  documentLimitDialogNotInlineable:
-    '另有 {count} 个文件不是纯文本或体积过大，无法并入正文，仍会占用文档块。',
-  documentLimitDialogCombine: '并入提问正文',
-  documentLimitDialogKeep: '仍作为文档附件',
-  documentLimitDialogCancel: '取消',
+  requestDocumentsInlined:
+    '请求里的文档块超过服务端上限（最多 20 个），已把 {count} 个纯文本附件并入各自提问正文；本轮仍会照常发送。',
   attachmentsLargeTextPartsLimited: '附件分片超过单会话上限，只添加了前 {count} 个分片。',
   attachmentsLargeTextTooLarge:
     '该文件约 {tokens} token，超过 1M 上下文上限，请改用拆分模式或缩小文件。',
@@ -3350,6 +3343,9 @@ export const zh = {
   changelogV2761Title: 'v2.7.61 · 2026-12',
   changelogV2761Import:
     '设置 → 数据管理 → 导入历史对话（覆盖导入与追加合并）的确认框新增「导入选项」：① 编辑过提问或重新生成过回答的对话，可选择导入全部分支（默认，导入后可切换查看各版本）或只导入当前显示的分支；② 可只导入最近更新的若干个对话，留空表示全部，未导入的对话数会在结果中注明；③ 可限制单个对话最多保留的消息数，留空表示不限制，超出时保留最近的消息并从一条完整的提问开始。分支开关默认开启（导入全部分支），另外两项默认留空；不改动时导入结果与之前一致。',
+  changelogV2782Title: 'v2.7.82 · 2026-12',
+  changelogV2782Documents:
+    '每轮检查全部附件（issue #29）：按请求顺序数 document 块，最早的 20 个保持不变，排在预算之外的纯文本附件全部并入它所在的那条提问——文本块，不产生 document 块、不上传。修掉「并入正文」从未生效的根因：sendMessage 落库时丢了 inline 标记，附件被补传成 document 块、正文一个字节都没拼进请求（同一根因也让「实验性 1M 上下文」的附件失效）。判定从「加文件时只处理新加的一个」改成「每轮处理全部附件」，最早的 20 个文档块与早期消息跨轮逐字节不变，请求前缀稳定、缓存命中不再被打掉；无法并入的附件（非纯文本、读不到原件、超过 1M token）仍按保新弃旧摘掉并提示。加文件时的文档上限选择窗随之移除。',
   changelogV2781Title: 'v2.7.81 · 2026-12',
   changelogV2781ContentRisk:
     '内容安全拒答按官方新规则重做：请求被拦截（400 Content Exists Risk）与「响应以拒答结束」两种拒答都识别，已展示内容不删除，提示「重试 / 开启输入扰动」两个选项。重试走重新生成；开启扰动会点亮输入扰动开关并按当前设置重发上一条提问，扰动后的文本入库（界面上看到的就是实际下发的文本），旧分支与已保留内容都不动。顺带修掉 Responses 协议把 content_filter 误判成输出上限 / 流失败的缺陷（现在分别映射为 refusal / max_tokens）。设置-破甲的防撤回与跳过安全审核说明按新规则重写：不传 safety_check 等同 low 档，high 档更严、适用于对外提供服务。关闭防撤回时仍按官方协议丢弃已展示内容。',

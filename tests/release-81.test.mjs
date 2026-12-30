@@ -59,8 +59,10 @@ test('三语更新日志键齐全，设置页分组置顶', () => {
 })
 
 test('desktop 版本号与 package.json 一致（桌面端打包脚本会校验三处）', () => {
+  // 不写死具体版本号：「当前版本是 x.y.z」由当期发布锁负责（release-82），
+  // 这里只锁「三处必须一致」这条不变量——否则每次升版本都要回来改（2.7.82 升版时踩到过）。
   const pkg = JSON.parse(read('package.json')).version
-  assert.equal(pkg, '2.7.81', 'package.json 应为 2.7.81')
+  assert.match(pkg, /^\d+\.\d+\.\d+$/, 'package.json 版本号格式')
   assert.match(read('desktop/version.blood'), new RegExp(`APP_VERSION: str = "${pkg}"`))
   assert.match(read('desktop/package.blood'), new RegExp(`version: "${pkg}"`))
 })

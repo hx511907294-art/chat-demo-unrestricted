@@ -23,8 +23,6 @@ import { createPoisonSidecar, type AttachmentPoisonConfig } from '../attachmentP
 import { showToast } from '../../components/base/toastState.js'
 import { useSettings } from '../settings.js'
 import { isLocalModel } from '../local/catalog.js'
-import { requestDocumentChoice, type DocumentChoice } from './documentChoice.js'
-import { countDraftDocuments, planDocumentInlineChoice } from './documentLimit.js'
 import type { FileAttachment } from './types.js'
 
 export type DraftAttachment = {
@@ -129,85 +127,11 @@ const expandDraftAttachment = async (file: File): Promise<DraftAttachment[]> => 
   return parts.map((part) => ({ id: createId(), file: part, isImage: false }))
 }
 
-/** 纯文本且正文大小允许并入本轮提问（issue #28 的「并入 user 正文」候选）。 */
-const canInlineAttachment = async (file: File): Promise<boolean> => {
-  if (isImage(resolveMimeType(file)) || !isTextAttachmentName(file.name)) {
-    return false
-  }
-  const text = await readAttachmentText(file).catch(() => '')
-  return text !== '' && textTokenWeight(text) <= INLINE_CONTEXT_TOKEN_LIMIT
-}
-
-/**
- * 预算预检 + 选择窗（issue #28）：返回需要特殊处理的「文件下标 → 选择」。
- *
- * 本地模型不走 Files API（附件由页面读成纯文本），根本没有 document 块，直接跳过。
- * 只有真正越线的文件才读正文判定可否并入——没超限时不该为判定付出读文件的代价。
- */
-const resolveDocumentChoice = async (
-  perFile: { file: File; parts: DraftAttachment[] }[],
-  historyDocuments: number,
-  current: readonly DraftAttachment[]
-): Promise<Map<number, DocumentChoice>> => {
-  const decided = new Map<number, DocumentChoice>()
-  if (isLocalModel(useSettings.getState().model)) {
-    return decided
-  }
-  const poison = useSettings.getState().attachmentPoison
-  const sidecar =
-    poison.enabled && poison.methods.includes('sidecar') && poison.content.trim() !== ''
-  const costs = perFile.map(({ parts }) => {
-    const uploaded = parts.filter((part) => !part.inline)
-    // 伴随文本附件同样会变成 document 块；它受名额上限约束，这里按满额估（偏保守）
-    return uploaded.filter((part) => !part.isImage).length + (sidecar ? uploaded.length : 0)
-  })
-  const draftDocuments = countDraftDocuments(current)
-  const base = planDocumentInlineChoice({
-    historyDocuments,
-    draftDocuments,
-    files: costs.map((cost) => ({ cost, inlineable: false })),
-  })
-  if (base.overLimit.length === 0) {
-    return decided
-  }
-  const inlineable = new Map<number, boolean>()
-  for (const index of base.overLimit) {
-    inlineable.set(
-      index,
-      perFile[index].parts.length > 0 && (await canInlineAttachment(perFile[index].file))
-    )
-  }
-  const plan = planDocumentInlineChoice({
-    historyDocuments,
-    draftDocuments,
-    files: costs.map((cost, index) => ({ cost, inlineable: inlineable.get(index) === true })),
-  })
-  if (plan.inlineCandidates.length === 0) {
-    return decided
-  }
-  const choice = await requestDocumentChoice({
-    names: plan.inlineCandidates.map((index) => perFile[index].file.name),
-    overLimit: plan.overLimit.length,
-    inlineable: plan.inlineCandidates.length,
-    projected: plan.projected,
-    limit: plan.limit,
-  })
-  if (choice === 'document') {
-    return decided
-  }
-  for (const index of plan.inlineCandidates) {
-    decided.set(index, choice)
-  }
-  return decided
-}
-
 /** 整批校验通过后才创建预览和开始上传。 */
 export const addDraftFiles = async (
   sessionId: string | null,
   files: File[],
-  apiKey: string,
-  /** 下一轮请求已经占用的 document 块数量（issue #28 的预检口径；新对话为 0） */
-  options: { historyDocuments?: number } = {}
+  apiKey: string
 ): Promise<TranslationMessage | null> => {
   if (files.length === 0) {
     return null
@@ -216,30 +140,12 @@ export const addDraftFiles = async (
   if (error) {
     return error
   }
-  // 按文件分组保留展开结果：预检与「并入正文」都要按文件整体决定，不能按分片决定
-  const perFile: { file: File; parts: DraftAttachment[] }[] = []
-  for (const file of files) {
-    perFile.push({ file, parts: await expandDraftAttachment(file) })
-  }
-  // issue #28：本次加入会不会把下一轮请求推过 20 个 document 块？会的话先让用户选
-  const decided = await resolveDocumentChoice(
-    perFile,
-    options.historyDocuments ?? 0,
-    getDraft(sessionId).attachments
-  )
+  // 并入正文不再由加文件时决定（issue #29）：每轮组装请求时按请求顺序统一判定，
+  // 这里只负责展开（拆分大文本 / 实验性 1M 上下文直接入正文）
   const expanded: DraftAttachment[] = []
-  perFile.forEach(({ file, parts }, index) => {
-    const choice = decided.get(index)
-    if (choice === 'cancel') {
-      return
-    }
-    if (choice === 'inline') {
-      // 并入正文：不上传、不产生 document 块，发送时由页面读出正文拼进本轮提问
-      expanded.push({ id: createId(), file, isImage: false, inline: true })
-      return
-    }
-    expanded.push(...parts)
-  })
+  for (const file of files) {
+    expanded.push(...(await expandDraftAttachment(file)))
+  }
   if (expanded.length === 0) {
     return null
   }

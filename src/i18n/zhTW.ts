@@ -2191,15 +2191,8 @@ export const zhTW: Record<keyof typeof zh, string> = {
   attachmentsLargeTextInlineHint:
     '目前：實驗性 1M 上下文模式 · 文字不經過文件解析，直接進入 prompt；超過 1M token 會拒絕新增。',
   requestDocumentsLimit: '請求裡的附件超過伺服器上限（最多 20 個文件塊），已自動省略較早的 {omitted} 個附件；本輪仍會照常送出。',
-  documentLimitDialogTitle: '附件會超過文件上限',
-  documentLimitDialogBody:
-    '加入後本輪請求會攜帶 {projected} 個文件塊，超過伺服器上限（{limit} 個）。其中 {count} 個純文字檔可以併入提問正文——併入後不產生文件塊，也不上傳。',
-  documentLimitDialogFiles: '涉及的檔案：',
-  documentLimitDialogNotInlineable:
-    '另有 {count} 個檔案不是純文字或體積過大，無法併入正文，仍會佔用文件塊。',
-  documentLimitDialogCombine: '併入提問正文',
-  documentLimitDialogKeep: '仍作為文件附件',
-  documentLimitDialogCancel: '取消',
+  requestDocumentsInlined:
+    '請求裡的文件塊超過伺服器上限（最多 20 個），已把 {count} 個純文字附件併入各自提問正文；本輪仍會照常送出。',
   attachmentsLargeTextPartsLimited: '附件分片超過單會話上限，只添加了前 {count} 個分片。',
   attachmentsLargeTextTooLarge:
     '該檔案約 {tokens} token，超過 1M 上下文上限，請改用拆分模式或縮小檔案。',
@@ -3352,6 +3345,9 @@ export const zhTW: Record<keyof typeof zh, string> = {
   changelogV2761Title: 'v2.7.61 · 2026-12',
   changelogV2761Import:
     '設定 → 資料管理 → 匯入歷史對話（覆蓋匯入與追加合併）的確認框新增「匯入選項」：① 編輯過提問或重新生成過回答的對話，可選擇匯入全部分支（預設，匯入後可切換查看各版本）或只匯入目前顯示的分支；② 可只匯入最近更新的若干個對話，留空表示全部，未匯入的對話數會在結果中註明；③ 可限制單個對話最多保留的訊息數，留空表示不限制，超出時保留最近的訊息並從一條完整的提問開始。分支開關預設開啟（匯入全部分支），另外兩項預設留空；不改動時匯入結果與之前一致。',
+  changelogV2782Title: 'v2.7.82 · 2026-12',
+  changelogV2782Documents:
+    '每輪檢查全部附件（issue #29）：按請求順序數 document 塊，最早的 20 個保持不變，排在預算之外的純文字附件全部併入它所在的那條提問——文字塊，不產生 document 塊、不上傳。修掉「併入正文」從未生效的根因：sendMessage 入庫時丟了 inline 標記，附件被補傳成 document 塊、正文一個位元組都沒拼進請求（同一根因也讓「實驗性 1M 上下文」的附件失效）。判定從「加檔案時只處理新加的一個」改成「每輪處理全部附件」，最早的 20 個 document 塊與早期訊息跨輪逐位元組不變，請求前綴穩定、快取命中不再被打掉；無法併入的附件（非純文字、讀不到原件、超過 1M token）仍按保新棄舊摘掉並提示。加檔案時的文件上限選擇窗隨之移除。',
   changelogV2781Title: 'v2.7.81 · 2026-12',
   changelogV2781ContentRisk:
     '內容安全拒答按官方新規則重做：請求被攔截（400 Content Exists Risk）與「回應以拒答結束」兩種拒答都識別，已展示內容不刪除，提示「重試 / 開啟輸入擾動」兩個選項。重試走重新生成；開啟擾動會點亮輸入擾動開關並按當前設定重發上一條提問，擾動後的文字入庫（介面上看到的就是實際下發的文字），舊分支與已保留內容都不動。順帶修掉 Responses 協議把 content_filter 誤判成輸出上限 / 流失敗的缺陷（現在分別映射為 refusal / max_tokens）。設定-破甲的防撤回與跳過安全稽核說明按新規則重寫：不傳 safety_check 等同 low 檔，high 檔更嚴、適用於對外提供服務。關閉防撤回時仍按官方協議丟棄已展示內容。',

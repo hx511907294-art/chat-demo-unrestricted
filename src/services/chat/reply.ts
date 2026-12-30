@@ -29,10 +29,11 @@ import type {
 /**
  * 文件按 Files API 的 file_id（附件的 serverId）引用：图片用 image 块，其余用 document 块。
  * 发送前 streamReply 会先补齐 serverId；仍为 null 的是本地没有原件的附件，不进入请求。
+ * 已标记并入正文（inline）的附件一律不发文件块——正文由 toInlineBlocks 以文本块拼进同一条提问。
  */
 const toFileBlocks = (files: FileAttachment[]): FileBlockParam[] =>
-  files.flatMap(({ serverId, isImage }) =>
-    serverId
+  files.flatMap(({ serverId, isImage, inline }) =>
+    serverId && !inline
       ? [
           {
             type: isImage ? 'image' : 'document',
