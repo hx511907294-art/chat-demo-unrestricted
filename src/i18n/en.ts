@@ -360,6 +360,10 @@ export const en = {
   replyRefused: "Sorry, that's beyond my current scope. Let's talk about something else.",
   replyRefusalKept:
     'This reply was flagged by safety review; anti-retraction kept the streamed content.',
+  replyContentRiskKept:
+    'This output was refused by the model content-safety review, and what was already shown is kept. Retry, or perturb the previous input to try to get past it?',
+  replyContentRiskRetry: 'Retry',
+  replyContentRiskPerturb: 'Enable input perturbation',
   messageThinkDuration: 'Thought for {count} second',
   messageThinkDurationPlural: 'Thought for {count} seconds',
   messageThinkStopped: 'Stopped',
@@ -1432,10 +1436,10 @@ export const en = {
     'Stage the assistant’s next reply by answering that turn’s model stream without a provider call; this app writes a normal assistant message locally on the same idea (MIT).',
   settingsKeepReply: 'Anti-retraction',
   settingsKeepReplyDescription:
-    'Keep the streamed text and thinking when the model retracts a reply. Off discards them per protocol and shows the template answer instead.',
+    'Keeps the text and thinking already delivered when the model withdraws them; off discards them per protocol and shows the canned reply. The official rule asks you to delete the displayed answer when a response ends in a refusal; when it is kept, the turn offers "Retry / Enable input perturbation".',
   settingsSkipSafetyCheck: 'Skip safety check',
   settingsSkipSafetyCheckDescription:
-    'Omits the safety_check field from requests (same as the default check level). Forced on in unrestricted mode.',
+    'Requests stop carrying safety_check — per the official rule that equals the low level (the default input and output review); high is stricter and meant for products serving external users. Skipped automatically in jailbreak mode.',
   settingsContinueRefused: 'Continue refused replies',
   settingsContinueRefusedDescription:
     'Allows continuing a reply that safety review refused. Off hides the Continue button; forced on in unrestricted mode.',
@@ -3546,6 +3550,9 @@ export const en = {
   changelogV2761Title: 'v2.7.61 · 2026-12',
   changelogV2761Import:
     'The confirm dialog for importing chat history (both replace and merge import, under Settings → Data management) gains an "Import options" section. 1) For chats with edited questions or regenerated answers, choose whether to import all branches (the default; switch between versions after importing) or only the branch currently shown. 2) Import only the most recently updated chats; leave empty for all, and the result states how many were left out. 3) Cap the messages kept per chat; leave empty for no limit. When the cap is exceeded the most recent messages are kept and the chat starts from a complete question. The branch switch is on by default (import all branches) and the other two are empty by default, so an unchanged import behaves as before.',
+  changelogV2781Title: 'v2.7.81 · 2026-12',
+  changelogV2781ContentRisk:
+    'Content-safety refusals reworked to the official rules: both a blocked request (400 Content Exists Risk) and "the response ends in a refusal" are recognised, already-shown content is not deleted, and a notice offers "Retry / Enable input perturbation". Retry regenerates the answer; enabling perturbation turns the switch on and re-sends the previous question under the current settings, storing the perturbed text (what you see is what is dispatched) while the old branch and the kept content stay untouched. Also fixes the Responses path misreading content_filter as an output limit / stream failure (now mapped to refusal / max_tokens). The jailbreak-page descriptions for anti-withdrawal and skipping the safety check are rewritten to the new rules: omitting safety_check equals the low level, high is stricter and meant for serving external users. With anti-withdrawal off the shown content is still discarded per protocol.',
   changelogV2780Title: 'v2.7.80 · 2026-12',
   changelogV2780Documents:
     'Document-cap dialog when adding files (issue #28): when a file would push the request past the server\'s 20 document blocks and the file is text-only, a dialog offers "combine into the message / keep as a document / cancel". Combining uses the existing inline channel — no document block, no upload, so the cap is not hit; keeping it as a document leaves behaviour unchanged (if the cap is still exceeded the keep-newest budget drops older attachments and says so); cancel leaves the file out of the draft. The pre-check matches request assembly exactly (current branch, pruning, rounds, compression cutoff, poison sidecars), images and already-inlined attachments cost 0 blocks and never trigger it, only over-limit files are read to decide whether they can be combined, .svg is an image by MIME and consumes no budget, and local models have no document blocks at all.',

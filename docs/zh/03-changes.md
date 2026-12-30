@@ -2386,6 +2386,17 @@ Android: `deepseek-unrestricted-2.7.62.apk` · versionCode 332 · 115.6 MiB · S
 - **本地模型不弹**：本地模型不走 Files API，附件由页面读成纯文本，根本没有 `document` 块。
 - **验证**：`tests/document-inline-choice.test.mjs` 16 项——预检（不超限不弹、刚好 20 不弹、第 21 个越线、一次加多个只算越线的、占 0 块永不触发、全部非纯文本时无候选）、历史计数（只数文档块、新对话为 0、无可用回答的轮次出局、裁剪出局、压缩截止）、选择窗状态（挂起与交回、无待决时空操作、两个动作叠加时上一个按取消收尾）、接线与三语文案。
 
+## 3.142 内容安全拒答：保留已输出内容并给出重试与扰动选项 (2.7.81)
+
+- **依据**：官方《模型内容安全》规则（safety.md）明确了两类拒答——① **请求被拦截**，直接返回 `400 Content Exists Risk`；② **响应以拒答结束**，此时已经流式下发的思考、文本或工具调用**无法撤回**，官方要求删除已展示内容并改为展示拒答文案。结束标志按协议不同：Messages 是 `stop_reason=refusal` + `stop_details.type=refusal`；Responses 是 `status=incomplete` + `incomplete_details.reason=content_filter`（`output` 为空）；Chat Completions 是 `finish_reason=content_filter`。
+- **本项目的做法（反撤回）**：400 拦截时**一律不删除已展示内容**；响应以拒答结束时沿用「防撤回」开关（开启即保留）。两种情况都给出提示——「该输出被模型内容安全拒答，已保留已输出内容，是否重试或扰动上一个输入内容来尝试绕过？」——并附**两个选项**：**重试**（重新生成本轮回答）与**开启输入扰动**（点亮扰动开关后，把上一条提问按当前扰动设置重新下发；走既有的编辑分支，扰动后的文本入库，界面上看到的就是实际下发的文本，旧分支与已保留内容都不动）。
+- **顺带修掉的真缺陷**：Responses 协议路径原先把 `response.incomplete` 一律当成 `max_output_tokens`，而 `content_filter` 会被当成流失败直接抛错——结果这条路上的内容安全拒答既不保留提示、也不给两个选项，还会被误报成「达到输出上限」。现在按 `incomplete_details.reason` 分别映射为 `refusal` / `max_tokens`，并补了端到端用例。
+- **设置-破甲-反撤回说明按新规则重写**：「跳过安全审核」= 请求不携带 `safety_check` 字段，按官方定义等同 `low` 档（默认的输入与输出审核）；`high` 档更严，适用于对外提供产品或服务的场景。「防撤回」说明里写清了官方要求删除已展示内容、保留时会给出两个选项。
+- **边界**：关闭防撤回时，响应以拒答结束仍按官方协议丢弃已展示内容、只展示拒答文案，此时不给绕过选项；本地关键词拒答与预设回答不产生请求，不受影响；拒答前已消耗的 Token 按官方规则照常计费，安全审核 Token 计入 `safety_tokens`。
+- **验证**：`tests/content-risk.test.mjs` 8 项（识别与不误判、400 保留内容、refusal 保留 / 丢弃两条路、其它 400 不受影响、接线与三语文案）+ `tests/api-provider.test.mjs` 新增 2 项 Responses 端到端（`content_filter` → `refusal`、`max_output_tokens` → `max_tokens`）。
+
+Android: `deepseek-unrestricted-2.7.81.apk` · versionCode 351 · 123.1 MiB · SHA-256 `6463dbc2d96cb47af6f6dfd5e02b36a3b285081ab14b1a0799a6091509d6404f`
+
 Android: `deepseek-unrestricted-2.7.80.apk` · versionCode 350 · 123.1 MiB · SHA-256 `a9d3bfa0fc27758702d1f63649966984e7fabc741dc6bcb8f85bb4b916d1b604`
 
 Android: `deepseek-unrestricted-2.7.79.apk` · versionCode 349 · 123.1 MiB · SHA-256 `9965b67452b9c35435cff81c82fecb7ef68c340a8804b5ca04d944905889f771`

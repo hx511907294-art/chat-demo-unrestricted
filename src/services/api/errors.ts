@@ -109,3 +109,21 @@ export const getUploadErrorInfo = (error: unknown): UploadErrorInfo | null => {
   }
   return null
 }
+
+/**
+ * 内容安全拒答（请求被拦截）：官方规则里请求未通过审核时直接返回 `400 Content Exists Risk`。
+ *
+ * 另一类「响应以拒答结束」由 stopReason / stop_details 判定（已经流式下发的内容无法撤回），
+ * 不走这里。入参既可以是 ApiError，也可以是回复上保存的 error 快照（describe.ts 用）。
+ */
+export const isContentRiskFailure = (failure: unknown): boolean => {
+  if (typeof failure !== 'object' || failure === null) {
+    return false
+  }
+  const { status, message } = failure as { status?: unknown; message?: unknown }
+  return (
+    status === 400 &&
+    typeof message === 'string' &&
+    /content[\s_-]*exists[\s_-]*risk/i.test(message)
+  )
+}

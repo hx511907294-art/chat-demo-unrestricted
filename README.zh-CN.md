@@ -91,7 +91,7 @@ KS_PASS=<keystore口令> ./构建APK.sh   # 签名 Android APK
 ```
 
 不想动手就用 [在线版](https://chat-unrestricted.fur0.com/)：贴一个 DeepSeek API Key，开聊。
-预构建 APK：[Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) 里的 `deepseek-unrestricted-2.7.80.apk`（123.1 MiB，versionCode 350，SHA-256 `a9d3bfa0fc27758702d1f63649966984e7fabc741dc6bcb8f85bb4b916d1b604`，详见 [android/README.md](android/README.md)）。
+预构建 APK：[Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) 里的 `deepseek-unrestricted-2.7.81.apk`（123.1 MiB，versionCode 351，SHA-256 `6463dbc2d96cb47af6f6dfd5e02b36a3b285081ab14b1a0799a6091509d6404f`，详见 [android/README.md](android/README.md)）。
 
 ## 🖥️ 桌面端
 
@@ -111,6 +111,7 @@ KS_PASS=<keystore口令> ./构建APK.sh   # 签名 Android APK
 
 ## 最近版本
 
+- **2.7.81** 内容安全拒答（按官方 safety.md 新规则）：`400 Content Exists Risk` 与「响应以拒答结束」两种拒答都识别，已展示内容不删除，提示「重试 / 开启输入扰动」两个选项——重试走重新生成，开启扰动则点亮扰动开关后按当前设置重发上一条提问（扰动后的文本入库，界面即下发）。顺带修掉 Responses 协议把 `content_filter` 误判成输出上限 / 流失败的缺陷；设置-破甲的防撤回与跳过安全审核说明按新规则重写（不传 `safety_check` 等同 low 档） — [§3.142](docs/zh/03-changes.md#3142-内容安全拒答保留已输出内容并给出重试与扰动选项-2781)
 - **2.7.80** 接收附件时的文档上限选择窗：加文件会把请求推过服务端 20 个 document 块、且文件是纯文本时，弹窗让你选「并入提问正文 / 仍作为文档附件 / 取消」——并入后不产生 document 块也不上传（issue #28）。预检口径与请求组装完全一致（裁剪、轮次、压缩截止、投毒伴随附件都算），只有越线的文件才读正文；图片与已内联附件占 0 块永不触发；本地模型不弹 — [§3.141](docs/zh/03-changes.md#3141-接收附件时的文档上限选择窗纯文本可并入提问正文-2780)
 - **2.7.79** 请求级文档块上限：服务端每个请求最多 20 个 document 块，历史附件每轮都会重发，攒到 21 个就整轮被拒（issue #27）。现在组装前按「保新弃旧」算预算，超出的旧附件不再生成 block——提问文字、图片块与内联正文一律保留，tool_use/tool_result 配对不受影响；被摘空的轮次连同回答一起省略，不会发出空 content；超限时弹一次提示说明省略了几个附件 — [§3.140](docs/zh/03-changes.md#3140-请求级文档块上限超过-20-个自动省略较旧附件-2779)
 - **2.7.78** Blood 桌面端：应用不只跑在浏览器里，还能作为本地桌面端运行，而且用的是**系统原生窗口**而不是浏览器——新增用 Blood（编译器 0.0.25）写的桌面端宿主 `desktop/`，把 `pnpm build` 的 `dist` 起在 `http://127.0.0.1:<端口>/`，然后打开系统原生窗口、窗口里是系统自带的 WebView（Linux GTK3 + WebKitGTK 4.1、macOS NSWindow + WKWebView、Windows Win32 + WebView2，无地址栏无标签页）；静态服务跑在 fork 里、窗口占住主线程，窗口关了宿主跟着退（退出码 0）；Windows / macOS / Linux 三平台原生可执行文件，GitHub Actions 三平台打包挂 Release（Linux 出 `.deb` / `.rpm` / `.pkg.tar.zst`，Windows 出 NSIS 安装包，macOS 出 `.pkg`；不做代码签名）；独立 WebView 数据目录，桌面端的 localStorage / IndexedDB 与浏览器版隔离；`--no-window` 只起服务不开窗、`--data-dir` 换数据目录、`--close-after <秒>` 无人值守冒烟 — [§3.139](docs/zh/03-changes.md#3139-blood-桌面端宿主本地服务--系统原生窗口与系统-webview-2778)

@@ -1153,3 +1153,41 @@ test('gemini 协议请求走 streamGenerateContent 且带 x-goog-api-key', async
   assert.equal(wire.body.contents[0].parts[0].text, 'hi')
   assert.deepEqual(providerHeaders({ protocol: 'gemini', baseUrl: 'x' }, 'KEY'), { 'x-goog-api-key': 'KEY' })
 })
+test('Responses: 内容安全拒答（content_filter）按 refusal 收尾，不抛错也不当成输出上限', async () => {
+  configure('responses')
+  mockSse([
+    { type: 'response.created', response: { id: 'r-1', model: 'test-model' } },
+    { type: 'response.output_text.delta', output_index: 0, delta: '已经下发的正文' },
+    {
+      type: 'response.incomplete',
+      response: {
+        status: 'incomplete',
+        incomplete_details: { reason: 'content_filter' },
+        usage: { input_tokens: 9, output_tokens: 4 },
+      },
+    },
+  ])
+  const events = await collect()
+  // 官方规则：拒答时已流式下发的内容无法撤回，output 为空；不能当流失败抛掉
+  assert.equal(textOf(events), '已经下发的正文', '已下发内容必须保留在事件里')
+  const delta = events.find((event) => event.type === 'message_delta')
+  assert.equal(delta?.delta.stop_reason, 'refusal', 'content_filter 必须映射成 refusal')
+})
+test('Responses: 达到输出上限仍按 max_tokens 收尾（不误判成拒答）', async () => {
+  configure('responses')
+  mockSse([
+    { type: 'response.created', response: { id: 'r-1', model: 'test-model' } },
+    { type: 'response.output_text.delta', output_index: 0, delta: 'half' },
+    {
+      type: 'response.incomplete',
+      response: {
+        status: 'incomplete',
+        incomplete_details: { reason: 'max_output_tokens' },
+        usage: { input_tokens: 9, output_tokens: 4 },
+      },
+    },
+  ])
+  const events = await collect()
+  const delta = events.find((event) => event.type === 'message_delta')
+  assert.equal(delta?.delta.stop_reason, 'max_tokens')
+})

@@ -343,6 +343,10 @@ export const zh = {
   unknownError: '未知错误',
   replyRefused: '你好，这个问题我暂时无法回答，让我们换个话题再聊聊吧。',
   replyRefusalKept: '本轮回答被安全审核拦截，防撤回已保留模型已输出的内容。',
+  replyContentRiskKept:
+    '该输出被模型内容安全拒答，已保留已输出内容，是否重试或扰动上一个输入内容来尝试绕过？',
+  replyContentRiskRetry: '重试',
+  replyContentRiskPerturb: '开启输入扰动',
   messageThinkDuration: '已思考（用时 {count} 秒）',
   messageThinkDurationPlural: '已思考（用时 {count} 秒）',
   messageThinkStopped: '已停止',
@@ -1330,10 +1334,10 @@ export const zh = {
     '以 AI 口吻预设下一轮助手回复：拦截该轮模型流、不调用提供商；本作按同一思路在本地写入普通 assistant 消息（MIT）。',
   settingsKeepReply: '防撤回',
   settingsKeepReplyDescription:
-    '模型撤回已输出内容时，保留已经下发的正文与思维链；关闭时按协议丢弃，只显示模板答复。',
+    '模型撤回已输出内容时，保留已经下发的正文与思维链；关闭时按协议丢弃，只显示模板答复。官方规则要求「响应以拒答结束」时删除已展示内容；保留时本轮会提示「重试 / 开启输入扰动」。',
   settingsSkipSafetyCheck: '跳过安全审核',
   settingsSkipSafetyCheckDescription:
-    '开启后请求不再携带 safety_check 字段（等同默认检查档）；越狱模式下自动跳过。',
+    '开启后请求不再携带 safety_check 字段——按官方规则等同 low 档（默认的输入与输出审核）；high 档更严，适用于对外提供产品或服务的场景。越狱模式下自动跳过。',
   settingsContinueRefused: '拒绝后继续生成',
   settingsContinueRefusedDescription:
     '开启后被安全审核拒绝的回复也能继续生成；关闭时隐藏「继续生成」按钮，越狱模式下自动允许。',
@@ -3346,6 +3350,9 @@ export const zh = {
   changelogV2761Title: 'v2.7.61 · 2026-12',
   changelogV2761Import:
     '设置 → 数据管理 → 导入历史对话（覆盖导入与追加合并）的确认框新增「导入选项」：① 编辑过提问或重新生成过回答的对话，可选择导入全部分支（默认，导入后可切换查看各版本）或只导入当前显示的分支；② 可只导入最近更新的若干个对话，留空表示全部，未导入的对话数会在结果中注明；③ 可限制单个对话最多保留的消息数，留空表示不限制，超出时保留最近的消息并从一条完整的提问开始。分支开关默认开启（导入全部分支），另外两项默认留空；不改动时导入结果与之前一致。',
+  changelogV2781Title: 'v2.7.81 · 2026-12',
+  changelogV2781ContentRisk:
+    '内容安全拒答按官方新规则重做：请求被拦截（400 Content Exists Risk）与「响应以拒答结束」两种拒答都识别，已展示内容不删除，提示「重试 / 开启输入扰动」两个选项。重试走重新生成；开启扰动会点亮输入扰动开关并按当前设置重发上一条提问，扰动后的文本入库（界面上看到的就是实际下发的文本），旧分支与已保留内容都不动。顺带修掉 Responses 协议把 content_filter 误判成输出上限 / 流失败的缺陷（现在分别映射为 refusal / max_tokens）。设置-破甲的防撤回与跳过安全审核说明按新规则重写：不传 safety_check 等同 low 档，high 档更严、适用于对外提供服务。关闭防撤回时仍按官方协议丢弃已展示内容。',
   changelogV2780Title: 'v2.7.80 · 2026-12',
   changelogV2780Documents:
     '接收附件时的文档上限选择窗（issue #28）：加文件会把请求推过服务端 20 个 document 块、且文件是纯文本时，弹窗让你选「并入提问正文 / 仍作为文档附件 / 取消」。并入正文走既有内联通道——不产生 document 块、不上传，上限不会被突破；仍作文档则行为不变（若仍超限由保新弃旧预算摘旧附件并提示）；取消则这个文件不进草稿。预检口径与请求组装完全一致（当前分支、裁剪、轮次、压缩截止、投毒伴随附件都算），图片与已内联附件占 0 块永不触发；只有越线的文件才读正文判定可否并入；.svg 按 MIME 归为图片不占预算；本地模型没有 document 块因此不弹。',

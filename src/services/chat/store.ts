@@ -86,6 +86,7 @@ import {
 import {
   matchesRefusalKeyword,
   reasoningEffortValue,
+  setParseltongue,
   thinkingBudget,
   useSettings,
 } from '../settings.js'
@@ -2727,6 +2728,31 @@ export const editMessage = (sessionId: string, messageId: string, content: strin
     }
   }
   return true
+}
+
+/**
+ * 内容安全拒答后的「开启输入扰动」重试（2.7.81）：
+ * 打开输入扰动开关，把上一条提问按当前扰动设置重新下发。
+ *
+ * 走 editMessage：扰动后的文本作为新分支入库（界面上看到的就是实际下发的文本），
+ * 旧分支与已保留的拒答内容都不动；本地关键词拒答门照常生效。
+ */
+export const retryWithPerturbation = (sessionId: string, replyId: string): boolean => {
+  if (get().importingHistory || deletingSessions.has(sessionId)) {
+    return false
+  }
+  const session = getSession(sessionId)
+  if (!session || getStreamController(sessionId)) {
+    return false
+  }
+  const path = getVisibleMessages(session)
+  const index = path.findIndex((message) => message.id === replyId)
+  const question = path[index - 1]
+  if (question?.role !== 'user') {
+    return false
+  }
+  setParseltongue(true)
+  return editMessage(sessionId, question.id, question.content)
 }
 
 /**

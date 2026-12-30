@@ -17,6 +17,7 @@ import {
   editReplyContent,
   regenerateReply,
   regenerateTavernSwipe,
+  retryWithPerturbation,
   revertReplyContent,
   setMessagePruned,
   swipeTavernReply,
@@ -226,6 +227,26 @@ export const AssistantMessage = memo(function AssistantMessage({
                 >
                   {t('topUp')}
                 </a>
+              </>
+            ) : null}
+            {notice.action === 'contentRisk' ? (
+              <>
+                {' '}
+                <button
+                  type="button"
+                  className={styles.noticeAction}
+                  onClick={() => regenerateReply(sessionId, message.id)}
+                >
+                  {t('replyContentRiskRetry')}
+                </button>
+                {' '}
+                <button
+                  type="button"
+                  className={styles.noticeAction}
+                  onClick={() => retryWithPerturbation(sessionId, message.id)}
+                >
+                  {t('replyContentRiskPerturb')}
+                </button>
               </>
             ) : null}
           </span>

@@ -496,10 +496,13 @@ export async function* streamProviderMessage(
       chunk.type === 'error' ||
       ['response.failed', 'response.incomplete'].includes(chunk.type ?? '')
     ) {
-      if (
-        chunk.type !== 'response.incomplete' ||
-        chunk.response?.incomplete_details?.reason !== 'max_output_tokens'
-      ) {
+      // response.incomplete 有两种合法结束：达到输出上限、内容安全拒答（官方 safety.md）。
+      // 拒答不是流失败——已下发的内容无法撤回，要按 refusal 收尾，交给上层保留并提示。
+      const incompleteReason = chunk.response?.incomplete_details?.reason
+      const benignIncomplete =
+        chunk.type === 'response.incomplete' &&
+        (incompleteReason === 'max_output_tokens' || incompleteReason === 'content_filter')
+      if (!benignIncomplete) {
         throw new ApiError(
           'stream',
           chunk.error?.message ?? chunk.response?.error?.message ?? 'Provider stream failed'
@@ -593,8 +596,16 @@ export async function* streamProviderMessage(
       if (chunk.type === 'response.completed' || chunk.type === 'response.incomplete') {
         complete = true
         totals = usage(chunk.response?.usage)
+        // 官方规则：incomplete_details.reason 为 content_filter 时是内容安全拒答（output 为空），
+        // 不能当成输出上限——否则既不会保留已展示内容，也不会给出重试 / 扰动选项。
         reason =
-          chunk.type === 'response.incomplete' ? 'max_tokens' : tools.size ? 'tool_use' : 'end_turn'
+          chunk.type === 'response.incomplete'
+            ? chunk.response?.incomplete_details?.reason === 'content_filter'
+              ? 'refusal'
+              : 'max_tokens'
+            : tools.size
+              ? 'tool_use'
+              : 'end_turn'
       }
     } else {
       if (chunk.usageMetadata) {

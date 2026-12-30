@@ -1,5 +1,5 @@
 import { isTranslationKey, translate } from '../../i18n/index.js'
-import { classifyStatus } from '../api/errors.js'
+import { classifyStatus, isContentRiskFailure } from '../api/errors.js'
 import { hasReplyContent } from './reply.js'
 import type { AssistantMessage } from './types.js'
 
@@ -8,7 +8,7 @@ export type Notice = {
   /** 模板答复使用正文样式；其余统一为红色错误提示。 */
   presentation?: 'response'
   /** 需要用户处理的问题附带的操作 */
-  action?: 'apiKey' | 'topUp'
+  action?: 'apiKey' | 'topUp' | 'contentRisk'
 }
 
 const getTemplateText = (reply: AssistantMessage) =>
@@ -20,6 +20,11 @@ const getTemplateText = (reply: AssistantMessage) =>
 export const describeReply = (reply: AssistantMessage): Notice | null => {
   if (reply.status === 'error' && reply.error) {
     const { kind, status, localMessage } = reply.error
+    // 内容安全拒答（请求被拦截，400 Content Exists Risk）：已展示内容一律保留，
+    // 给出「重试 / 开启输入扰动」两个选项，由用户决定怎么绕。
+    if (isContentRiskFailure(reply.error)) {
+      return { text: translate('replyContentRiskKept'), action: 'contentRisk' }
+    }
     // 导入的历史可能来自不同版本；不识别的文案沿用保存时的原文。
     const message =
       localMessage && isTranslationKey(localMessage.key)
@@ -56,9 +61,9 @@ export const describeReply = (reply: AssistantMessage): Notice | null => {
     return { text: template }
   }
   if (reply.stopReason === 'refusal') {
-    // 防撤回保留了已下发内容时不再用模板替换正文，只提示本轮被撤回。
+    // 防撤回保留了已下发内容时不再用模板替换正文，只提示本轮被撤回，并给出同样的两个选项。
     if (hasReplyContent(reply)) {
-      return { text: translate('replyRefusalKept') }
+      return { text: translate('replyContentRiskKept'), action: 'contentRisk' }
     }
     // 导入的拒绝回复优先展示归档中的模板，普通正文仍不可展示。
     return { text: template || translate('replyRefused'), presentation: 'response' }

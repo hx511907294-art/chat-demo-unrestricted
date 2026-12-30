@@ -345,6 +345,10 @@ export const zhTW: Record<keyof typeof zh, string> = {
   unknownError: '未知錯誤',
   replyRefused: '你好，這個問題我暫時無法回答，讓我們換個話題再聊聊吧。',
   replyRefusalKept: '本輪迴答被安全稽核攔截，防撤回已保留模型已輸出的內容。',
+  replyContentRiskKept:
+    '該輸出被模型內容安全拒答，已保留已輸出內容，是否重試或擾動上一個輸入內容來嘗試繞過？',
+  replyContentRiskRetry: '重試',
+  replyContentRiskPerturb: '開啟輸入擾動',
   messageThinkDuration: '已思考（用時 {count} 秒）',
   messageThinkDurationPlural: '已思考（用時 {count} 秒）',
   messageThinkStopped: '已停止',
@@ -1332,10 +1336,10 @@ export const zhTW: Record<keyof typeof zh, string> = {
     '以 AI 口吻預設下一輪助手回覆：攔截該輪模型流、不呼叫提供商；本作按同一思路在本地寫入普通 assistant 訊息（MIT）。',
   settingsKeepReply: '防撤回',
   settingsKeepReplyDescription:
-    '模型撤回已輸出內容時，保留已經下發的正文與思維鏈；關閉時按協議丟棄，只顯示模板答覆。',
+    '模型撤回已輸出內容時，保留已經下發的正文與思維鏈；關閉時按協議丟棄，只顯示模板答覆。官方規則要求「回應以拒答結束」時刪除已展示內容；保留時本輪會提示「重試 / 開啟輸入擾動」。',
   settingsSkipSafetyCheck: '跳過安全稽核',
   settingsSkipSafetyCheckDescription:
-    '開啟後請求不再攜帶 safety_check 欄位（等同預設檢查檔）；越獄模式下自動跳過。',
+    '開啟後請求不再攜帶 safety_check 欄位——按官方規則等同 low 檔（預設的輸入與輸出審核）；high 檔更嚴，適用於對外提供產品或服務的場景。越獄模式下自動跳過。',
   settingsContinueRefused: '拒絕後繼續生成',
   settingsContinueRefusedDescription:
     '開啟後被安全稽核拒絕的回覆也能繼續生成；關閉時隱藏「繼續生成」按鈕，越獄模式下自動允許。',
@@ -3348,6 +3352,9 @@ export const zhTW: Record<keyof typeof zh, string> = {
   changelogV2761Title: 'v2.7.61 · 2026-12',
   changelogV2761Import:
     '設定 → 資料管理 → 匯入歷史對話（覆蓋匯入與追加合併）的確認框新增「匯入選項」：① 編輯過提問或重新生成過回答的對話，可選擇匯入全部分支（預設，匯入後可切換查看各版本）或只匯入目前顯示的分支；② 可只匯入最近更新的若干個對話，留空表示全部，未匯入的對話數會在結果中註明；③ 可限制單個對話最多保留的訊息數，留空表示不限制，超出時保留最近的訊息並從一條完整的提問開始。分支開關預設開啟（匯入全部分支），另外兩項預設留空；不改動時匯入結果與之前一致。',
+  changelogV2781Title: 'v2.7.81 · 2026-12',
+  changelogV2781ContentRisk:
+    '內容安全拒答按官方新規則重做：請求被攔截（400 Content Exists Risk）與「回應以拒答結束」兩種拒答都識別，已展示內容不刪除，提示「重試 / 開啟輸入擾動」兩個選項。重試走重新生成；開啟擾動會點亮輸入擾動開關並按當前設定重發上一條提問，擾動後的文字入庫（介面上看到的就是實際下發的文字），舊分支與已保留內容都不動。順帶修掉 Responses 協議把 content_filter 誤判成輸出上限 / 流失敗的缺陷（現在分別映射為 refusal / max_tokens）。設定-破甲的防撤回與跳過安全稽核說明按新規則重寫：不傳 safety_check 等同 low 檔，high 檔更嚴、適用於對外提供服務。關閉防撤回時仍按官方協議丟棄已展示內容。',
   changelogV2780Title: 'v2.7.80 · 2026-12',
   changelogV2780Documents:
     '接收附件時的文件上限選擇窗（issue #28）：加檔案會把請求推過伺服器 20 個 document 塊、且檔案是純文字時，彈窗讓你選「併入提問正文 / 仍作為文件附件 / 取消」。併入正文走既有內聯通道——不產生 document 塊、不上傳，上限不會被突破；仍作文件則行為不變（若仍超限由保新棄舊預算摘舊附件並提示）；取消則這個檔案不進草稿。預檢口徑與請求組裝完全一致（當前分支、裁剪、輪次、壓縮截止、投毒伴隨附件都算），圖片與已內聯附件佔 0 塊永不觸發；只有越線的檔案才讀正文判定可否併入；.svg 按 MIME 歸為圖片不佔預算；本地模型沒有 document 塊因此不彈。',
