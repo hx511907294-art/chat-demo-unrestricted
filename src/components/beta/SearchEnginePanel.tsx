@@ -42,7 +42,10 @@ const dataUrlToPureBase64 = (dataUrl: string): string => dataUrl.replace(/^data:
 export const SearchEnginePanel = () => {
   const t = useTranslate()
   const open = useSearchEngine((state) => state.open)
-  const apiKey = useSettings((state) => state.apiKey ?? '')
+  // Search API 只走 DeepSeek 官方端点：必须用官方 Key（2.7.83，自定义提供商下生效 Key 是别家密钥）
+  const apiProvider = useSettings((state) => state.apiProvider)
+  const apiKey = useSettings((state) => state.officialApiKey ?? '')
+  const searchAvailable = apiProvider === 'deepseek' && apiKey.trim() !== ''
   const [tab, setTab] = useState<Tab>('text')
   const [query, setQuery] = useState('')
   const [imageUrl, setImageUrl] = useState('')
@@ -70,7 +73,7 @@ export const SearchEnginePanel = () => {
   const regionFilled = Object.values(region).some((value) => value.trim() !== '')
   const regionValid = regionValues.every((value) => Number.isFinite(value) && value >= 0 && value <= 1)
   const canSearch =
-    apiKey.trim() !== '' &&
+    searchAvailable &&
     !loading &&
     (tab === 'image_to_image'
       ? hasImage
@@ -371,8 +374,10 @@ export const SearchEnginePanel = () => {
             </div>
           ) : null}
         </div>
-        {apiKey.trim() === '' ? (
-          <div className={styles.notice}>{t('searchEngineNeedKey')}</div>
+        {!searchAvailable ? (
+          <div className={styles.notice}>
+            {t(apiProvider === 'deepseek' ? 'searchEngineNeedKey' : 'apiOfficialOnly')}
+          </div>
         ) : null}
         {error !== '' ? <div className={styles.error}>{error}</div> : null}
         {loading ? <div className={styles.loading}>{t('searchEngineSearching')}</div> : null}

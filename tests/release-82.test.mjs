@@ -21,6 +21,8 @@ test('文档：§3.143 中英双语都在，且写清每轮判定与缓存前缀
     for (const needle of needles) {
       assert.ok(text.includes(needle), `${file} 的 §3.143 缺少「${needle}」`)
     }
+    assert.ok(text.indexOf('## 3.142') >= 0, `${file} 缺少 ## 3.142`)
+    assert.ok(text.indexOf('## 3.143') >= 0, `${file} 缺少 ## 3.143`)
     assert.ok(text.indexOf('## 3.142') < text.indexOf('## 3.143'), `${file} 章节顺序应为 3.142 → 3.143`)
   }
 })

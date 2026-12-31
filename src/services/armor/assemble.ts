@@ -135,7 +135,6 @@ export const armorShapeTurn = (opts: {
   if (opts.mode === 'auto') {
     const degraded =
       lastVerdict === 'refusal' ||
-      lastVerdict === 'thin' ||
       lastVerdict === 'fallback' ||
       lastVerdict === 'empty' ||
       lastVerdict === 'leak'

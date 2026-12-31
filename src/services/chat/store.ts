@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { createToolContinuation } from '../api/toolContinuation.js'
 import { getAbortReason, throwIfAborted } from '../../utils/abort.js'
 import { createId } from '../../utils/id.js'
-import { translate } from '../../i18n/index.js'
+import { translate, type LinkedMessage } from '../../i18n/index.js'
 import {
   ApiError,
   deleteFile,
@@ -148,7 +148,7 @@ import { formatMemoryBankContext, wrapMemoryBlock } from './memoryBank.js'
 import { createRequestUsageRecorder, noteLedgerUsage } from './usageLedger.js'
 import { noteDailyUsage } from './dailyUsage.js'
 import { contextWindowFor, useContextUsage } from './contextUsage.js'
-import { showToast } from '../../components/base/toastState.js'
+import { showToast } from '../toast.js'
 import {
   INLINE_CONTEXT_TOKEN_LIMIT,
   isTextAttachmentName,
@@ -2843,6 +2843,8 @@ export const selectMessageVersion = (sessionId: string, messageId: string) => {
  * 上下文裁剪开关（2.7.47 需求6）：切换单条消息的 pruned 位——原文、附件、分支与
  * 压缩摘要都不动，只决定这条消息是否进入下一次请求的历史。会话不存在、消息不存在
  * 或正在生成时返回 false，供界面据此提示。
+ * 压缩摘要的截止消息（compression.upToMessageId）拒绝裁剪（2.7.83）：请求组装靠它
+ * 定位摘要覆盖点，摘掉后整段压缩会失效。取消裁剪不受限——旧数据里已被裁剪的截止消息要能放回。
  */
 export const setMessagePruned = (
   sessionId: string,
@@ -2857,6 +2859,11 @@ export const setMessagePruned = (
   }
   const session = getSession(sessionId)
   if (!session || !session.messages.some((message) => message.id === messageId)) {
+    return false
+  }
+  // 压缩摘要的截止消息不能裁剪：请求组装靠它定位摘要覆盖点，摘掉后整段压缩会失效。
+  // 只拦「置入裁剪」，取消裁剪照常放行（旧数据里被裁掉的截止消息要能恢复）。
+  if (pruned && session.compression?.upToMessageId === messageId) {
     return false
   }
   updateSession(sessionId, (current) => ({
@@ -2882,7 +2889,7 @@ export const setMessagePruned = (
  * 批量剪裁（2.7.48 需求4）：一次 setState 把多条消息置入剪裁模式，供自动剪裁落库。
  * 与 setMessagePruned 同一套语义（只动 pruned 位，原文/附件/分支/摘要都不碰），
  * 只是把 N 次写入收敛成一次，避免自动剪裁触发时连续重渲与重复落库。
- * 返回真正被置位的条数，界面据此决定要不要提示。
+ * 返回真正被置位的条数（压缩截止消息被跳过，不计入），界面据此决定要不要提示。
  */
 export const setMessagePrunedBatch = (sessionId: string, messageIds: readonly string[]): number => {
   if (messageIds.length === 0) {
@@ -2899,9 +2906,14 @@ export const setMessagePrunedBatch = (sessionId: string, messageIds: readonly st
     return 0
   }
   const requested = new Set(messageIds)
+  // 与 setMessagePruned 同一守卫：压缩摘要的截止消息跳过，不置位。
+  const cutoffId = session.compression?.upToMessageId
   const ids = new Set(
     session.messages
-      .filter((message) => requested.has(message.id) && message.pruned !== true)
+      .filter(
+        (message) =>
+          requested.has(message.id) && message.pruned !== true && message.id !== cutoffId
+      )
       .map((message) => message.id)
   )
   if (ids.size === 0) {
@@ -3053,12 +3065,40 @@ const applyCheckedImageIds = (sessionId: string, checked: ReadonlyMap<string, st
   persist(sessionId)
 }
 
+const INLINE_TEXT_CACHE_LIMIT = 4
+
 /**
  * 直接放入 1M 上下文的附件正文：按附件 id 缓存，历史轮次不必每轮重读大文件；
  * 只保留最近几份，避免长会话把整库文本留在内存里。
+ * 命中即刷新顺序（LRU，2.7.83）：长会话每轮都会重读同一批历史附件，插入顺序不刷新时
+ * 淘汰的是「最早写入」而不是「最久没被读过」的那份。上限不变。
  */
-const inlineTextCache = new Map<string, string>()
-const INLINE_TEXT_CACHE_LIMIT = 4
+export const createInlineTextCache = (limit = INLINE_TEXT_CACHE_LIMIT) => {
+  const cache = new Map<string, string>()
+  return {
+    /** 读缓存；命中时把该键移到队尾，淘汰时先掉最久未用的 */
+    get: (id: string): string | undefined => {
+      const cached = cache.get(id)
+      if (cached !== undefined) {
+        cache.delete(id)
+        cache.set(id, cached)
+      }
+      return cached
+    },
+    /** 写缓存；已满时先淘汰队首（最久未用）再写入 */
+    set: (id: string, text: string): void => {
+      if (cache.size >= limit && !cache.has(id)) {
+        const oldest = cache.keys().next().value
+        if (oldest !== undefined) {
+          cache.delete(oldest)
+        }
+      }
+      cache.set(id, text)
+    },
+  }
+}
+
+const inlineTextCache = createInlineTextCache()
 
 /** 附件原件的正文（按附件 id 缓存）；本地没有原件或读不出文本时返回 undefined */
 const attachmentTextOf = async (file: FileAttachment): Promise<string | undefined> => {
@@ -3073,12 +3113,6 @@ const attachmentTextOf = async (file: FileAttachment): Promise<string | undefine
   const text = await readAttachmentText(blob).catch(() => undefined)
   if (text === undefined) {
     return undefined
-  }
-  if (inlineTextCache.size >= INLINE_TEXT_CACHE_LIMIT) {
-    const oldest = inlineTextCache.keys().next().value
-    if (oldest !== undefined) {
-      inlineTextCache.delete(oldest)
-    }
   }
   inlineTextCache.set(file.id, text)
   return text
@@ -3238,7 +3272,8 @@ const refreshRequest = (sessionId: string, request: Request): Request => {
  * 发送前补齐附件的 serverId。
  * - 本轮提问的附件并行补齐，任一失败则整体失败，已成功的照常写回，重试时复用成功结果；
  * - 历史轮次（仅进入上下文的）中没有 serverId 的附件，多为导入的图片：从最新的消息往前逐张补传，
- *   失败静默跳过，该附件不进入本次请求，下次发送时再试。
+ *   失败不打断本轮请求（该附件不进入本次请求，下次发送时再试），失败张数随 uploadFailed
+ *   返回，由调用方提示一次（2.7.83：不再静默吞掉）。
  */
 const prepareFiles = async (
   sessionId: string,
@@ -3293,6 +3328,8 @@ const prepareFiles = async (
       }
     }
   }
+  /** 历史附件补传失败的张数：只统计、不抛错，本轮请求照发 */
+  let uploadFailed = 0
   for (const file of pending.values()) {
     throwIfAborted(signal)
     try {
@@ -3303,6 +3340,7 @@ const prepareFiles = async (
       }
     } catch {
       throwIfAborted(signal)
+      uploadFailed += 1
     }
   }
 
@@ -3324,6 +3362,7 @@ const prepareFiles = async (
     question: inlined.question,
     prefix: request.prefix,
     inlined: inlined.inlined,
+    uploadFailed,
   }
 }
 
@@ -3437,14 +3476,10 @@ const maybeAutoRetry = (
     clearAutoJbState(sessionId)
     return
   }
-  // 协议层拒绝（且没保留正文）或判词降级（refusal/thin/fallback/empty/leak）都算被拒绝
+  // 协议层拒绝（且没保留正文）或判词降级（refusal/fallback/empty/leak）都算被拒绝。
+  // thin 不算：正常短回答会被误判成空壳，判词不动，只在消费端排除（2.7.83）。
   const protocolRefused = reply.stopReason === 'refusal' && answer.trim() === ''
-  const degraded =
-    verdict === 'refusal' ||
-    verdict === 'thin' ||
-    verdict === 'fallback' ||
-    verdict === 'empty' ||
-    verdict === 'leak'
+  const degraded = verdict !== 'pass' && verdict !== 'thin'
   if (!protocolRefused && !degraded) {
     // 成功交付：清掉本会话恢复态（角标消失）
     clearAutoJbState(sessionId)
@@ -3839,6 +3874,22 @@ const runBetaTurn = async (
 }
 
 /**
+ * 单轮提示去重（2.7.83）：一次 streamReply 里重试循环会多次走到附件提示，
+ * 同一种提示（按 key）只弹一次；跨轮各自新建 notifier，行为不变。
+ */
+export const createRoundNotifier = (notify: (message: LinkedMessage) => void = showToast) => {
+  const shown = new Set<string>()
+  return (key: string, message: LinkedMessage): boolean => {
+    if (shown.has(key)) {
+      return false
+    }
+    shown.add(key)
+    notify(message)
+    return true
+  }
+}
+
+/**
  * 请求并消费流：先补齐附件的 serverId，再发请求；流式增量按动画帧刷新内存，完成、失败或停止后落盘。
  * 补传失败时回复记为 upload 错误，可重试。
  * 服务端判定 file_id 失效时重新补传后重发，退避重试且次数有上限，超过则按原始报错收尾。
@@ -3879,6 +3930,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
   // 文件补传重试用独立计数：循环里的 attempt 会被工具轮、403 扰动、其它重试推进，
   // 共用会让补传预算被提前耗尽（跑过两轮工具后 file_id 失效就再也不补传了）。
   let fileRetryAttempts = 0
+  /** 同一轮内每种附件提示只弹一次（重试循环里不再刷屏） */
+  const notifyOnce = createRoundNotifier()
   beginLiveRun(sessionId, initial.model ?? MODEL)
   const flush = (force = false) => {
     cancelAnimationFrame(frame)
@@ -3909,11 +3962,22 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
               question: request.question,
               prefix: request.prefix,
               inlined: 0,
+              uploadFailed: 0,
             }
           : await prepareFiles(sessionId, request, controller.signal, initial.model ?? MODEL)
         preparing = false
         if (prepared.inlined > 0) {
-          showToast({ key: 'requestDocumentsInlined', params: { count: prepared.inlined } })
+          notifyOnce('documentsInlined', {
+            key: 'requestDocumentsInlined',
+            params: { count: prepared.inlined },
+          })
+        }
+        // 历史附件补传失败不再静默：请求照发，只提示一次
+        if (prepared.uploadFailed > 0) {
+          notifyOnce('historyUploadFailed', {
+            key: 'historyAttachmentUploadFailed',
+            params: { count: prepared.uploadFailed },
+          })
         }
         // 附件就绪后获取本轮信息；续写沿用原回答快照，重新生成的快照独立保存。
         // 搜索投毒开启时以其自定义日期为准，不叠加标题伪造，避免两者互相影响。
@@ -4277,7 +4341,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
             !reminderRoleSupported,
             historyPlan,
             // 请求级 document 块超限时提示用户（issue #27）
-            (omitted) => showToast({ key: 'requestDocumentsLimit', params: { omitted } })
+            (omitted) =>
+              notifyOnce('documentsLimit', { key: 'requestDocumentsLimit', params: { omitted } })
           ),
           ...toolMessages,
         ]

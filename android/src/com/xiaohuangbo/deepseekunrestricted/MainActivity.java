@@ -3,12 +3,15 @@ package com.xiaohuangbo.deepseekunrestricted;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -34,8 +37,10 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 public final class MainActivity extends Activity {
     private static final int PORT = 18765;
@@ -45,6 +50,27 @@ public final class MainActivity extends Activity {
     private static final int CAPTURE_REQUEST = 1003;
     /** WebView 媒体权限统一请求码：麦克风 / 摄像头 / 两者同时申请都走这里（2.7.68 反馈修复） */
     private static final int MEDIA_REQUEST = 1004;
+    /** 危险扩展名：模型生成的 widget 页面也能调下载桥，这类文件一律不落盘（硬拦截） */
+    private static final List<String> BLOCKED_DOWNLOAD_EXTENSIONS = Arrays.asList(
+        "apk", "apks", "xapk", "aab", "exe", "msi", "msp", "bat", "cmd", "com", "pif", "scr",
+        "sh", "jar", "dex", "so", "vbs", "ps1", "hta", "cpl", "wsf", "reg", "lnk", "elf"
+    );
+    /** 危险 MIME：页面自称的类型同样硬拦截（与扩展名拦截互为兜底） */
+    private static final List<String> BLOCKED_DOWNLOAD_MIMES = Arrays.asList(
+        "application/vnd.android.package-archive",
+        "application/x-msdownload",
+        "application/x-msdos-program",
+        "application/x-dosexec",
+        "application/x-msi",
+        "application/x-executable",
+        "application/x-elf",
+        "application/x-sh",
+        "application/x-shellscript",
+        "application/java-archive",
+        "application/x-java-archive",
+        "application/x-dex",
+        "application/x-mach-binary"
+    );
 
     private WebView webView;
     private LocalServer server;
@@ -112,6 +138,13 @@ public final class MainActivity extends Activity {
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                if (isAppOrigin(Uri.parse(url))) {
+                    injectProxyToken(view);
+                }
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if (isAppOrigin(uri)) {
@@ -145,6 +178,7 @@ public final class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 if (isAppOrigin(Uri.parse(url))) {
+                    injectProxyToken(view);
                     pushNightModeToPage();
                     injectDownloadHook(view);
                 }
@@ -331,6 +365,27 @@ public final class MainActivity extends Activity {
         );
     }
 
+    /**
+     * 把本地代理 token 注入页面 JS 上下文（window.__nanovmToken）。
+     *
+     * token 不再写进被服务的 HTML：任何能连 127.0.0.1:18765 的进程都能读到那份 HTML，
+     * 拿到 token 就能把本应用当开放代理用。改为宿主在页面加载时注入，页面外的进程读不到。
+     */
+    private void injectProxyToken(WebView view) {
+        LocalServer local = server;
+        if (view == null || local == null) {
+            return;
+        }
+        String token = local.proxyToken();
+        if (token == null || !token.matches("[0-9a-fA-F]{1,64}")) {
+            return;
+        }
+        view.evaluateJavascript(
+            "(function(){try{window.__nanovmToken=\"" + token + "\";}catch(e){}})()",
+            null
+        );
+    }
+
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
@@ -452,55 +507,146 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface
         public void saveBase64(String name, String mime, String base64) {
+            final byte[] bytes;
+            final String safeName;
+            final String safeMime;
             try {
-                byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
-                String safeName = name == null ? "download.bin" : new File(name).getName();
-                safeName = safeName.replaceAll("[\\\\/:*?\"<>|]", "_");
-                if (safeName.trim().isEmpty()) {
-                    safeName = "download.bin";
-                }
-                String safeMime = mime == null || mime.trim().isEmpty()
-                    ? "application/octet-stream"
-                    : mime;
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    saveToMediaStore(safeName, safeMime, bytes);
-                } else {
-                    File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-                    if (dir == null) {
-                        dir = getFilesDir();
-                    }
-                    if (!dir.exists() && !dir.mkdirs()) {
-                        throw new IllegalStateException("Cannot create download directory");
-                    }
-                    File file = new File(dir, safeName);
-                    try (FileOutputStream out = new FileOutputStream(file)) {
-                        out.write(bytes);
-                    }
-                    final String path = file.getAbsolutePath();
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            Toast.makeText(
-                                MainActivity.this,
-                                "已保存到 " + path,
-                                Toast.LENGTH_LONG
-                            ).show();
-                        }
-                    });
-                }
+                bytes = Base64.decode(base64, Base64.DEFAULT);
+                safeName = sanitizeDownloadName(name);
+                safeMime = normalizeDownloadMime(mime);
             } catch (Exception error) {
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        Toast.makeText(
-                            MainActivity.this,
-                            "保存失败，请重试",
-                            Toast.LENGTH_SHORT
-                        ).show();
-                    }
-                });
+                showToast("保存失败，请重试", false);
+                return;
             }
+            // 硬拦截：可执行 / 可安装文件一律不落盘（下载桥对 WebView 内所有 frame 可见）。
+            if (isBlockedDownload(safeName, safeMime)) {
+                showToast("出于安全考虑，已拒绝保存该类型文件：" + safeName, true);
+                return;
+            }
+            // 落盘前必须由用户确认：文件名 + 大小。
+            confirmAndSave(safeName, safeMime, bytes);
         }
+    }
+
+    /** 文件名净化：只取最后一段，去掉路径分隔符；`.` / `..` / 空名回退到 download.bin */
+    private static String sanitizeDownloadName(String name) {
+        String safeName = name == null ? "download.bin" : new File(name).getName();
+        safeName = safeName.replaceAll("[\\\\/:*?\"<>|]", "_").trim();
+        if (safeName.isEmpty() || ".".equals(safeName) || "..".equals(safeName)) {
+            safeName = "download.bin";
+        }
+        return safeName;
+    }
+
+    /** MIME 净化：去掉 `; charset=` 之类的参数并小写，空值回退到 application/octet-stream */
+    private static String normalizeDownloadMime(String mime) {
+        String value = mime == null ? "" : mime.trim();
+        int semicolon = value.indexOf(';');
+        if (semicolon >= 0) {
+            value = value.substring(0, semicolon);
+        }
+        value = value.trim().toLowerCase(Locale.ROOT);
+        return value.isEmpty() ? "application/octet-stream" : value;
+    }
+
+    /** 取最后一个扩展名（小写）；末尾的空格 / 点不算扩展名，避免 `x.apk.` 绕过拦截 */
+    private static String downloadExtension(String name) {
+        String value = name == null ? "" : name.trim();
+        while (value.endsWith(".") || value.endsWith(" ")) {
+            value = value.substring(0, value.length() - 1).trim();
+        }
+        int dot = value.lastIndexOf('.');
+        if (dot < 0 || dot == value.length() - 1) {
+            return "";
+        }
+        return value.substring(dot + 1).toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean isBlockedDownload(String name, String mime) {
+        String extension = downloadExtension(name);
+        return (!extension.isEmpty() && BLOCKED_DOWNLOAD_EXTENSIONS.contains(extension))
+            || BLOCKED_DOWNLOAD_MIMES.contains(mime);
+    }
+
+    private static String humanSize(long bytes) {
+        if (bytes < 1024) {
+            return bytes + " B";
+        }
+        if (bytes < 1024 * 1024) {
+            return String.format(Locale.ROOT, "%.1f KB", bytes / 1024.0);
+        }
+        return String.format(Locale.ROOT, "%.1f MB", bytes / (1024.0 * 1024.0));
+    }
+
+    /** 落盘前弹系统确认框：文件名 + 大小，用户点「保存」才写。 */
+    private void confirmAndSave(final String name, final String mime, final byte[] bytes) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (isFinishing()) {
+                    return;
+                }
+                try {
+                    new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("保存到下载目录")
+                        .setMessage("文件名：" + name + "\n大小：" + humanSize(bytes.length))
+                        .setNegativeButton("取消", null)
+                        .setPositiveButton("保存", new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                writeDownload(name, mime, bytes);
+                            }
+                        })
+                        .show();
+                } catch (Exception error) {
+                    showToast("保存失败，请重试", false);
+                }
+            }
+        });
+    }
+
+    /** 用户确认后的真正落盘：放到后台线程写，避免大文件卡住主线程。 */
+    private void writeDownload(final String name, final String mime, final byte[] bytes) {
+        Thread writer = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        saveToMediaStore(name, mime, bytes);
+                    } else {
+                        File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                        if (dir == null) {
+                            dir = getFilesDir();
+                        }
+                        if (!dir.exists() && !dir.mkdirs()) {
+                            throw new IllegalStateException("Cannot create download directory");
+                        }
+                        File file = new File(dir, name);
+                        try (FileOutputStream out = new FileOutputStream(file)) {
+                            out.write(bytes);
+                        }
+                        showToast("已保存到 " + file.getAbsolutePath(), true);
+                    }
+                } catch (Exception error) {
+                    showToast("保存失败，请重试", false);
+                }
+            }
+        }, "download-write");
+        writer.setDaemon(true);
+        writer.start();
+    }
+
+    private void showToast(final String message, final boolean longToast) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                Toast.makeText(
+                    MainActivity.this,
+                    message,
+                    longToast ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT
+                ).show();
+            }
+        });
     }
 
     private void saveToMediaStore(String name, String mime, byte[] bytes) throws Exception {

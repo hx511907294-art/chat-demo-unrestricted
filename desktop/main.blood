@@ -4,10 +4,27 @@
 /// 所以静态服务跑在 fork 里，窗口占住主线程；窗口关闭后置位原子标志，服务的 tick 看到就优雅排空退出。
 namespace desktop
 
+/// 默认端口**固定**为 18766（避开 Android 壳的 18765）。
+///
+/// WebView 的 localStorage / IndexedDB 按 origin 隔离：端口一变，历史会话、设置、API Key 全部读不到。
+/// 所以默认必须固定端口，被占用时**报错退出**，绝不静默换端口。
+pub const DEFAULT_PORT: u16 = 18766u16
+
+/// 监听失败时给用户看的话：固定端口被占用就明确提示用 `--port`，不自动换端口。
+pub fn listen_failed_message(port: u16) -> str {
+    if port == 0u16 {
+        return "无法监听本地端口（自动挑选的空闲端口也绑定失败）；请用 --port <PORT> 显式指定一个端口后重试。"
+    }
+    if port == DEFAULT_PORT {
+        return "无法监听本地端口 ${port}（默认端口，可能已被占用）。为保证本地数据按同一 origin 读取，宿主不会自动换端口：请用 --port <PORT> 显式指定一个空闲端口，或结束占用该端口的程序后重试。"
+    }
+    "无法监听本地端口 ${port}（可能已被占用）；请用 --port <PORT> 换一个端口，或结束占用该端口的程序后重试。"
+}
+
 @derive(cli.Command)
 priv struct Cli {
     @cli.Command(value_name: "DIR", help: "Web 资源目录（默认在可执行文件旁找 web/，其次 ./dist）") web: Option<str>,
-    @cli.Command(default: "0", value_name: "PORT", help: "本地端口；0 = 自动挑一个空闲端口") port: u16,
+    @cli.Command(default: "18766", value_name: "PORT", help: "本地端口；默认 18766（固定，保证 WebView 数据按同一 origin 存取）；被占用时直接报错，用 --port 换端口；0 = 自动挑空闲端口") port: u16,
     @cli.Command(help: "只起本地服务，不打开原生窗口") no_window: bool,
     @cli.Command(value_name: "DIR", help: "WebView 数据目录（默认按平台放在用户数据目录）") data_dir: Option<str>,
     @cli.Command(default: "1280", value_name: "PX", help: "窗口宽度") width: u32,
@@ -51,7 +68,8 @@ priv fn run(args: Cli) -> u8 needs { std.sys.Host, std.tasks.Tasks, WebviewSys, 
         http.listen(port)?
     } catch {
         std.sys.IoError { .. } => {
-            std.sys.Stdio.eprintln("$APP_NAME: 无法监听本地端口 $port")
+            let message = listen_failed_message(port)
+            std.sys.Stdio.eprintln("$APP_NAME: $message")
             return 2u8
         },
     }

@@ -238,7 +238,12 @@ export const runAppTool = async (name: string, args: Record<string, unknown>): P
       return executeSearch(args, (request, options) => runTavernSearch(request, options))
     case 'chatdemo_image_search': {
       // 2.7.76：图搜直连 Search API（不经过模型、不消耗模型 token），密钥只在本机。
-      const apiKey = (useSettings.getState().apiKey ?? '').trim()
+      // 2.7.83：Search API 只走 DeepSeek 官方端点，自定义提供商下不得把别家密钥发过去。
+      const state = useSettings.getState()
+      if (state.apiProvider !== 'deepseek') {
+        return err('该功能仅支持 DeepSeek 官方。')
+      }
+      const apiKey = state.officialApiKey ?? ''
       if (apiKey === '') {
         return err('缺少 API Key：chatdemo_image_search 需要 DeepSeek Search API 密钥')
       }

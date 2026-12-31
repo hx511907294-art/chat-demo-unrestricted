@@ -70,14 +70,20 @@ export const normalizeUrl = (input: string): string => {
   return `https://${text}`
 }
 
-/** 从 index.html 注入的 meta 里取原生代理 token（只有 APK 里有） */
+declare global {
+  interface Window {
+    /** APK 宿主在页面加载时注入的本地代理 token（不写进被服务的 HTML）；浏览器里不存在 */
+    __nanovmToken?: string
+  }
+}
+
+/** 从宿主注入的 JS 上下文里取原生代理 token（只有 APK 里有） */
 const nativeToken = (): string | null => {
-  if (typeof document === 'undefined') {
+  if (typeof window === 'undefined') {
     return null
   }
-  const meta = document.querySelector('meta[name="nanovm-proxy"]')
-  const token = meta?.getAttribute('content')?.trim()
-  return token ? token : null
+  const token = window.__nanovmToken
+  return typeof token === 'string' && token.trim() ? token.trim() : null
 }
 
 /** 当前环境有没有 APK 内置代理 */

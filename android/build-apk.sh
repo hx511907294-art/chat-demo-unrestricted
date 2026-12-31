@@ -48,7 +48,9 @@ if [[ ! "$DEFAULT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo "Invalid app version in package.json: $DEFAULT_VERSION" >&2
   exit 1
 fi
-DEFAULT_VERSION_CODE="$(printf '%s' "$DEFAULT_VERSION" | awk -F. '{ printf "%d", ($1 * 100) + ($2 * 10) + $3 }')"
+# 单调公式：主*1000000 + 次*1000 + 修订（2.7.82=2007082 → 2.8.0=2008000 → 2.10.0=2010000）。
+# 旧公式（主*100+次*10+修订）在 2.8.0 会倒退、在 2.9.10 与 2.10.0 撞号，不能再用。
+DEFAULT_VERSION_CODE="$(printf '%s' "$DEFAULT_VERSION" | awk -F. '{ printf "%d", ($1 + 0) * 1000000 + ($2 + 0) * 1000 + ($3 + 0) }')"
 
 usage() {
   cat <<EOF

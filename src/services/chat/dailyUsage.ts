@@ -3,7 +3,7 @@ import type { MessageUsage } from '../api/types.js'
 import { isLocalModel } from '../local/catalog.js'
 import { usageCost } from './sessionStats.js'
 import { useSettings } from '../settings.js'
-import { showToast } from '../../components/base/toastState.js'
+import { showToast } from '../toast.js'
 
 /**
  * 每日 Token / 费用统计与提醒。

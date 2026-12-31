@@ -424,7 +424,9 @@ export const disposeEngine = async (): Promise<void> => {
   loadedModelId = null
   loadedContextWindow = 0
   try {
-    await instance.unload()
+    // 和 unloadModel 一样兜底：worker 崩溃 / 被回收后 unload() 永不 settle，
+    // 不加超时的话 disposeEngine（以及调用它的设置页）会一直挂住
+    await withDeadline(instance.unload(), 8_000)
   } catch {
     // 忽略卸载失败
   }

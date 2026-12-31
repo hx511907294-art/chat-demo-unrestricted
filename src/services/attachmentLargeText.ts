@@ -110,11 +110,15 @@ export const isTextAttachmentName = (name: string): boolean => {
   return TEXT_ATTACHMENT_EXTS.has(extOf(name))
 }
 
+/** 单字符权重（与 textTokenWeight 同一口径）：中文 / 全角 1 token，其余 0.25 */
+const HEAVY_CHAR = /[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/
+const charTokenWeight = (char: string): number => (HEAVY_CHAR.test(char) ? 1 : 0.25)
+
 /** 粗估 token（不取整）：中文 1 字 1 token，其余 4 字符 1 token */
 export const textTokenWeight = (text: string): number => {
   let tokens = 0
   for (const char of text) {
-    tokens += /[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/.test(char) ? 1 : 0.25
+    tokens += charTokenWeight(char)
   }
   return tokens
 }
@@ -134,15 +138,24 @@ export const splitPartName = (name: string, index: number): string => {
 /** 超长单行没有可用的换行边界，按字符硬切 */
 const hardSplitLine = (line: string, limit: number): string[] => {
   const chars = [...line]
+  // 2.7.83：权重按字符可加（每字 1 或 0.25），先做前缀和再二分——旧实现每次二分都
+  // slice().join('') 物化子串再整体求权重，单行超大输入是 O(n·log n) 次子串物化
+  // （16 MB 单行约 21 秒主线程冻结）。前缀和 + 二分不物化子串，整行只扫一遍。
+  // 权重是 0.25 的整数倍，Float64 在这个量级上精确，与逐字累加的结果逐位一致。
+  const prefix = new Float64Array(chars.length + 1)
+  for (let index = 0; index < chars.length; index += 1) {
+    prefix[index + 1] = prefix[index] + charTokenWeight(chars[index])
+  }
   const parts: string[] = []
   let start = 0
   while (start < chars.length) {
+    // 至少推进一个字符：单个字符权重就超过 limit 时也不会死循环 / 产出空片
     let low = start + 1
     let high = chars.length
-    let end = Math.min(chars.length, start + 1)
+    let end = start + 1
     while (low <= high) {
       const mid = (low + high) >> 1
-      if (textTokenWeight(chars.slice(start, mid).join('')) <= limit) {
+      if (prefix[mid] - prefix[start] <= limit) {
         end = mid
         low = mid + 1
       } else {

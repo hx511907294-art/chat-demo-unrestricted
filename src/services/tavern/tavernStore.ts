@@ -11,6 +11,7 @@ import type {
 } from './types.js'
 import { normalizeTemplate } from './contextTemplate.js'
 import { normalizeRegexScript } from './regex.js'
+import { dedupeLoreEntryIds } from './stworldbook.js'
 import { STATUS_MAX_CHARS } from './tavernStatus.js'
 
 /**
@@ -21,7 +22,7 @@ import { STATUS_MAX_CHARS } from './tavernStatus.js'
  *   超限（> AVATAR_MAX_CHARS）的 avatar 降级为空串并 console.warn。
  *   setItem 抛错（配额炸掉）时按「清全部 avatar → 只存 meta（name/id）」两级降级重试；
  *   内存态永不回滚，本层只返回 boolean（是否完整持久化成功），toast 由调用方做。
- * - 依赖方向：依赖 ./types.js、./contextTemplate.js、./regex.js（均为纯逻辑，不反向依赖本 store）。
+ * - 依赖方向：依赖 ./types.js、./contextTemplate.js、./regex.js、./stworldbook.js（均为纯逻辑，不反向依赖本 store）。
  *   禁止 import src/services/chat/*（防循环）与 settings.ts。
  * - 风格对齐 companion.ts：宽松 normalize 兜底、初始 state 用 function 声明（提升规避 TDZ）。
  */
@@ -245,7 +246,11 @@ function normalizeLoreEntry(value: unknown): LoreEntry | null {
   return entry
 }
 
-/** 世界书入参宽松兜底：entries 截到 ENTRIES_PER_BOOK（逐条 normalize，坏条目丢弃）；scanDepth 0–10 默认 2 */
+/**
+ * 世界书入参宽松兜底：entries 截到 ENTRIES_PER_BOOK（逐条 normalize，坏条目丢弃）；
+ * scanDepth 0–10 默认 2；书内同 id 条目去重（2.7.83：重复 id 会让 UI 改一条改两条、
+ * 激活去重吞掉后一条），id 上限沿用 LIMITS.NAME。
+ */
 export function normalizeBookInput(value: unknown): LoreBook | null {
   if (typeof value !== 'object' || value === null) {
     return null
@@ -253,10 +258,13 @@ export function normalizeBookInput(value: unknown): LoreBook | null {
   const item = value as PlainObject
   const name = trimStr(item.name, LIMITS.BOOK_NAME) || '未命名世界书'
   const entries = Array.isArray(item.entries)
-    ? item.entries.slice(0, LIMITS.ENTRIES_PER_BOOK).flatMap((entry) => {
-        const normalized = normalizeLoreEntry(entry)
-        return normalized ? [normalized] : []
-      })
+    ? dedupeLoreEntryIds(
+        item.entries.slice(0, LIMITS.ENTRIES_PER_BOOK).flatMap((entry) => {
+          const normalized = normalizeLoreEntry(entry)
+          return normalized ? [normalized] : []
+        }),
+        LIMITS.NAME
+      )
     : []
   return {
     id: trimStr(item.id, LIMITS.NAME) || id(),

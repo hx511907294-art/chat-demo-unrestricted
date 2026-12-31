@@ -1,0 +1,20 @@
+namespace desktop
+
+test "默认端口固定：origin 不变，WebView 本地数据才读得到" {
+    assert DEFAULT_PORT == 18766u16
+    assert DEFAULT_PORT != 0u16
+}
+
+test "监听失败必须提示 --port，绝不静默换端口" {
+    let busy = listen_failed_message(DEFAULT_PORT)
+    assert busy.contains("--port")
+    assert busy.contains("18766")
+    assert busy.contains("不会自动换端口")
+
+    let custom = listen_failed_message(8080u16)
+    assert custom.contains("--port")
+    assert custom.contains("8080")
+
+    let auto = listen_failed_message(0u16)
+    assert auto.contains("--port")
+}

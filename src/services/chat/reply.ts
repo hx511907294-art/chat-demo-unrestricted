@@ -409,12 +409,16 @@ const userHasBody = ({ content, files }: UserMessage): boolean =>
  * 有文件时用内容块数组：先文件块、再直接放入上下文的正文，最后是本轮文字。
  * 传入 toolResult 时这条提问按「注入工具的历史还原」处理：正文整体放进 tool_result，
  * 且 tool_result 必须排在文件块之前（同一消息里 tool_result 只能出现在最前面）。
+ * leadingText 只在 tool_result 路径用（那条消息本来就是块数组）：排在文件块之前、tool_result 之后。
+ * 普通路径的开场白不改消息形状，由调用方并进 content 字符串（见 toRequestMessages）。
  */
 const toUserParam = (
   { content, files }: UserMessage,
-  toolResult?: ToolResultBlockParam
+  toolResult?: ToolResultBlockParam,
+  leadingText = ''
 ): MessageParam => {
   const blocks: (FileBlockParam | TextBlockParam)[] = [
+    ...(leadingText ? [{ type: 'text' as const, text: leadingText }] : []),
     ...toFileBlocks(files),
     ...toInlineBlocks(files),
   ]
@@ -605,10 +609,38 @@ export const toRequestMessages = (
     compressionPrefix = ''
     return prefix
   }
+  /**
+   * 酒馆开场白（2.7.83）：会话首条是「无前驱 user 的 assistant 且 prefix」时，它的正文
+   * 原本进不了请求——getContextRounds 只收成对轮次，而服务端又拒绝前导 assistant。
+   * 这里把它的正文并入第一条真正发出的 user 消息的 content 开头（与压缩摘要同一手法）：
+   * 不新增消息、不写回会话，也**不改变消息形状**——无附件时仍是字符串，酒馆 prompt 正则的
+   * 字符串视图（store.ts）与上下文截断都不受影响。
+   * 被裁剪（pruned）的开场白已在 getRequestHistory 出局；已被压缩摘要覆盖时不重复注入；
+   * 没有可用正文时不并入。
+   */
+  const opening = history[0]
+  const cutoffAt =
+    compression && !omitReminders
+      ? history.findIndex((message) => message.id === compression.upToMessageId)
+      : -1
+  const greeting =
+    opening?.role === 'assistant' && opening.prefix && isUsableReply(opening) && cutoffAt < 0
+      ? getReplyAnswerText(opening)
+      : ''
+  let greetingPending = greeting.trim() !== ''
+  /** 取走待并入的开场白：只给第一条真正发出的 user 消息 */
+  const takeGreeting = (): string => {
+    const text = greetingPending ? greeting : ''
+    greetingPending = false
+    return text
+  }
   const withCompressionPrefix = (user: UserMessage): UserMessage => {
     const prefix = takeCompressionPrefix()
     return prefix ? { ...user, content: `${prefix}${user.content}` } : user
   }
+  /** 开场白并进 content 字符串（tool_result 路径除外：那条消息改用前置文本块） */
+  const withGreeting = (user: UserMessage, text: string): UserMessage =>
+    text === '' ? user : { ...user, content: `${text}\n\n${user.content}` }
   const lastRound = rounds.length - 1
   /**
    * 预演一遍提醒的插入位置：第 i 轮的提醒属于 reply_i，会插在 user_i 之前。
@@ -662,12 +694,16 @@ export const toRequestMessages = (
      * 同理，tool_use 与它的 tool_result 之间也不能夹其它角色：这种轮次里提醒同样在提问之前。
      */
     appendReminder(reply.latestReminder)
+    const greetingText = takeGreeting()
+    const toolResult =
+      pendingToolUseId !== null && customPlan
+        ? toCustomToolResult(budgeted(user), pendingToolUseId, customPlan.config)
+        : undefined
     messages.push(
       toUserParam(
-        withCompressionPrefix(budgeted(user)),
-        pendingToolUseId !== null && customPlan
-          ? toCustomToolResult(budgeted(user), pendingToolUseId, customPlan.config)
-          : undefined
+        withCompressionPrefix(toolResult ? budgeted(user) : withGreeting(budgeted(user), greetingText)),
+        toolResult,
+        toolResult ? greetingText : ''
       )
     )
     pendingToolUseId = null
@@ -681,12 +717,18 @@ export const toRequestMessages = (
     }
   })
   appendReminder(latestReminder)
+  const questionGreeting = takeGreeting()
+  const questionToolResult =
+    pendingToolUseId !== null && customPlan
+      ? toCustomToolResult(budgeted(question), pendingToolUseId, customPlan.config)
+      : undefined
   messages.push(
     toUserParam(
-      withCompressionPrefix(budgeted(question)),
-      pendingToolUseId !== null && customPlan
-        ? toCustomToolResult(budgeted(question), pendingToolUseId, customPlan.config)
-        : undefined
+      withCompressionPrefix(
+        questionToolResult ? budgeted(question) : withGreeting(budgeted(question), questionGreeting)
+      ),
+      questionToolResult,
+      questionToolResult ? questionGreeting : ''
     )
   )
   if (prefix?.prefix) {

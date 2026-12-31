@@ -73,6 +73,8 @@ import {
 import {
   isChineseBrowser,
   CUSTOM_COT_MAX_CHARS,
+  attachmentExtsDraftSynced,
+  parseAttachmentExtsDraft,
   setApiKeyStorage,
   setAttachmentExts,
   setAutoJailbreak,
@@ -1826,6 +1828,10 @@ const TelemetrySettings = () => {
 const ChangelogSetting = () => {
   const t = useTranslate()
   const groups: { title: TranslationKey; items: TranslationKey[] }[] = [
+    {
+      title: 'changelogV2783Title',
+      items: ['changelogV2783AuditFix'],
+    },
     {
       title: 'changelogV2782Title',
       items: ['changelogV2782Documents'],
@@ -3959,17 +3965,16 @@ const AttachmentsSetting = () => {
   const [draft, setDraft] = useState(exts ? exts.join(', ') : '')
 
   useEffect(() => {
-    setDraft(exts ? exts.join(', ') : '')
+    const next = exts ? exts.join(', ') : ''
+    // 2.7.83：setAttachmentExts 每次提交都返回新数组身份，effect 不能再无条件回写草稿——
+    // 否则键入的 `png, jpg` 会被 join(', ') 覆盖成 `pngjpg`，大写与前导点同样被吞。
+    // 只有外部值（重置 / 导入设置）与草稿的归一化结果不同才同步；实时提交行为不变。
+    setDraft((current) => (attachmentExtsDraftSynced(current, exts) ? current : next))
   }, [exts])
 
   const commitExts = (value: string) => {
     setDraft(value)
-    setAttachmentExts(
-      value
-        .split(/[,\n\s]+/)
-        .map((item) => item.trim())
-        .filter(Boolean)
-    )
+    setAttachmentExts(parseAttachmentExtsDraft(value))
   }
 
   return (

@@ -72,6 +72,8 @@ test('install dir 用 $PROGRAMFILES64，且需要管理员权限', () => {
 test('中文注释与段名不破坏 ASCII 前置指令', () => {
   const text = sample()
   // !define 必须出现在 Name 之前（NSIS 预处理器顺序）
+  assert.match(text, /^!define APPNAME /m, '必须先定义 APPNAME')
+  assert.match(text, /^!define APPEXE /m, '必须先定义 APPEXE')
   assert.ok(text.indexOf('!define APPNAME') < text.indexOf('Name "'))
   assert.ok(text.indexOf('!define APPEXE') < text.indexOf('File "'))
   // 生成注释只在首行，不影响后续指令

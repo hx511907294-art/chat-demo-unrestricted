@@ -216,7 +216,8 @@ jobs:
             exit 1
           fi
           IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
-          CODE=$((10#$MAJOR * 100 + 10#$MINOR * 10 + 10#$PATCH))
+          # 与 构建APK.sh / android/build-apk.sh 保持同一条单调公式：主*1000000 + 次*1000 + 修订
+          CODE=$((10#$MAJOR * 1000000 + 10#$MINOR * 1000 + 10#$PATCH))
           # 用 sed 而不是 head：head 读完首行就退出，aapt2 会吃到 SIGPIPE，
           # 在 set -o pipefail 下整步会被判成失败。
           BADGING="$("$BUILD_TOOLS/aapt2" dump badging "$APK" | sed -n '1p')"

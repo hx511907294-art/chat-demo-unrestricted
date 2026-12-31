@@ -1195,7 +1195,7 @@ const BookEditor = ({ bookId, onClose }: { bookId: string; onClose: () => void }
   const [nameDraft, setNameDraft] = useState(book?.name ?? '')
   // issue #26：50+ 条目的大书找条目费劲——列表加显示层排序（名称按 localeCompare，
   // 西里尔/带音标拉丁/数字混排都按语言习惯；优先级=order 升序；启用在前）。
-  // 只排渲染顺序，book.entries 底层数组不动：patch/delete 均按 id 回写，新建顺序不受影响。
+  // 只排渲染顺序，book.entries 底层数组不动：patch/delete 按原始下标回写，新建顺序不受影响。
   const [entrySort, setEntrySort] = useState<LoreSortMode>('none')
   useEffect(() => {
     setNameDraft(book?.name ?? '')
@@ -1204,7 +1204,17 @@ const BookEditor = ({ bookId, onClose }: { bookId: string; onClose: () => void }
   }, [bookId])
   const entriesSource = book?.entries
   const sortedEntries = useMemo(() => {
-    return sortLoreEntries(entriesSource ?? [], entrySort)
+    const source = entriesSource ?? []
+    const order = sortLoreEntries(source, entrySort)
+    // 2.7.83：同 id 条目（旧数据 / 未去重的导入）也要能各自独立编辑与删除——
+    // 回写按「原始下标」定位，不按 id；同一引用出现多次时依次消费下一个下标，
+    // key 用 id + 下标保证唯一。book.entries 的存储序与新建顺序都不变。
+    const nextFrom = new Map<LoreEntry, number>()
+    return order.map((entry) => {
+      const index = source.indexOf(entry, nextFrom.get(entry) ?? 0)
+      nextFrom.set(entry, index + 1)
+      return { entry, index }
+    })
   }, [entriesSource, entrySort])
   if (!book) {
     return null
@@ -1321,14 +1331,14 @@ const BookEditor = ({ bookId, onClose }: { bookId: string; onClose: () => void }
           />
         </label>
       </div>
-      {sortedEntries.map((entry) => (
+      {sortedEntries.map(({ entry, index }) => (
         <EntryRow
-          key={entry.id}
+          key={`${entry.id}#${index}`}
           entry={entry}
           onChange={(next) =>
-            patch({ entries: book.entries.map((item) => (item.id === next.id ? next : item)) })
+            patch({ entries: book.entries.map((item, i) => (i === index ? next : item)) })
           }
-          onDelete={() => patch({ entries: book.entries.filter((item) => item.id !== entry.id) })}
+          onDelete={() => patch({ entries: book.entries.filter((_, i) => i !== index) })}
         />
       ))}
       <Button

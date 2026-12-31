@@ -91,11 +91,17 @@ export const autoCompressNeeded = (session: Session, pressure: AutoCompressInput
 const messageText = (message: ReturnType<typeof getVisibleMessages>[number]): string =>
   message.role === 'user' ? message.content : getReplyAnswerText(message)
 
-/** 只保留有正文的提问与回答，其余（工具块、空回复）不参与摘要 */
+/**
+ * 只保留有正文的提问与回答，其余（工具块、空回复）不参与摘要。
+ * 被裁剪（pruned）的消息跳过：它的契约是「不进入模型请求」，正文也不该经摘要 transcript 回流（2.7.83）。
+ */
 const toSummaryEntries = (messages: ReturnType<typeof getVisibleMessages>): SummaryEntry[] => {
   const entries: SummaryEntry[] = []
   for (const message of messages) {
     if (message.role !== 'user' && message.role !== 'assistant') {
+      continue
+    }
+    if (message.pruned === true) {
       continue
     }
     const text = messageText(message).trim()

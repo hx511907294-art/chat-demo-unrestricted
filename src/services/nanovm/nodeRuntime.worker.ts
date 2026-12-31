@@ -12,8 +12,12 @@
  * 这个文件被两条路径共用：
  * - 有 Worker 时它就是 Worker 入口（检测到 postMessage 才注册消息处理）；
  * - 拿不到 Worker 时主线程回落到 executeNode，直接跑同一套沙箱。
- * 因此这里不能碰 DOM、OPFS 与 zustand，也不 import 项目里的其他模块。
+ * 因此这里不能碰 DOM、OPFS 与 zustand，也不 import 项目里的其他模块（唯一的例外是
+ * 纯函数模块 utils/url.ts 的 isBlockedWebHost：沙箱的联网守卫必须和 netProxy 用同一份
+ * SSRF 黑名单，抄成两份迟早漂移）。
  */
+
+import { isBlockedWebHost } from '../../utils/url.js'
 
 /** 沙箱里报告的 Node 版本号，仅用于 `node -v` 与 `process.version` 展示 */
 export const NODE_VERSION = '22.0.0-nanovm'
@@ -2723,6 +2727,181 @@ const createWsModule = (net: VirtualNetOptions): Record<string, unknown> => {
   }) as unknown as Record<string, unknown>
 }
 
+// ---------- 沙箱全局：联网守卫与全局遮蔽 ----------
+
+/** 与 netProxy 的 MAX_BODY 保持一致：沙箱里单个响应体最多 8 MB */
+const MAX_FETCH_BODY_BYTES = 8 * 1024 * 1024
+
+/**
+ * 沙箱脚本的全局里必须消失的名字：同源存储、跨上下文通信，以及绕开守卫的联网通道。
+ * 它们作为 new Function 的形参被遮蔽成 undefined，globalThis / self / window 则指向
+ * createSandboxGlobalView 那层视图，脚本拿不到 Worker 真正的全局对象。
+ */
+const HIDDEN_SANDBOX_GLOBALS: ReadonlySet<string> = new Set([
+  'indexedDB',
+  'caches',
+  'importScripts',
+  'postMessage',
+  'BroadcastChannel',
+  'XMLHttpRequest',
+  'WebSocket',
+])
+
+/** window 及其同义词：Worker 里本来就没有，主线程回落时指向沙箱视图 */
+const WINDOW_ALIASES: ReadonlySet<string> = new Set(['window', 'top', 'parent', 'frames'])
+
+/** 沙箱脚本拿到的 fetch 签名（不照抄 typeof fetch，避免和 Node / DOM 两套声明打架） */
+type SandboxFetch = (input: unknown, init?: RequestInit) => Promise<Response>
+
+/** 校验脚本要访问的地址：只放行 http(s) 的公网主机（与 netProxy 同一份黑名单） */
+const assertPublicHttpUrl = (input: unknown): string => {
+  let url: URL
+  try {
+    // 相对地址（fetch('/api')）按当前页面 / Worker 脚本的地址补全，和浏览器一致
+    const base = typeof location === 'undefined' ? undefined : location.href
+    url = new URL(String(input), base)
+  } catch {
+    throw new Error(`NanoVM: 无效的地址：${String(input)}`)
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error(`NanoVM: fetch 只支持 http / https（收到 ${url.protocol}）：${url.href}`)
+  }
+  if (isBlockedWebHost(url.hostname)) {
+    throw new Error(`NanoVM: 禁止访问本地或私有网络地址（SSRF 防御）：${url.href}`)
+  }
+  return url.href
+}
+
+/** 给响应体套上 8 MB 上限：超出的部分截断并断开底层连接 */
+const limitResponseBody = (response: Response): Response => {
+  const declared = response.headers.get('content-length')
+  if (
+    !response.body ||
+    // 这些响应按规范没有正文，或者正文本来就不可读（opaque），不需要再包一层
+    response.type === 'opaque' ||
+    response.type === 'opaqueredirect' ||
+    response.status === 204 ||
+    response.status === 205 ||
+    response.status === 304 ||
+    (declared !== null &&
+      Number.isFinite(Number(declared)) &&
+      Number(declared) <= MAX_FETCH_BODY_BYTES)
+  ) {
+    return response
+  }
+  const reader = response.body.getReader()
+  let total = 0
+  const limited = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const { done, value } = await reader.read()
+      if (done) {
+        controller.close()
+        return
+      }
+      const room = MAX_FETCH_BODY_BYTES - total
+      if (value.byteLength <= room) {
+        total += value.byteLength
+        controller.enqueue(value)
+        return
+      }
+      if (room > 0) {
+        controller.enqueue(value.slice(0, room))
+      }
+      total = MAX_FETCH_BODY_BYTES
+      controller.close()
+      void reader.cancel().catch(() => undefined)
+    },
+    cancel(reason) {
+      return reader.cancel(reason)
+    },
+  })
+  const wrapped = new Response(limited, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  })
+  // 新建的 Response 丢了最终地址与重定向标记，补回去，脚本读 response.url 的行为不变
+  for (const key of ['url', 'redirected'] as const) {
+    Object.defineProperty(wrapped, key, { value: response[key], configurable: true })
+  }
+  return wrapped
+}
+
+/**
+ * 沙箱脚本用的 fetch：入口地址与重定向后的最终地址都要过 SSRF 黑名单，响应体限 8 MB。
+ * 底层仍然走真正的 fetch（在模块作用域里，不受沙箱形参遮蔽影响）。
+ *
+ * 浏览器里 fetch 没法逐跳检查重定向（`redirect: 'manual'` 只给一个 status 0 的
+ * opaqueredirect，拿不到 Location），所以这里跟随重定向后复查最终地址：跳到内网的
+ * 响应会被丢弃，脚本读不到内容。
+ */
+const createGuardedFetch = (): SandboxFetch => async (input, init) => {
+  const target = typeof Request !== 'undefined' && input instanceof Request ? input.url : input
+  assertPublicHttpUrl(target)
+  const response = await fetch(input as RequestInfo | URL, init)
+  if (response.url) {
+    assertPublicHttpUrl(response.url)
+  }
+  return limitResponseBody(response)
+}
+
+/**
+ * 脚本里 globalThis / self / window 看到的那层视图。
+ *
+ * 把 Worker 真正的全局对象直接留给脚本，遮蔽形参就白做了（`globalThis.indexedDB` 一步绕过）。
+ * 这里用 Proxy：被遮蔽的名字一律 undefined、fetch 换成受守卫版本、脚本自己写进去的属性落在
+ * 沙箱对象上；其余名字（TextEncoder、URL、crypto……）照旧回落到真实全局，不把原本能跑的
+ * 脚本弄坏。
+ */
+const createSandboxGlobalView = (
+  sandbox: Record<string, unknown>,
+  guardedFetch: SandboxFetch,
+  windowAlias: () => unknown
+): Record<string, unknown> => {
+  const real = globalThis as unknown as Record<PropertyKey, unknown>
+  const view: Record<string, unknown> = new Proxy(sandbox, {
+    get(target, prop, receiver) {
+      if (typeof prop === 'string') {
+        if (HIDDEN_SANDBOX_GLOBALS.has(prop)) {
+          return undefined
+        }
+        if (prop === 'fetch') {
+          return guardedFetch
+        }
+        if (prop === 'globalThis' || prop === 'self') {
+          return view
+        }
+        if (WINDOW_ALIASES.has(prop)) {
+          return windowAlias()
+        }
+      }
+      if (prop in target) {
+        return Reflect.get(target, prop, receiver)
+      }
+      return Reflect.get(real, prop)
+    },
+    has(target, prop) {
+      if (typeof prop === 'string') {
+        if (HIDDEN_SANDBOX_GLOBALS.has(prop)) {
+          return false
+        }
+        if (prop === 'fetch' || prop === 'globalThis' || prop === 'self') {
+          return true
+        }
+        if (WINDOW_ALIASES.has(prop)) {
+          return windowAlias() !== undefined
+        }
+      }
+      return prop in target || prop in real
+    },
+    set(target, prop, value) {
+      // 脚本写 globalThis.x = 1 只落在沙箱对象上，不污染 Worker / 页面全局
+      return Reflect.set(target, prop, value)
+    },
+  })
+  return view
+}
+
 // ---------- 沙箱执行 ----------
 
 /** 用户脚本拿到的参数名（顺序与调用处一致） */
@@ -2740,6 +2919,18 @@ const SANDBOX_ARGS = [
   'setInterval',
   'clearInterval',
   'global',
+  // 以下都是 Worker 全局里的能力，必须显式遮蔽，否则脚本会落到真实全局上
+  'fetch',
+  'indexedDB',
+  'caches',
+  'importScripts',
+  'postMessage',
+  'BroadcastChannel',
+  'XMLHttpRequest',
+  'WebSocket',
+  'globalThis',
+  'self',
+  'window',
 ] as const
 
 const formatThrown = (error: unknown): string => {
@@ -3016,6 +3207,13 @@ export const executeNode = async (options: SandboxOptions): Promise<SandboxOutco
     __filename: scriptPath,
   }
 
+  const guardedFetch = createGuardedFetch()
+  // Worker 里没有 window（保持 typeof window === 'undefined'）；主线程回落时不能让脚本
+  // 顺着 window 摸到真实全局
+  let windowAlias: unknown
+  const sandboxGlobal = createSandboxGlobalView(globalObject, guardedFetch, () => windowAlias)
+  windowAlias = typeof window === 'undefined' ? undefined : sandboxGlobal
+
   let code = 0
   let timedOut = false
   let aborted = false
@@ -3023,7 +3221,11 @@ export const executeNode = async (options: SandboxOptions): Promise<SandboxOutco
   try {
     const factory = new Function(
       SANDBOX_ARGS.join(','),
-      `${options.code}\n//# sourceURL=nanovm-node://${scriptPath}`
+      // 用户代码包在一层函数里：形参遮蔽在「外层」生效，脚本自己写的
+      // `const WebSocket = require('ws')` 这类顶层声明落在「内层」，不会因为和形参同名
+      // 直接变成 SyntaxError；this / arguments 用 apply 透传，语义和原来一致
+      `return (function () {\n${options.code}\n` +
+        `//# sourceURL=nanovm-node://${scriptPath}\n}).apply(undefined, arguments)`
     ) as (...args: unknown[]) => unknown
     factory(
       moduleObject.exports,
@@ -3038,7 +3240,18 @@ export const executeNode = async (options: SandboxOptions): Promise<SandboxOutco
       timers.clearTimeout,
       timers.setInterval,
       timers.clearInterval,
-      globalObject
+      globalObject,
+      guardedFetch,
+      undefined, // indexedDB
+      undefined, // caches
+      undefined, // importScripts
+      undefined, // postMessage
+      undefined, // BroadcastChannel
+      undefined, // XMLHttpRequest
+      undefined, // WebSocket
+      sandboxGlobal, // globalThis
+      sandboxGlobal, // self
+      windowAlias // window
     )
   } catch (error) {
     if (error instanceof ExitSignal) {

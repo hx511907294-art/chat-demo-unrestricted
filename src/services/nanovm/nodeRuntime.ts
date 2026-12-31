@@ -86,7 +86,19 @@ let mode: 'worker' | 'main-thread' = 'main-thread'
 export const nodeRuntimeMode = (): 'worker' | 'main-thread' => {
   if (!detected) {
     detected = true
-    mode = createWorker() ? 'worker' : 'main-thread'
+    const probe = createWorker()
+    if (probe) {
+      // 探测只为了确认 Worker 能不能起来：这个线程没有任何消息要处理，必须立刻结束，
+      // 否则每调用一次就残留一个线程
+      try {
+        probe.terminate()
+      } catch {
+        // 探测用的 Worker 已经不在了，忽略
+      }
+      mode = 'worker'
+    } else {
+      mode = 'main-thread'
+    }
   }
   return mode
 }
@@ -95,12 +107,32 @@ const runInWorker = (worker: Worker, options: ResolvedNodeOptions): Promise<Node
   new Promise((resolve, reject) => {
     let receivedAny = false
     let settled = false
+    let terminated = false
+
+    /**
+     * 每次运行独占一个 Worker：无论成功、失败、超时还是中断，收尾时都必须 terminate。
+     * 只清 onmessage / onerror 不会让线程退出——脚本跑完之后没有任何消息要收，
+     * 成功路径会把线程一直留在内存里。重复调用只生效一次。
+     */
+    const terminate = () => {
+      if (terminated) {
+        return
+      }
+      terminated = true
+      try {
+        worker.terminate()
+      } catch {
+        // Worker 已经不在了，忽略
+      }
+    }
 
     const cleanup = () => {
       clearTimeout(timer)
       options.signal?.removeEventListener('abort', onAbort)
       worker.onmessage = null
       worker.onerror = null
+      // terminate 之后不再依赖 worker：done / error 消息里已经带着收尾需要的全部信息
+      terminate()
     }
 
     const finish = (result: NodeRunResult) => {
@@ -120,7 +152,6 @@ const runInWorker = (worker: Worker, options: ResolvedNodeOptions): Promise<Node
         // 一帧都没跑就出错：说明 Worker 根本起不来，还可以安全回落到主线程
         settled = true
         cleanup()
-        worker.terminate()
         reject(new Error(message))
         return
       }
@@ -129,13 +160,13 @@ const runInWorker = (worker: Worker, options: ResolvedNodeOptions): Promise<Node
     }
 
     const onAbort = () => {
-      worker.terminate()
+      terminate()
       finish({ code: 130, files: {}, removed: [], timedOut: false, aborted: true })
     }
 
     const timer = setTimeout(() => {
       // 同步死循环没法在 Worker 内部打断，只能终止整个 Worker
-      worker.terminate()
+      terminate()
       options.onStderr(`node: 执行超时（超过 ${options.timeoutMs} 毫秒），已终止运行时\n`)
       finish({ code: 124, files: {}, removed: [], timedOut: true, aborted: false })
     }, options.timeoutMs + WORKER_TIMEOUT_PAD_MS)
@@ -189,7 +220,18 @@ const runInWorker = (worker: Worker, options: ResolvedNodeOptions): Promise<Node
       stdin: options.stdin,
       timeoutMs: options.timeoutMs,
     }
-    worker.postMessage(request)
+    try {
+      worker.postMessage(request)
+    } catch (error) {
+      // 文件快照里有 postMessage 克隆不了的值（DataCloneError）时会同步抛出：
+      // 这时一帧都没跑，同样可以安全回落到主线程
+      if (settled) {
+        return
+      }
+      settled = true
+      cleanup()
+      reject(error instanceof Error ? error : new Error(String(error)))
+    }
   })
 
 /** 主线程回落：同一套沙箱，但没有真正的强制中断 */
@@ -238,8 +280,8 @@ export const runNode = async (options: NodeRunOptions): Promise<NodeRunResult> =
     try {
       return await runInWorker(worker, resolved)
     } catch {
-      // Worker 起不来（构造函数成功但脚本加载失败）时安全回落
-      worker.terminate()
+      // Worker 起不来（构造函数成功但脚本加载失败 / postMessage 克隆失败）时安全回落；
+      // runInWorker 的每条失败路径都已经 cleanup（terminate）过，这里不用再结束一次
     }
   }
   detected = true

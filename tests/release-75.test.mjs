@@ -88,11 +88,16 @@ test('Comment 走草稿态：value=commentDraft、onBlur 提交、entry.id 切�
   assert.ok(view.indexOf('setCommentDraft(entry.comment)') < view.indexOf('}, [entry.id])'), '切换条目时重新同步草稿')
 })
 
-test('排序只动显示：列表渲染 sortedEntries，回写仍按 id 映射 book.entries', () => {
+test('排序只动显示：列表渲染 sortedEntries，回写按原始下标定位（2.7.83 同 id 条目可独立编辑/删除）', () => {
   const view = read('src/components/tavern/TavernView.tsx')
-  assert.match(view, /sortedEntries\.map\(\(entry\)/)
-  assert.match(view, /patch\(\{ entries: book\.entries\.map\(\(item\) => \(item\.id === next\.id \? next : item\)\) \}\)/)
-  assert.match(view, /return sortLoreEntries\(entriesSource \?\? \[\], entrySort\)/)
+  assert.ok(view.includes('sortedEntries.map(({ entry, index }) => ('), '列表按 {entry, index} 渲染')
+  assert.ok(view.includes('key={`${entry.id}#${index}`}'), 'key 用 id + 下标保证唯一')
+  assert.ok(
+    view.includes('book.entries.map((item, i) => (i === index ? next : item))'),
+    '回写按原始下标，不再按 id（同 id 条目不会串行改写）'
+  )
+  assert.ok(view.includes('book.entries.filter((_, i) => i !== index)'), '删除按原始下标')
+  assert.ok(view.includes('const order = sortLoreEntries(source, entrySort)'), '排序只作用于显示层')
 })
 
 test('三语排序键齐全', () => {

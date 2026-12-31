@@ -2178,12 +2178,35 @@ export const setAttachmentMaxCount = (attachmentMaxCount: number | null) => {
   useSettings.setState({ attachmentMaxCount: value })
 }
 
+/** 附件后缀归一化：trim + 小写 + 去前导点；null / 空数组表示恢复内置白名单 */
+export const normalizeAttachmentExts = (attachmentExts: string[] | null): string[] | null =>
+  attachmentExts === null || attachmentExts.length === 0
+    ? null
+    : attachmentExts.map((ext) => ext.trim().toLowerCase().replace(/^\./, '')).filter(Boolean)
+
+/** 把输入框草稿解析成后缀列表（分隔符：逗号 / 换行 / 空白） */
+export const parseAttachmentExtsDraft = (draft: string): string[] =>
+  draft
+    .split(/[,\n\s]+/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+
+/**
+ * 草稿归一化后是否与 store 里已提交的外部值逐项一致（2.7.83）。
+ * 一致 → 调用方保留用户正在键入的原文；不一致（外部重置 / 导入设置）→ 调用方用外部值覆盖草稿。
+ */
+export const attachmentExtsDraftSynced = (draft: string, exts: string[] | null): boolean => {
+  const committed = normalizeAttachmentExts(parseAttachmentExtsDraft(draft)) ?? []
+  const external = exts ?? []
+  return (
+    committed.length === external.length &&
+    committed.every((item, index) => item === external[index])
+  )
+}
+
 /** 传 null 或空数组表示恢复内置白名单 */
 export const setAttachmentExts = (attachmentExts: string[] | null) => {
-  const value =
-    attachmentExts === null || attachmentExts.length === 0
-      ? null
-      : attachmentExts.map((ext) => ext.trim().toLowerCase().replace(/^\./, '')).filter(Boolean)
+  const value = normalizeAttachmentExts(attachmentExts)
   write(KEYS.attachmentExts, value === null ? null : value.join(','))
   useSettings.setState({ attachmentExts: value })
 }

@@ -32,6 +32,35 @@ const toId = (value: unknown, index: number): string => {
   return raw !== '' ? raw.slice(0, 40) : `w${Date.now().toString(36)}-${index}`
 }
 
+/** 条目 id 上限：与 toId 的截断口径一致 */
+const ENTRY_ID_MAX = 40
+
+/**
+ * 2.7.83：书内条目 id 去重——ST 导出允许 uid 重复（数字 0 与字符串 "0" 也是同一个 id），
+ * 重复会让 UI「改一条改两条、删一条删两条」，还会让激活去重（seen.has(entry.id)）把后一条吞掉。
+ * 首个出现的条目保持原 id；重复者补 `-2`、`-3`… 后缀，先截断原 id 再拼后缀，仍受 max 字符上限约束。
+ * 候选形如「原 id 前缀 + -序号」，序号互不相同，必然在有限步内收敛。
+ */
+export const dedupeLoreEntryIds = <T extends { id: string }>(
+  entries: T[],
+  max = ENTRY_ID_MAX
+): T[] => {
+  const taken = new Set<string>()
+  return entries.map((entry) => {
+    let id = entry.id
+    if (taken.has(id)) {
+      let index = 2
+      do {
+        const suffix = `-${index}`
+        id = `${entry.id.slice(0, Math.max(0, max - suffix.length))}${suffix}`
+        index += 1
+      } while (taken.has(id))
+    }
+    taken.add(id)
+    return id === entry.id ? entry : { ...entry, id }
+  })
+}
+
 const clampNum = (value: unknown, min: number, max: number, fallback: number): number => {
   const num = typeof value === 'number' ? value : Number(value)
   if (!Number.isFinite(num)) {
@@ -122,7 +151,7 @@ export const parseStWorldbook = (json: unknown): LoreBook | null => {
   return {
     id: `b${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
     name: toStr(root.name, TAVERN_LIMITS.BOOK_NAME) || 'World Book',
-    entries,
+    entries: dedupeLoreEntryIds(entries),
     recursive: toBool(root.recursive_filter) || toBool(root.recursive),
     scanDepth: clampNum(root.scan_depth, 0, 10, 2),
     ...(toBool(root.scan_user_only) ? { scanUserOnly: true } : {}),

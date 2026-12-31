@@ -1,11 +1,11 @@
 # DeepSeek Unrestricted 桌面端
 
 用 [Blood](https://github.com/anomalyco/blood) 写的原生宿主：把 `pnpm build` 产出的 `dist` 当成静态站点起在
-`http://127.0.0.1:<端口>/`（默认端口 `0` = 自动挑一个空闲端口），然后打开**系统原生窗口**——窗口里是
+`http://127.0.0.1:<端口>/`（默认端口固定 `18766`，被占用时直接报错、绝不静默换端口），然后打开**系统原生窗口**——窗口里是
 **系统自带的 WebView**（不是浏览器，没有地址栏、没有标签页）。窗口关掉，宿主跟着退出。
 
 - 宿主入口：`desktop.main`（`desktop/package.blood` 的 `entry`）
-- 版本：`2.7.78`，与仓库 `package.json` 的 `version` 一致
+- 版本：与仓库 `package.json` 的 `version` 一致（`desktop/version.blood`，打包时三处校验）
 - 打包脚本：`scripts/build-desktop.mjs`（版本号三处不一致直接失败）
 - 发布流水线：`.github/workflows/release-desktop.yml`（三平台 matrix + `gh release`）
 
@@ -38,7 +38,7 @@ Linux 垫片自带最小函数原型、**不包含发行版头文件**（Blood �
 `node scripts/build-desktop.mjs` 之后的产物布局：
 
 ```
-desktop-dist/deepseek-unrestricted-desktop-2.7.78-linux-x64/
+desktop-dist/deepseek-unrestricted-desktop-2.7.83-linux-x64/
 ├── deepseek-unrestricted        宿主可执行文件（Windows 为 deepseek-unrestricted.exe）
 ├── web/                         dist 的拷贝（宿主按 <exe目录>/web 找到它）
 ├── README.txt                   中文启动说明
@@ -115,7 +115,7 @@ macOS 也可以直接双击 `DeepSeek Unrestricted.app`。
 | 参数 | 默认 | 说明 |
 | --- | --- | --- |
 | `--web <DIR>` | 自动探测 | Web 资源目录 |
-| `--port <PORT>` | `0` | 本地端口；`0` = 自动挑空闲端口 |
+| `--port <PORT>` | `18766` | 本地端口；默认固定（端口 = origin，变了就读不到本地数据）；被占用时启动失败并提示用 `--port`；`0` = 自动挑空闲端口 |
 | `--no-window` | 关 | 只起本地服务，不开原生窗口 |
 | `--data-dir <DIR>` | 平台默认 | WebView 数据目录（macOS 上被忽略） |
 | `--width <PX>` | `1280` | 窗口宽度（320–16384） |
@@ -138,6 +138,11 @@ Web 资源根按顺序探测，取第一个含 `index.html` 的目录（一个�
 单文件缓冲上限 256 MiB；路径穿越被挡住（点段 404 → SPA 回退，编码穿越 400）；
 最后一段不带扩展名的路径（`/settings`、`/chat/42`）回退到 `index.html`；
 `GET /__desktop/health` 返回 200 `ok`。
+
+端口与 origin：WebView 的 localStorage / IndexedDB 按 origin（协议 + 主机 + 端口）隔离，所以默认端口必须固定
+（`18766`，避开 Android 壳的 `18765`）。默认端口被占用时宿主**不会**自动换端口（换了端口就等于换 origin，
+历史会话 / 设置 / API Key 会全部读不到），而是打印可操作提示并以退出码 2 结束：换端口用 `--port <PORT>`，
+或结束占用该端口的程序后重试。
 
 ## 线程模型与生命周期
 

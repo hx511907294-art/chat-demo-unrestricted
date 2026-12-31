@@ -6,7 +6,10 @@ import android.content.res.AssetManager;
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.Closeable;
+import java.io.File;
 import java.io.FileNotFoundException;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -19,6 +22,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URL;
 import java.net.URLDecoder;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.nio.charset.StandardCharsets;
@@ -49,9 +53,15 @@ final class LocalServer implements Closeable {
     private final boolean adopted;
     private ServerSocket serverSocket;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    /** 握手密钥文件名：放在应用私有 filesDir 下，只有本应用（同一 UID）读得到 */
+    private static final String HANDSHAKE_FILE = "nanovm-handshake.key";
+    /** 握手端点：回显 SHA-256(密钥 + 挑战)，用来证明端口上确实是本应用的服务 */
+    private static final String HANDSHAKE_PATH = "/__nanovm/handshake";
+    /** 进程内共享的握手密钥（obtain 时加载 / 生成）；拿不到就按「不是本应用」处理 */
+    private static volatile String handshakeSecret;
     /** 进程内共享的服务实例：Activity 销毁不关闭它，返回手势退出后重进直接复用 */
     private static LocalServer shared;
-    /** 注入到 index.html 的随机 token：本地代理只接受带它的请求，避免被别的页面当成开放代理 */
+    /** 本地代理的随机 token：只接受带它的请求，避免被别的页面当成开放代理；由宿主注入页面 JS 上下文，不写进 HTML */
     private final String proxyToken = Long.toHexString(SECURE_RANDOM.nextLong()) + Long.toHexString(SECURE_RANDOM.nextLong());
 
     String proxyToken() {
@@ -73,7 +83,7 @@ final class LocalServer implements Closeable {
      * 取一个可用的本地服务：
      * 1. 本进程已有实例在监听 → 直接复用（修复返回手势退出后重进的 EADDRINUSE）；
      * 2. 绑定失败 → 短暂重试（上一个实例可能正在销毁）；
-     * 3. 仍失败 → 探测端口上是否就是本应用的旧服务（index.html 带注入标记）→ 接管；
+     * 3. 仍失败 → 用进程私有密钥握手，确认端口上就是本应用的旧服务 → 接管；
      * 4. 都不是 → 抛出原始异常，由界面提示端口被占用。
      */
     static synchronized LocalServer obtain(Context context, int port) throws IOException {
@@ -82,6 +92,7 @@ final class LocalServer implements Closeable {
             return existing;
         }
         shared = null;
+        handshakeSecret = loadOrCreateSecret(context);
         IOException last = null;
         for (int attempt = 0; attempt < 6; attempt += 1) {
             LocalServer server = new LocalServer(context, port);
@@ -124,25 +135,39 @@ final class LocalServer implements Closeable {
 
     /** 端口上如果就是本应用（旧进程 / 未销毁实例）的服务，直接接管而不是报错 */
     private static boolean probeServesOurApp(int port) {
+        String secret = handshakeSecret;
+        if (secret == null || secret.isEmpty()) {
+            // 密钥读不到 / 写不进：一律不接管（fail closed）
+            return false;
+        }
+        byte[] raw = new byte[32];
+        SECURE_RANDOM.nextBytes(raw);
+        String challenge = toHex(raw);
+        String expected = handshakeAnswer(secret, challenge);
+        if (expected == null) {
+            return false;
+        }
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(
-                "http://127.0.0.1:" + port + "/index.html").openConnection();
+                "http://127.0.0.1:" + port + HANDSHAKE_PATH + "?challenge=" + challenge).openConnection();
             connection.setConnectTimeout(800);
             connection.setReadTimeout(800);
             connection.setRequestMethod("GET");
+            // 不跟随重定向：占着端口的陌生进程不能把我们骗去请求别的主机
+            connection.setInstanceFollowRedirects(false);
             if (connection.getResponseCode() != 200) {
                 return false;
             }
             try (InputStream input = connection.getInputStream()) {
-                byte[] head = new byte[4096];
+                byte[] head = new byte[256];
                 int total = 0;
                 int read;
                 while (total < head.length && (read = input.read(head, total, head.length - total)) > 0) {
                     total += read;
                 }
-                return new String(head, 0, total, StandardCharsets.UTF_8)
-                    .contains("nanovm-app");
+                String answer = new String(head, 0, total, StandardCharsets.UTF_8).trim();
+                return constantTimeEquals(expected, answer);
             }
         } catch (Exception error) {
             return false;
@@ -151,6 +176,88 @@ final class LocalServer implements Closeable {
                 connection.disconnect();
             }
         }
+    }
+
+    /** 读取（没有就生成）进程私有握手密钥；写不进磁盘时返回 null，接管一律失败 */
+    private static String loadOrCreateSecret(Context context) {
+        if (context == null) {
+            return handshakeSecret;
+        }
+        File file;
+        try {
+            file = new File(context.getFilesDir(), HANDSHAKE_FILE);
+        } catch (Exception error) {
+            return null;
+        }
+        try {
+            if (file.exists()) {
+                String value = readSmallText(file).trim();
+                if (value.matches("[0-9a-f]{32,128}")) {
+                    return value;
+                }
+            }
+        } catch (Exception ignored) {
+            // 读不到 / 内容不对：重新生成
+        }
+        byte[] raw = new byte[32];
+        SECURE_RANDOM.nextBytes(raw);
+        String value = toHex(raw);
+        try (FileOutputStream out = new FileOutputStream(file)) {
+            out.write(value.getBytes(StandardCharsets.UTF_8));
+        } catch (Exception error) {
+            return null;
+        }
+        return value;
+    }
+
+    private static String readSmallText(File file) throws IOException {
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        try (FileInputStream input = new FileInputStream(file)) {
+            byte[] chunk = new byte[512];
+            int read;
+            while (buffer.size() < 4096 && (read = input.read(chunk)) != -1) {
+                buffer.write(chunk, 0, read);
+            }
+        }
+        return new String(buffer.toByteArray(), StandardCharsets.UTF_8);
+    }
+
+    /** 握手应答：SHA-256(密钥 + ':' + 挑战)。密钥本身永远不出现在响应里。 */
+    private static String handshakeAnswer(String secret, String challenge) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            digest.update(secret.getBytes(StandardCharsets.UTF_8));
+            digest.update((byte) ':');
+            digest.update(challenge.getBytes(StandardCharsets.UTF_8));
+            return toHex(digest.digest());
+        } catch (Exception error) {
+            return null;
+        }
+    }
+
+    private static String toHex(byte[] raw) {
+        StringBuilder builder = new StringBuilder(raw.length * 2);
+        for (byte value : raw) {
+            builder.append(Character.forDigit((value >> 4) & 0xF, 16));
+            builder.append(Character.forDigit(value & 0xF, 16));
+        }
+        return builder.toString();
+    }
+
+    private static boolean constantTimeEquals(String left, String right) {
+        if (left == null || right == null) {
+            return false;
+        }
+        byte[] a = left.getBytes(StandardCharsets.UTF_8);
+        byte[] b = right.getBytes(StandardCharsets.UTF_8);
+        if (a.length != b.length) {
+            return false;
+        }
+        int diff = 0;
+        for (int index = 0; index < a.length; index += 1) {
+            diff |= a[index] ^ b[index];
+        }
+        return diff == 0;
     }
 
     void start() throws IOException {
@@ -265,6 +372,10 @@ final class LocalServer implements Closeable {
                 serveProxy(client.getOutputStream(), path, rawQuery, method, requestBody);
                 return;
             }
+            if (path.equals(HANDSHAKE_PATH)) {
+                serveHandshake(client.getOutputStream(), rawQuery, method);
+                return;
+            }
             if (path.contains("..") || path.indexOf('\0') >= 0) {
                 sendText(client.getOutputStream(), 403, "Forbidden", "Forbidden");
                 return;
@@ -289,8 +400,9 @@ final class LocalServer implements Closeable {
             String contentType = contentType(path);
             if (contentType.startsWith("text/html") && body != null) {
                 String html = new String(body, StandardCharsets.UTF_8);
-                String meta = "<meta name=\"nanovm-proxy\" content=\"" + proxyToken + "\">"
-                    + "<meta name=\"nanovm-app\" content=\"android\">";
+                // 只注入非机密的 nanovm-app；代理 token 改由宿主在页面加载时注入 JS 上下文
+                // （MainActivity.injectProxyToken），不再写进任何人都能读到的 HTML。
+                String meta = "<meta name=\"nanovm-app\" content=\"android\">";
                 if (html.contains("<head>")) {
                     html = html.replaceFirst("<head>", "<head>" + meta);
                 } else {
@@ -472,6 +584,28 @@ final class LocalServer implements Closeable {
             connection.disconnect();
         }
         throw new IOException("too many redirects");
+    }
+
+    /** 握手端点：只有知道进程私有密钥的一方能算出应答，密钥本身不回显。 */
+    private void serveHandshake(OutputStream output, String rawQuery, String method)
+        throws IOException {
+        if (!"GET".equals(method)) {
+            sendText(output, 405, "Method Not Allowed", "Method Not Allowed");
+            return;
+        }
+        String secret = handshakeSecret;
+        String challenge = queryParam(rawQuery, "challenge");
+        if (secret == null || secret.isEmpty() || challenge == null
+            || !challenge.matches("[0-9a-fA-F]{1,128}")) {
+            sendText(output, 404, "Not Found", "Not Found");
+            return;
+        }
+        String answer = handshakeAnswer(secret, challenge.toLowerCase(Locale.ROOT));
+        if (answer == null) {
+            sendText(output, 500, "Internal Server Error", "handshake unavailable");
+            return;
+        }
+        sendText(output, 200, "OK", answer);
     }
 
     /**

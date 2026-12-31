@@ -1,4 +1,4 @@
-import { showToast } from '../../components/base/toastState.js'
+import { showToast } from '../toast.js'
 import { setDraftText } from '../chat/drafts.js'
 import { translate } from '../../i18n/index.js'
 import { newChat } from '../chat/store.js'

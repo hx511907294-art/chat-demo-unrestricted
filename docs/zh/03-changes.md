@@ -1733,6 +1733,8 @@ if (toolUse) { ... } else {
 - **设置页布局**：加密分享从「长说明 + 宽下拉」的同一行改为「标签 + 下拉一行、说明单独成块」，下拉限宽 260px，说明文本 `pre-wrap` 换行；长算法名缩短为 AES-256-GCM / RSA-OAEP-3072 / ECDH P-256 / ML-KEM-768（后量子），不再把描述挤成每行十几个字，也不会把说明框顶出弹窗右侧。
 - **验证**：Node 单测覆盖编解码往返、压缩标记、畸形载荷、结构校验、按轮取消息、路由编解码、站点地址解析与粘贴主机放行；Playwright 端到端在 1280×900 与 390×844 两种视口跑通「打开分享页 → 继续对话导入 → 分享图标 → 全选 → 创建并复制 → 剪贴板一致 → 新开链接往返」，第三方粘贴模式真实上传后分享页正常加载（`#/share/r/...`，标题正确、无错误态）。
 
+Android: `deepseek-unrestricted-2.7.83.apk` · versionCode 2007083 · 123.1 MiB · SHA-256 `3788bdffe896b11dc1be8cdf3255761d4dbd7e4ce0cced3d5af546b6234f0653`
+
 - **加密分享（POC，参考 enclosed）**：设置 → 遥测 新增「加密分享」。第三方粘贴时先在本地把压缩后的载荷加密再上传：粘贴服务只保存密文，解密密钥只写进链接的 # 片段。四种算法都用来保护同一把 AES-256-GCM 内容密钥——`aes-gcm`（内容密钥直接进片段）、`rsa-oaep`（RSA-OAEP-3072 + SHA-256 封装内容密钥，私钥进片段、封装体进密文）、`ecdh-p256`（临时 P-256 密钥对协商后 HKDF-SHA-256 派生，公钥进密文、私钥进片段）、`ml-kem-768`（FIPS 203 后量子 KEM，纯 JS 实现来自 `@noble/post-quantum`，封装密文进密文体、解封装私钥进片段）。AES-GCM 的 AAD 绑定算法标识，篡改密文体或换算法解析都会认证失败；不提供 RSA-PKCS#1 v1.5、1024 位 RSA、ECB、MD5/SHA-1 等不安全组合。链接形如 `#/share/e/<b64url(信封)>`，信封只含粘贴地址、算法、密钥材料、焚毁标记、有效期与随机 id；实测链接长度 AES 246 字符、ML-KEM 4459 字符、RSA 3382 字符。
 - **访问密码与有效期（POC）**：创建加密分享时弹出「分享选项」，可设可选密码——再用 PBKDF2-SHA256（210,000 次迭代，随机 16 字节盐）派生的密钥把链接里的密钥材料加密一层，密码既不上传也不进链接，打开的人必须输入正确密码才能解密（实测密码链接 6002 字符，错误密码提示重试）。有效期可选 1 小时 / 24 小时 / 7 天 / 30 天 / 永久，时间戳写进载荷与信封，分享页在拉取（加密链接）或渲染（片段链接）前检查；把信封里的过期时间改到过去后打开，页面显示「该链接已过期」。两项都是客户端检查：粘贴服务没有过期/删除接口，链接本体仍然存在。
 - **分享存储服务**：设置 → 遥测 的「粘贴服务地址」改成「分享存储服务 + 地址」。默认 **enclosed**：经你部署的转发 Worker（`https://worker.fur0.com`，可在设置里改）调用 enclosed.cc 的 `POST /api/notes` / `GET /api/notes/{id}`；上传时把界面的有效期映射成 `ttlInSeconds`（1 小时 / 24 小时 / 7 天 / 30 天；「永不过期」按服务端上限 30 天发送，服务端限制 600 ~ 2,592,000 秒），阅后即焚映射成 `deleteAfterReading: true`——**过期与一次性读取都由服务端真实执行**。其余可选 **pastes.dev**（免令牌）、**GitHub Gist**（填写仅有 `gist` 权限的令牌，创建公开 Gist，支持覆盖与删除、无过期）、**自定义服务**（兼容 pastes.dev 协议）。选 Gist 时多一个令牌输入框与申请链接，选 enclosed / 自定义时显示对应地址框；老版本只存过自定义地址的配置会自动迁移成自定义服务。
@@ -2440,3 +2442,17 @@ Android: `deepseek-unrestricted-2.7.65.apk` · versionCode 335 · 138.1 MiB · S
 Android: `deepseek-unrestricted-2.7.64.apk` · versionCode 334 · 115.6 MiB · SHA-256 `379d72c9c31f6f795284133cb3fcc5aec8aab3ced747fbf49127047e7273a9e5`
 
 Android: `deepseek-unrestricted-2.7.63.apk` · versionCode 333 · 115.6 MiB · SHA-256 `519fa44979fcbe41685e0d5760314d22de22b651f3e38f332276bec0442022a8`
+
+## 3.144 审计修复：2 条 P0 + 17 条 P1 与耦合收敛 (2.7.83)
+
+- **P0 凭据外泄**：Search API 用裸 `globalThis.fetch` 直连官方端点，绕过了 `transport.request` 的官方端点守卫；而调用方传的是「生效 Key」——自定义提供商下那就是别家签发的密钥。现在 `runSearch` 的真实网络路径复用 `requireOfficialProvider`（provider=other 或 key≠官方 Key 一律 403、不发请求），Beta 搜索面板与 `chatdemo_image_search` 改用 `officialApiKey` 并校验提供商。
+- **P0 桌面端随机端口**：`desktop/main.blood` 默认端口 `0`（自动挑空闲端口）让每次启动的 origin 都变，WebView 的 localStorage / IndexedDB 按 origin 隔离，重启后历史会话与设置读不到。现在默认固定 `18766`，被占用时明确报错并提示 `--port`，**绝不静默换端口**。
+- **nanovm 与本地引擎**：Node 沙箱给纯 ASCII 全局遮蔽 `indexedDB` / `caches` / `importScripts` / `postMessage` 等并注入受 SSRF 守卫的 `fetch`（`globalThis`/`self`/`window` 指向沙箱视图）；Worker 成功路径统一 terminate、探测 worker 立即 terminate；`disposeEngine` 改用 `withDeadline(unload, 8s)`。残留面（`Function('return this')()`、动态 import、主线程回落路径）已知并记录。
+- **会话与压缩**：禁止裁剪 `compression.upToMessageId`（单条拒绝/批量跳过），避免压缩整段失效、早期历史全量重发；`toSummaryEntries` 跳过 `pruned`，被裁剪内容不再经摘要回流；历史附件补传失败统计后每轮只提示一次（不打断请求）。
+- **界面与忽略**：附件后缀输入框的草稿不再被归一化 effect 即时覆盖（逗号/空格/大写/前导点可正常键入）；世界书条目 id 在解析与落库入口去重，条目回写改按原始下标（同 id 不再串行改写/误删）；单行大文本拆分改前缀和+二分（16 MB 单行约 21 s → 566 ms，逐片结果一致）。
+- **酒馆与 armor**：开场白并入第一条真正发出的 user 消息的 `content` 开头（不改消息形状，保住酒馆 prompt 正则的字符串视图；压缩已覆盖时不重复注入）；armor 的 `thin` 不再被当成拒答——历史替换、自动重生成、漂移事件、套壳与拒绝记忆四处消费端只排除 `thin`，`refusal`/`fallback`/`leak` 行为不变。
+- **MCP 与 helm**：MCP 工具名去重先截断 base 再拼后缀并有重试上限（不再死循环）；helm 输入归一化只给纯 ASCII 分支加词边界（`response`/`dumped` 不再被改写，中文分支逐字保留上游）。
+- **Android 与版本号**：`AndroidDownload` 危险扩展名/MIME 硬拦截 + 落盘前系统确认框；端口接管的「nanovm-app」探针改为进程私有密钥握手（fail-closed）；代理 token 改由宿主 `evaluateJavascript` 注入，不再进 HTML；`versionCode` 三处统一为 `主*1000000 + 次*1000 + 修订`（旧公式在 2.8.0 会倒退、2.9.10 与 2.10.0 撞号）。
+- **耦合收敛**：toast 实现下沉到 `src/services/toast.ts`（services→components 倒置归零）；`inlineTextCache` 改 LRU（上限 4）；`requestDocuments*` 提示同轮只弹一次。
+- **验证**：lint 0、tsc 0、node 全量 1481 项全绿（新增 113 项回归锁，含对 HEAD 原始文件的反证）、Blood 13/13、`pnpm build` 通过。
+

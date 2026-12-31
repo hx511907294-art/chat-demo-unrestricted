@@ -2191,6 +2191,8 @@ export const zh = {
   requestDocumentsLimit: '请求里的附件超过服务端上限（最多 20 个文档块），已自动省略较旧的 {omitted} 个附件；本轮仍会照常发送。',
   requestDocumentsInlined:
     '请求里的文档块超过服务端上限（最多 20 个），已把 {count} 个纯文本附件并入各自提问正文；本轮仍会照常发送。',
+  historyAttachmentUploadFailed:
+    '历史消息中有 {count} 个附件补传失败，本轮请求未附带它们；下次发送时会再试。',
   attachmentsLargeTextPartsLimited: '附件分片超过单会话上限，只添加了前 {count} 个分片。',
   attachmentsLargeTextTooLarge:
     '该文件约 {tokens} token，超过 1M 上下文上限，请改用拆分模式或缩小文件。',
@@ -3343,6 +3345,9 @@ export const zh = {
   changelogV2761Title: 'v2.7.61 · 2026-12',
   changelogV2761Import:
     '设置 → 数据管理 → 导入历史对话（覆盖导入与追加合并）的确认框新增「导入选项」：① 编辑过提问或重新生成过回答的对话，可选择导入全部分支（默认，导入后可切换查看各版本）或只导入当前显示的分支；② 可只导入最近更新的若干个对话，留空表示全部，未导入的对话数会在结果中注明；③ 可限制单个对话最多保留的消息数，留空表示不限制，超出时保留最近的消息并从一条完整的提问开始。分支开关默认开启（导入全部分支），另外两项默认留空；不改动时导入结果与之前一致。',
+  changelogV2783Title: 'v2.7.83 · 2026-12',
+  changelogV2783AuditFix:
+    "审计修复：两条 P0——Search API 在自定义提供商下把别家签发的密钥发往 DeepSeek 官方端点（现在 runSearch 真实网络路径复用官方端点守卫、面板与 MCP 图搜改用官方 Key 并校验提供商）；桌面端默认端口 0 让每次启动的 origin 都变、WebView 的 localStorage/IndexedDB 读不到（默认改固定 18766，被占用时明确报错，绝不静默换端口）。17 条 P1：nanovm Node 沙箱遮蔽 indexedDB/caches/importScripts/postMessage 等并注入受 SSRF 守卫的 fetch（globalThis/self/window 指向沙箱视图）；Worker 成功路径与探测 worker 一律 terminate；disposeEngine 改用 8 秒超时兜底；禁止裁剪压缩截止消息、被裁剪内容不再经摘要回流；历史附件补传失败每轮只提示一次；附件后缀输入框可正常键入逗号/空格/大写/前导点；世界书条目 id 去重且回写按原始下标；单行大文本拆分改前缀和+二分（16 MB 约 21 秒降到 566 毫秒，逐片一致）；酒馆开场白并入第一条 user 的 content 开头且不改消息形状、压缩已覆盖时不重复注入；armor 的 thin 不再被当成拒答（历史替换/自动重生成/漂移事件/套壳与拒绝记忆只排除 thin）；MCP 工具名去重先截断再拼后缀不再死循环；helm 归一化只给纯 ASCII 分支加词边界；Android 下载桥危险类型硬拦截+系统确认框、端口接管改私有密钥握手、代理 token 改宿主注入不再进 HTML；versionCode 三处统一为 主*1000000+次*1000+修订。耦合收敛：toast 下沉到 services 层、inlineTextCache 改 LRU、requestDocuments* 提示同轮只弹一次。",
   changelogV2782Title: 'v2.7.82 · 2026-12',
   changelogV2782Documents:
     '每轮检查全部附件（issue #29）：按请求顺序数 document 块，最早的 20 个保持不变，排在预算之外的纯文本附件全部并入它所在的那条提问——文本块，不产生 document 块、不上传。修掉「并入正文」从未生效的根因：sendMessage 落库时丢了 inline 标记，附件被补传成 document 块、正文一个字节都没拼进请求（同一根因也让「实验性 1M 上下文」的附件失效）。判定从「加文件时只处理新加的一个」改成「每轮处理全部附件」，最早的 20 个文档块与早期消息跨轮逐字节不变，请求前缀稳定、缓存命中不再被打掉；无法并入的附件（非纯文本、读不到原件、超过 1M token）仍按保新弃旧摘掉并提示。加文件时的文档上限选择窗随之移除。',

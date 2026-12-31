@@ -11,7 +11,7 @@
 #   KEY_ALIAS    签名别名（默认 xiaohuangbo）
 #   KEY_PASS     私钥口令（默认与 KS_PASS 相同）
 #   VERSION_NAME 版本名（默认读 package.json，版本号保持不变）
-#   VERSION_CODE 版本代码（默认按 主*100 + 次*10 + 修订 计算）
+#   VERSION_CODE 版本代码（默认按 主*1000000 + 次*1000 + 修订 计算，单调递增）
 #
 # 脚本不写死签名口令；非交互环境请用 KS_PASS 传入。
 
@@ -24,7 +24,9 @@ VERSION_NAME="${VERSION_NAME:-$(node -p "require('./package.json').version")}"
 IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION_NAME"
 MINOR="${MINOR:-0}"
 PATCH="${PATCH:-0}"
-VERSION_CODE="${VERSION_CODE:-$((10#$MAJOR * 100 + 10#$MINOR * 10 + 10#$PATCH))}"
+# 单调公式：主*1000000 + 次*1000 + 修订（2.7.82=2007082 → 2.8.0=2008000 → 2.10.0=2010000）。
+# 旧公式（主*100+次*10+修订）在 2.8.0 会倒退、在 2.9.10 与 2.10.0 撞号，不能再用。
+VERSION_CODE="${VERSION_CODE:-$((10#$MAJOR * 1000000 + 10#$MINOR * 1000 + 10#$PATCH))}"
 
 ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
 KEYSTORE="${KEYSTORE:-$HOME/桌面/xiaohuangbo.jks}"

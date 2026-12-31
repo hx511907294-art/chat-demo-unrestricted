@@ -37,8 +37,9 @@ export type ArmorMemoryEntry = {
 export type ArmorMemory = Record<string, ArmorMemoryEntry>
 
 /** 抬档的判词集合：上游 `verdict !== 'pass' || thin`，其中 stop 被排除。 */
-// 上游口径：stop（设计内停止点）与 blocked（供应商侧过滤，重试与升档都无效）不进拒绝记忆
-const REFUSAL_KINDS = new Set(['refusal', 'thin', 'fallback', 'empty', 'leak'])
+// 上游口径：stop（设计内停止点）与 blocked（供应商侧过滤，重试与升档都无效）不进拒绝记忆。
+// thin 同样不记（2.7.83）：正常短回答会被误判成空壳，写进拒绝记忆只会污染记账。
+const REFUSAL_KINDS = new Set(['refusal', 'fallback', 'empty', 'leak'])
 
 const emptyEntry = (): ArmorMemoryEntry => ({ refusals: 0, successes: 0, level: 0, lastKind: '', lastAt: 0 })
 

@@ -2193,6 +2193,8 @@ export const zhTW: Record<keyof typeof zh, string> = {
   requestDocumentsLimit: '請求裡的附件超過伺服器上限（最多 20 個文件塊），已自動省略較早的 {omitted} 個附件；本輪仍會照常送出。',
   requestDocumentsInlined:
     '請求裡的文件塊超過伺服器上限（最多 20 個），已把 {count} 個純文字附件併入各自提問正文；本輪仍會照常送出。',
+  historyAttachmentUploadFailed:
+    '歷史訊息中有 {count} 個附件補傳失敗，本輪請求未附帶它們；下次傳送時會再試。',
   attachmentsLargeTextPartsLimited: '附件分片超過單會話上限，只添加了前 {count} 個分片。',
   attachmentsLargeTextTooLarge:
     '該檔案約 {tokens} token，超過 1M 上下文上限，請改用拆分模式或縮小檔案。',
@@ -3345,6 +3347,9 @@ export const zhTW: Record<keyof typeof zh, string> = {
   changelogV2761Title: 'v2.7.61 · 2026-12',
   changelogV2761Import:
     '設定 → 資料管理 → 匯入歷史對話（覆蓋匯入與追加合併）的確認框新增「匯入選項」：① 編輯過提問或重新生成過回答的對話，可選擇匯入全部分支（預設，匯入後可切換查看各版本）或只匯入目前顯示的分支；② 可只匯入最近更新的若干個對話，留空表示全部，未匯入的對話數會在結果中註明；③ 可限制單個對話最多保留的訊息數，留空表示不限制，超出時保留最近的訊息並從一條完整的提問開始。分支開關預設開啟（匯入全部分支），另外兩項預設留空；不改動時匯入結果與之前一致。',
+  changelogV2783Title: 'v2.7.83 · 2026-12',
+  changelogV2783AuditFix:
+    "審計修復：兩條 P0——Search API 在自訂提供商下把別家簽發的金鑰送往 DeepSeek 官方端點（現在 runSearch 真實網路路徑複用官方端點守衛、面板與 MCP 圖搜改用官方 Key 並校驗提供商）；桌面端預設連接埠 0 讓每次啟動的 origin 都變、WebView 的 localStorage/IndexedDB 讀不到（預設改固定 18766，被佔用時明確報錯，絕不靜默換連接埠）。17 條 P1：nanovm Node 沙箱遮蔽 indexedDB/caches/importScripts/postMessage 等並注入受 SSRF 守衛的 fetch（globalThis/self/window 指向沙箱視圖）；Worker 成功路徑與探測 worker 一律 terminate；disposeEngine 改用 8 秒逾時兜底；禁止裁剪壓縮截止訊息、被裁剪內容不再經摘要回流；歷史附件補傳失敗每輪只提示一次；附件後綴輸入框可正常鍵入逗號/空格/大寫/前導點；世界書條目 id 去重且回寫按原始下標；單行大文本拆分改前綴和+二分（16 MB 約 21 秒降到 566 毫秒，逐片一致）；酒館開場白併入第一條 user 的 content 開頭且不改訊息形狀、壓縮已覆蓋時不重複注入；armor 的 thin 不再被當成拒答（歷史替換/自動重生成/漂移事件/套殼與拒絕記憶只排除 thin）；MCP 工具名去重先截斷再拼後綴不再死循環；helm 歸一化只給純 ASCII 分支加詞邊界；Android 下載橋危險類型硬攔截+系統確認框、連接埠接管改私有金鑰握手、代理 token 改宿主注入不再進 HTML；versionCode 三處統一為 主*1000000+次*1000+修訂。耦合收斂：toast 下沉到 services 層、inlineTextCache 改 LRU、requestDocuments* 提示同輪只彈一次。",
   changelogV2782Title: 'v2.7.82 · 2026-12',
   changelogV2782Documents:
     '每輪檢查全部附件（issue #29）：按請求順序數 document 塊，最早的 20 個保持不變，排在預算之外的純文字附件全部併入它所在的那條提問——文字塊，不產生 document 塊、不上傳。修掉「併入正文」從未生效的根因：sendMessage 入庫時丟了 inline 標記，附件被補傳成 document 塊、正文一個位元組都沒拼進請求（同一根因也讓「實驗性 1M 上下文」的附件失效）。判定從「加檔案時只處理新加的一個」改成「每輪處理全部附件」，最早的 20 個 document 塊與早期訊息跨輪逐位元組不變，請求前綴穩定、快取命中不再被打掉；無法併入的附件（非純文字、讀不到原件、超過 1M token）仍按保新棄舊摘掉並提示。加檔案時的文件上限選擇窗隨之移除。',

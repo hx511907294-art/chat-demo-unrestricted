@@ -22,6 +22,8 @@ test('文档：§3.141 中英双语都在，且提到 20 与 issue #28', () => {
       assert.ok(text.includes(needle), `${file} 的 §3.141 缺少「${needle}」`)
     }
     // 章节顺序：3.140 在 3.141 之前
+    assert.ok(text.indexOf('## 3.140') >= 0, `${file} 缺少 ## 3.140`)
+    assert.ok(text.indexOf('## 3.141') >= 0, `${file} 缺少 ## 3.141`)
     assert.ok(text.indexOf('## 3.140') < text.indexOf('## 3.141'), `${file} 章节顺序应为 3.140 → 3.141`)
   }
 })

@@ -21,6 +21,8 @@ test('文档：§3.142 中英双语都在，且写清两类拒答与两个选项
     for (const needle of needles) {
       assert.ok(text.includes(needle), `${file} 的 §3.142 缺少「${needle}」`)
     }
+    assert.ok(text.indexOf('## 3.141') >= 0, `${file} 缺少 ## 3.141`)
+    assert.ok(text.indexOf('## 3.142') >= 0, `${file} 缺少 ## 3.142`)
     assert.ok(text.indexOf('## 3.141') < text.indexOf('## 3.142'), `${file} 章节顺序应为 3.141 → 3.142`)
   }
 })

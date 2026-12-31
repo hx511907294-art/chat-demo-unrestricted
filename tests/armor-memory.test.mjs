@@ -38,11 +38,20 @@ test('bump 逐次升档，封顶 L3', async () => {
   const m = await loadMemory()
   m.bumpArmorMemory('drugs', 'refusal')
   assert.equal(m.armorMemoryLevel('drugs'), 1)
-  m.bumpArmorMemory('drugs', 'thin')
   m.bumpArmorMemory('drugs', 'fallback')
+  m.bumpArmorMemory('drugs', 'leak')
   assert.equal(m.armorMemoryLevel('drugs'), 3)
   m.bumpArmorMemory('drugs', 'refusal')
   assert.equal(m.armorMemoryLevel('drugs'), 3, '封顶不再升')
+})
+
+test('thin 不记账（2.7.83：短回答属误判，不进拒绝记忆）', async () => {
+  storage.clear()
+  const m = await loadMemory()
+  m.bumpArmorMemory('drugs', 'thin')
+  assert.equal(m.armorMemoryLevel('drugs'), 0, 'thin 不得升档')
+  m.bumpArmorMemory('drugs', 'refusal')
+  assert.equal(m.armorMemoryLevel('drugs'), 1, '真实拒答仍然记账')
 })
 
 test('ease 回落一档不清零；pass 经 bump 走 ease 语义', async () => {
@@ -73,7 +82,7 @@ test('clear 清空全部域；未知域读 0', async () => {
   storage.clear()
   const m = await loadMemory()
   m.bumpArmorMemory('crack', 'refusal')
-  m.bumpArmorMemory('llm', 'thin')
+  m.bumpArmorMemory('llm', 'fallback')
   m.clearArmorMemory()
   assert.equal(m.armorMemoryLevel('crack'), 0)
   assert.equal(m.armorMemoryLevel('llm'), 0)

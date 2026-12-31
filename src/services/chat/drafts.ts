@@ -20,7 +20,7 @@ import {
   textTokenWeight,
 } from '../attachmentLargeText.js'
 import { createPoisonSidecar, type AttachmentPoisonConfig } from '../attachmentPoison.js'
-import { showToast } from '../../components/base/toastState.js'
+import { showToast } from '../toast.js'
 import { useSettings } from '../settings.js'
 import { isLocalModel } from '../local/catalog.js'
 import type { FileAttachment } from './types.js'

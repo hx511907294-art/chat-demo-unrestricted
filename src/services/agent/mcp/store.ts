@@ -150,10 +150,40 @@ const slugTool = (name: string) => {
   return slug === '' ? 'tool' : slug
 }
 
+/** 下发给模型的工具名总长上限（工具名长度限制） */
+const MAX_TOOL_ID_LENGTH = 64
+
 /** 下发用的完整工具名；总长钳到 64，符合工具名长度限制 */
 export const mcpToolId = (serverId: string, toolName: string): string => {
   const id = `${MCP_TOOL_PREFIX}${serverId}${MCP_TOOL_SEPARATOR}${slugTool(toolName)}`
-  return id.length <= 64 ? id : id.slice(0, 64)
+  return id.length <= MAX_TOOL_ID_LENGTH ? id : id.slice(0, MAX_TOOL_ID_LENGTH)
+}
+
+/**
+ * 去重重试上限：全量路由最多 MAX_MCP_SERVERS × MAX_MCP_SERVER_TOOLS 个 id，
+ * 同一前缀的候选最多这么多个已被占用，所以这个上限理论不可达，只是兜底防死循环。
+ */
+const MAX_TOOL_ID_ATTEMPTS = MAX_MCP_SERVERS * MAX_MCP_SERVER_TOOLS + 2
+
+/**
+ * 同名（slug 后重复）去重：base 后面追加 `__2`、`__3`…，总长仍不超过 64。
+ *
+ * 2.7.83：必须先截断 base 再拼后缀——base 已达 64 字符时，旧写法
+ * `${base}__2`.slice(0, 64) 恒等于 base，taken.has(id) 永远为真，循环不退（主线程卡死）。
+ * 重试到上限仍被占用（理论不可达）时返回 null，由调用方跳过该工具。
+ */
+export const uniqueMcpToolId = (base: string, taken: ReadonlySet<string>): string | null => {
+  if (!taken.has(base)) {
+    return base
+  }
+  for (let index = 2; index <= MAX_TOOL_ID_ATTEMPTS; index += 1) {
+    const suffix = `${MCP_TOOL_SEPARATOR}${index}`
+    const id = `${base.slice(0, Math.max(0, MAX_TOOL_ID_LENGTH - suffix.length))}${suffix}`
+    if (!taken.has(id)) {
+      return id
+    }
+  }
+  return null
 }
 
 /** 解析 mcp: 前缀的名字：路由表命中不了时（服务器已断开）也能定位是哪个服务器 */
@@ -177,24 +207,20 @@ const indexTools = (serverId: string, tools: McpToolInfo[]): { truncated: number
   clearRoutes(serverId)
   const taken = new Set(routes.keys())
   let used = 0
-  let truncated = 0
   for (const tool of tools) {
     if (used >= MAX_MCP_SERVER_TOOLS) {
-      truncated = tools.length - used
       break
     }
-    const base = mcpToolId(serverId, tool.name)
-    let id = base
-    let index = 2
-    while (taken.has(id)) {
-      id = `${base}${MCP_TOOL_SEPARATOR}${index}`.slice(0, 64)
-      index += 1
+    const id = uniqueMcpToolId(mcpToolId(serverId, tool.name), taken)
+    if (id === null) {
+      // 兜底：去重重试触顶就跳过这条，不让它阻塞后面的工具
+      continue
     }
     taken.add(id)
     routes.set(id, { serverId, toolName: tool.name, tool })
     used += 1
   }
-  return { truncated }
+  return { truncated: tools.length - used }
 }
 
 // ---------- 结果文本化 ----------

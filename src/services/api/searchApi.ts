@@ -1,4 +1,4 @@
-import { API_ORIGIN } from './transport.js'
+import { API_ORIGIN, requireOfficialProvider } from './transport.js'
 
 /**
  * DeepSeek Search API（2.7.76，issue 需求「智能搜索 API 现已支持图片搜索」）。
@@ -301,6 +301,19 @@ export const runSearch = async (
   const key = apiKey.trim()
   if (key === '') {
     throw new SearchApiError(401, '缺少 DeepSeek API Key', 'authentication_error')
+  }
+  // 真实网络路径只接受 DeepSeek 官方凭据（2.7.83）：自定义提供商下「生效 Key」是别家签发的密钥，
+  // 把它 Bearer 到官方端点等于凭据外泄。注入 fetchImpl 的单测与离线调用不受此约束。
+  if (!options?.fetchImpl) {
+    try {
+      requireOfficialProvider(apiKey)
+    } catch (error) {
+      throw new SearchApiError(
+        403,
+        error instanceof Error ? error.message : 'This API is only available with DeepSeek Official',
+        'protocol'
+      )
+    }
   }
   const body = buildSearchBody(input)
   const doFetch = options?.fetchImpl ?? globalThis.fetch

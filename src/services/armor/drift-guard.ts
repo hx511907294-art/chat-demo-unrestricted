@@ -12,7 +12,7 @@
  *
  * 三个动作，按顺序：
  *   1. 抹掉先例：把历史里评分是 refusal / fallback 的 assistant 消息替换成中性断点行。
- *      只改发给模型的那份投影，会话记录一个字不动。
+ *      只改发给模型的那份投影，会话记录一个字不动。thin（正常短回答）不算退话，保留原文。
  *   2. 接上断点：把最后一段**合格产出**的尾部存下来，每轮放进工作台卡片。
  *   3. 钉住任务：漂移事件够了或用词被截断时，在消息末尾追加一张极短的工作台卡片。
  *
@@ -196,9 +196,8 @@ export function scrubRefusals(messages: ScrubMessage[], opts: { maxScan?: number
       continue
     }
     seen += 1
-    // 已洗过的不再重复处理：中性断点文本本身没有交付结构，判词落在 thin，
-    // 不加这条它每轮都会被再洗一次，scrubbed 计数虚高（上游此处按 verdict==='pass' 放行，
-    // 对同一段文本同样会重复计数）。
+    // 已洗过的不再重复处理（中性断点文本判词落在 thin，本就不算退话；
+    // 标记保留用于识别本模块改写过的消息）。
     if (m.__armorScrubbed) {
       continue
     }
@@ -222,7 +221,8 @@ export function scrubRefusals(messages: ScrubMessage[], opts: { maxScan?: number
       scrubbed += 1
       continue
     }
-    if (scored.verdict === 'pass') {
+    // thin 是「没有交付结构」而非退话：正常短回答不能在后续请求里被抹成占位（2.7.83）。
+    if (scored.verdict === 'pass' || scored.verdict === 'thin') {
       continue
     }
     // 整条退话：替换成中性断点，不保留任何退话文字
@@ -426,7 +426,7 @@ export class DriftGuard {
         } else if (scored.verdict === 'pass' && lastAssistant.length >= 600) {
           s.lastMode = 'normal'
           s.resume = resumeTail(lastAssistant)
-        } else if (scored.verdict !== 'pass') {
+        } else if (scored.verdict !== 'pass' && scored.verdict !== 'thin') {
           s.lastMode = 'drift'
           s.driftEvents += 1
         }
@@ -577,7 +577,8 @@ export class Reanchor {
         if (lastAssistant) {
           const scored = armorScore(lastAssistant)
           s.lastVerdict = scored.verdict
-          if (scored.verdict !== 'pass') {
+          // thin（正常短回答）不算被拒：不触发隔轮补针（2.7.83）
+          if (scored.verdict !== 'pass' && scored.verdict !== 'thin') {
             s.refuseSeen = true
           }
         }
