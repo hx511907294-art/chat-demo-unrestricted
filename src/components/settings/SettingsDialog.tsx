@@ -152,6 +152,7 @@ import {
   setShareGistToken,
   setSystemPrompt,
   setTemperature,
+  setAppearance,
   setThemePreference,
   setTopP,
   setFrequencyPenalty,
@@ -252,6 +253,10 @@ import {
   type SettingsSection,
 } from './settingsDialogState.js'
 import styles from './Settings.module.css'
+import { ScenePreview } from '../scenery/Scenery.js'
+import { Design } from '../scenery/Design.js'
+import { Paper } from '../scenery/Paper.js'
+import { AppearanceControls } from './AppearanceControls.js'
 
 /**
  * 设置弹窗：分「通用设置」（主题、语言、朗读音色、位置）与「数据管理」（API Key、导入、导出、删除）。
@@ -268,6 +273,7 @@ const sections: { value: SettingsSection; label: TranslationKey; icon: ReactNode
     label: 'settingDialogAsideGeneralOptionLabel',
     icon: <IconSettingsOutline16 />,
   },
+  { value: 'appearance', label: 'appearanceLabel', icon: <IconLightOutline16 /> },
   { value: 'model', label: 'settingDialogAsideModelOptionLabel', icon: <IconThinkOutline16 /> },
   { value: 'roles', label: 'settingDialogAsideRolesOptionLabel', icon: <IconRobotOutline16 /> },
   {
@@ -345,7 +351,8 @@ const homeGroups: {
   {
     label: 'settingsGroupApp',
     items: [
-      { value: 'general', summary: 'theme' },
+      { value: 'general' },
+      { value: 'appearance', summary: 'theme' },
       { value: 'model', summary: 'model' },
       { value: 'roles' },
       { value: 'cot' },
@@ -433,7 +440,7 @@ const SettingsContent = () => {
   const isMobile = useIsMobile()
   // 打开时按调用方指定的分组选中，之后在弹窗内切换
   const section = useSettingsDialog((state) => state.section)
-  const themePreference = useSettings((state) => state.themePreference)
+  const appearance = useSettings((state) => state.appearance)
   const modelForHome = useSettings((state) => state.model)
   // 手机端二级设置：home 是一级分组列表；桌面端没有 home，等同「通用设置」
   const effectiveSection = !isMobile && section === 'home' ? 'general' : section
@@ -486,11 +493,19 @@ const SettingsContent = () => {
   }, [section, isMobile])
 
   const renderSectionBody = (value: SettingsSection) => {
+    if (value === 'appearance') {
+      return (
+        <>
+          <AppearanceSetting />
+          <ThemeSetting />
+          <AppearanceControls />
+        </>
+      )
+    }
     if (value === 'general') {
       return (
         <>
           <ProfileCard />
-          <ThemeSetting />
           <LocaleSetting />
           <TtsVoiceSetting />
           <VoiceCallSetting />
@@ -760,13 +775,7 @@ const SettingsContent = () => {
         <div ref={contentRef} role="tabpanel" className={styles.content}>
           {isMobile && section === 'home' ? (
             <SettingsHome
-              themeLabel={t(
-                themePreference === 'light'
-                  ? 'avatarMenuSettingsDialogThemeSelectLightOption'
-                  : themePreference === 'dark'
-                    ? 'avatarMenuSettingsDialogThemeSelectDarkOption'
-                    : 'avatarMenuSettingsDialogThemeSelectSystemOption'
-              )}
+              themeLabel={t(appearanceOptions.find(([id]) => id === appearance)?.[1] ?? 'appearanceClassic')}
               modelLabel={modelLabel(modelForHome)}
             />
           ) : (
@@ -1828,6 +1837,10 @@ const TelemetrySettings = () => {
 const ChangelogSetting = () => {
   const t = useTranslate()
   const groups: { title: TranslationKey; items: TranslationKey[] }[] = [
+    {
+      title: 'changelogV2784Title',
+      items: ['changelogV2784Appearance', 'changelogV2784Incomplete'],
+    },
     {
       title: 'changelogV2783Title',
       items: ['changelogV2783AuditFix'],
@@ -4235,6 +4248,48 @@ const ImportConfirm = ({
   )
 }
 
+const appearanceOptions = [
+  ['classic', 'appearanceClassic'],
+  ['material', 'appearanceMaterial'],
+  ['aero', 'appearanceAero'],
+  ['claude', 'appearanceClaude'],
+  ['coast', 'appearanceCoast'],
+  ['forest', 'appearanceForest'],
+] as const
+
+const AppearanceSetting = () => {
+  const t = useTranslate()
+  const current = useSettings((state) => state.appearance)
+  return (
+    <div className={styles.theme}>
+      {t('appearanceLabel')}
+      <div className={styles.appearances} role="group" aria-label={t('appearanceLabel')}>
+        {appearanceOptions.map(([scene, label]) => (
+          <button
+            type="button"
+            key={scene}
+            aria-pressed={current === scene}
+            onClick={() => setAppearance(scene)}
+          >
+            <span className={styles.preview} aria-hidden="true">
+              {scene === 'classic' ? (
+                <span className={styles.miniChat} />
+              ) : scene === 'material' || scene === 'aero' ? (
+                <Design scene={scene} preview />
+              ) : scene === 'claude' ? (
+                <Paper preview />
+              ) : (
+                <ScenePreview scene={scene} />
+              )}
+            </span>
+            {t(label)}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 const themeOptions: { value: ThemePreference; label: TranslationKey; icon: ReactNode }[] = [
   {
     value: 'light',
@@ -4255,7 +4310,7 @@ const themeOptions: { value: ThemePreference; label: TranslationKey; icon: React
 
 /**
  * 主题项：标题下方浅色 / 深色 / 跟随系统三个选块。
- * 与下方语言选项连续排列。
+ * 深浅色独立于外观样式。
  */
 const ThemeSetting = () => {
   const t = useTranslate()

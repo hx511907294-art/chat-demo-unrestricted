@@ -6,6 +6,7 @@ import {
   IconCheckOutline16,
   IconCloseOutline16,
   IconEditOutline16,
+  IconEllipsisOutline16,
   IconRefreshOutline16,
   IconWarningOutline16,
 } from '../base/icons.js'
@@ -13,8 +14,10 @@ import { applyOutputRegexes } from '../../services/chat/outputRegex.js'
 import { describeReply } from '../../services/chat/describe.js'
 import { canContinueReply, getReplyThinking, hasReplyContent } from '../../services/chat/reply.js'
 import {
+  canMarkReplyIncomplete,
   continueReply,
   editReplyContent,
+  markReplyIncomplete,
   regenerateReply,
   regenerateTavernSwipe,
   retryWithPerturbation,
@@ -25,11 +28,13 @@ import {
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import type { AssistantMessage as AssistantMessageType } from '../../services/chat/types.js'
 import { applySTMs, getEnabledModules } from '../../services/unrestricted/stm.js'
-import { openSettings } from '../settings/settingsDialogState.js'
+import { ensureApiKey, openSettings } from '../settings/settingsDialogState.js'
+import { isLocalModel } from '../../services/local/catalog.js'
 import { IconButton } from '../base/IconButton.js'
 import { IconChevronRightOutline14, IconLinkOutline16, IconSendOutline16, IconShareOutline16 } from '../base/icons.js'
 import { requestShareSelect } from '../share/shareSelectState.js'
 import { Button } from '../base/Button.js'
+import { Menu } from '../base/Menu.js'
 import { showToast } from '../base/toastState.js'
 import { rateReply } from '../../services/chat/feedbackStore.js'
 import { Markdown } from '../markdown/Markdown.js'
@@ -60,6 +65,7 @@ const TOP_UP_URL = 'https://platform.deepseek.com/top_up'
 export const AssistantMessage = memo(function AssistantMessage({
   sessionId,
   message,
+  canMarkIncomplete,
   isLast,
   streaming,
   busy,
@@ -69,6 +75,7 @@ export const AssistantMessage = memo(function AssistantMessage({
 }: {
   sessionId: string
   message: AssistantMessageType
+  canMarkIncomplete: boolean
   isLast: boolean
   streaming: boolean
   busy: boolean
@@ -410,6 +417,32 @@ export const AssistantMessage = memo(function AssistantMessage({
                 }
               }}
             />
+            {canMarkIncomplete && canMarkReplyIncomplete(message) ? (
+              <Menu
+                options={[
+                  {
+                    key: 'incomplete',
+                    label: t('incompleteMark'),
+                    icon: <IconEditOutline16 />,
+                    onSelect: () => {
+                      if (!markReplyIncomplete(sessionId, message.id)) {
+                        showToast({ key: 'incompleteFailed', type: 'error' })
+                      }
+                    },
+                  },
+                ]}
+              >
+                {(props) => (
+                  <IconButton
+                    {...props}
+                    icon={<IconEllipsisOutline16 />}
+                    tooltip={t('more')}
+                    tooltipPlacement="bottom"
+                    disabled={busy}
+                  />
+                )}
+              </Menu>
+            ) : null}
             <RoundCostButton message={message} />
           </div>
           {isLast && canContinueReply(message, allowRefused) ? (
@@ -419,6 +452,9 @@ export const AssistantMessage = memo(function AssistantMessage({
               className={styles.continueButton}
               disabled={busy}
               onClick={() => {
+                if (!isLocalModel(message.model ?? '') && !ensureApiKey()) {
+                  return
+                }
                 stopReadAloud()
                 continueReply(sessionId, message.id)
               }}

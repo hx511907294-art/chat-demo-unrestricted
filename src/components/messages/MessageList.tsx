@@ -243,6 +243,7 @@ export const MessageList = ({
                         <AssistantMessage
                           sessionId={session.id}
                           message={message}
+                          canMarkIncomplete={!session.betaMode && messages[index - 1]?.role === 'user'}
                           isLast={index === lastIndex}
                           streaming={streaming && index === lastIndex}
                           busy={streaming}

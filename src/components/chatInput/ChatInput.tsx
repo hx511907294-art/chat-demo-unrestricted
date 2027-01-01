@@ -13,6 +13,7 @@ import {
   IconCameraOutline22,
   IconGalleryOutline22,
   IconGlobeLanguageOutline14,
+  IconNewChatOutline20,
   IconPaperclipOutline16,
   IconPlusOutline18,
   IconRefreshOutline16,
@@ -70,6 +71,7 @@ import { RolePicker } from '../companion/RolePicker.js'
 import { ModePicker } from './ModePicker.js'
 import { ThinkingSlider } from './ThinkingSlider.js'
 import { StagedReplyButton } from './StagedReplyPanel.js'
+import { IncompletePairDialog } from './IncompletePairDialog.js'
 import { ContextRing } from './ContextRing.js'
 import { Spectrum } from './Spectrum.js'
 import { useTranslate } from '../../i18n/index.js'
@@ -136,6 +138,8 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   // 只有安卓壳里才把回形针换成「+」拍照 / 相册 / 文件面板，桌面网页保持原样
   const androidApp = isAndroidApp()
   const [plusOpen, setPlusOpen] = useState(false)
+  const [pairOpen, setPairOpen] = useState(false)
+  const pairBusy = streaming || importingHistory
 
   /** 其他提供商没有附件 / 语音链路（官方专属接口），入口直接给出可读提示 */
   const officialOnlyBlocked = () => {
@@ -724,6 +728,17 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         ) : null}
         <div className={styles.right}>
           <ContextRing sessionId={sessionId} streaming={streaming} onOpen={openStats} />
+          {beta || androidApp ? null : (
+            <IconButton
+              size="m"
+              tone="primary"
+              icon={<IconNewChatOutline20 />}
+              tooltip={t('incompletePair')}
+              aria-haspopup="dialog"
+              disabled={pairBusy}
+              onClick={() => setPairOpen(true)}
+            />
+          )}
           {isTelegramApp() ? null : (
           <VoiceButton
             status={voice.status}
@@ -887,9 +902,33 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
                 <IconAttachmentOutline22 />
                 <span>{t('chatInputPickFiles')}</span>
               </button>
+              {beta ? null : (
+                <button
+                  type="button"
+                  className={styles.moreCard}
+                  tabIndex={plusOpen ? 0 : -1}
+                  disabled={pairBusy}
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    setPlusOpen(false)
+                    setPairOpen(true)
+                  }}
+                >
+                  <IconNewChatOutline20 />
+                  <span>{t('incompletePair')}</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
+      ) : null}
+      {pairOpen ? (
+        <IncompletePairDialog
+          sessionId={sessionId}
+          initialText={text}
+          busy={pairBusy}
+          onClose={() => setPairOpen(false)}
+        />
       ) : null}
       {dragging ? <DragMask /> : null}
     </div>

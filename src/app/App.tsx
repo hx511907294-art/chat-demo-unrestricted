@@ -27,6 +27,7 @@ import { closeSearchPanel } from '../components/search/searchPanelState.js'
 import { SessionView } from '../components/session/SessionView.js'
 import { MobileHeader } from '../components/session/MobileHeader.js'
 import { Welcome } from '../components/session/Welcome.js'
+import { Scenery } from '../components/scenery/Scenery.js'
 import {
   ensureApiKey,
   openSettings,
@@ -377,6 +378,7 @@ export const App = () => {
           onTouchEnd={finishTouch}
           onTouchCancel={finishTouch}
         >
+          {!docsOpen && !tavernOpen && !labOpen && <Scenery />}
           {saveError ? (
             <div className={styles.saveError} role="alert">
               <span>{t('sessionSaveFailed')}</span>

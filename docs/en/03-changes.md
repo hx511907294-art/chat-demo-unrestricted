@@ -2464,5 +2464,13 @@ Android: `deepseek-unrestricted-2.7.63.apk` · versionCode 333 · 115.6 MiB · S
 - **MCP and helm**: MCP tool-name dedupe truncates the base before appending the suffix and has an attempt cap (no infinite loop); helm input normalization adds word boundaries only to pure-ASCII branches (`response`/`dumped` are no longer rewritten; Chinese branches keep upstream behavior verbatim).
 - **Android and versionCode**: `AndroidDownload` blocks dangerous extensions/MIME types and asks for system confirmation before saving; the port-takeover `nanovm-app` probe is replaced by a process-private-key handshake (fail-closed); the proxy token is injected via `evaluateJavascript` instead of being written into HTML; `versionCode` is unified on `major*1000000 + minor*1000 + patch` (the old formula regressed at 2.8.0 and collided 2.9.10 with 2.10.0).
 - **Coupling cleanup**: toast implementation moved down to `src/services/toast.ts` (services→components inversion gone); `inlineTextCache` is LRU (cap 4); `requestDocuments*` toasts fire once per turn.
-- **Verified**: lint 0, tsc 0, node 1474/1474 tests pass (106 new regression locks, including counter-proofs against the HEAD originals), Blood 13/13, `pnpm build` passes.
+- **Verified**: lint 0, tsc 0, node 1481/1481 tests pass (113 new regression locks, including counter-proofs against the HEAD originals), Blood 13/13, `pnpm build` passes.
 
+## 3.145 ASCII scenes and incomplete replies (2.7.84)
+
+- **Settings → Appearance**: choose Classic (default), Material Design with geometric shapes and ripples, Vista Aero with aurora glass, or Claude Design with warm paper and serif type (inspired by [garden-skills](https://github.com/ConardLi/garden-skills)). Sunset Coast and Moonlit Forest are locally rendered ASCII scenes inspired by [AsciiUI](https://asciiui.site/).
+- **Personalize**: each style remembers its accent, corners and message size. All except Classic also support panel opacity, blur, animation speed and independent backdrop and motion switches. System reduced motion takes precedence. Resetting a style leaves other styles and light/dark mode untouched.
+- **Add incomplete reply** ([#30](https://github.com/xiaohuangbo/chat-demo-unrestricted/issues/30)): in a regular chat, open the composer action (+ in the Android app). Enter a user message and an assistant prefix, select Thinking or Answer, then click Add. This creates a local turn without sending attachments or making a model request. Click Continue to call the model. Prefix support depends on the provider and model.
+- **More → Mark as incomplete** works on eligible completed replies. If there are later turns, it creates a sibling version. Switch back to the original to see the rest of the conversation. Beta and unsupported replies such as tool calls are excluded.
+
+Android: `deepseek-unrestricted-2.7.84.apk` · versionCode 2007084 · 123.2 MiB · SHA-256 `b90fcf5560f0eaf39db3422dbfbfd658e4923602dd62fd9be9d74f6e4005a48d`

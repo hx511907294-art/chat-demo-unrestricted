@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { buttonColor, type AppearanceOptions } from '../services/appearance.js'
 import { useSettings, type ThemePreference } from '../services/settings.js'
 
 export type Theme = 'light' | 'dark'
@@ -69,10 +70,35 @@ const applyTheme = (theme: Theme) => {
 }
 
 let appliedTheme: Theme | null = null
+let appliedOptions: AppearanceOptions | undefined
+
+function applyOptions(root: HTMLElement, options: AppearanceOptions = {}) {
+  root.dataset.motion = options.motion === false ? 'off' : 'auto'
+  const { accent, opacity, blur, radius, fontSize, speed } = options
+  const variables = {
+    accent: accent && buttonColor(accent),
+    opacity: opacity && String(opacity / 100),
+    blur: blur !== undefined ? `${blur}px` : '',
+    radius: radius !== undefined ? `${radius}px` : '',
+    speed: speed && String(speed),
+    font: fontSize && `${fontSize}px`,
+  }
+  for (const [key, value] of Object.entries(variables)) {
+    root.style.setProperty(`--custom-${key}`, value || '')
+    root.toggleAttribute(`data-custom-${key}`, !!value)
+  }
+}
 
 const syncTheme = () => {
-  const theme = resolveTheme(useSettings.getState().themePreference, getOsTheme())
-  if (theme !== appliedTheme) {
+  const { themePreference, appearance, appearanceProfiles } = useSettings.getState()
+  const theme = resolveTheme(themePreference, getOsTheme())
+  const root = document.documentElement
+  if (root.dataset.appearance !== appearance || appliedOptions !== appearanceProfiles[appearance]) {
+    appliedOptions = appearanceProfiles[appearance]
+    applyOptions(root, appliedOptions)
+  }
+  if (theme !== appliedTheme || root.dataset.appearance !== appearance) {
+    root.dataset.appearance = appearance
     appliedTheme = theme
     applyTheme(theme)
   }

@@ -205,6 +205,70 @@
   margin-top: 10px;
 }
 
+.appearances {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(6px, 1vw, 12px);
+  margin: 8px 0 14px;
+
+  & > button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+    padding: 4px 4px 8px;
+    background: transparent;
+    border: 1px solid var(--dsw-alias-border-l2);
+    border-radius: 12px;
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+
+    &:hover, &[aria-pressed='true'] {
+      background: var(--dsw-specific-selector);
+      border-color: var(--dsw-alias-button-primary-fill);
+    }
+    &:focus-visible { outline: 2px solid var(--dsw-alias-button-primary-fill); }
+    &[aria-pressed='true']::after {
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      content: '✓';
+      width: 19px;
+      line-height: 19px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 1px 6px #0003;
+      color: #163258;
+      font-weight: bold;
+    }
+  }
+}
+
+.preview {
+  display: grid;
+  --custom-accent: initial;
+  position: relative;
+  height: 72px;
+  margin-bottom: 7px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: light-dark(#f2f5fb, #272934);
+}
+
+.miniChat {
+  align-self: center;
+  justify-self: center;
+  width: 65%;
+  height: 9px;
+  border-radius: 6px;
+  background: #8190a655;
+  box-shadow: 10px -16px 0 -1px #5184ff, -6px 16px 0 -2px #8190a633;
+}
+
 .themeOptions {
   display: flex;
   flex-wrap: wrap;
@@ -219,9 +283,9 @@
   align-items: center;
   justify-content: space-between;
   box-sizing: border-box;
-  min-width: 128px;
-  height: 82px;
-  padding: 21px 32px;
+  min-width: 0;
+  min-height: 66px;
+  padding: 10px 2px;
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 12px;
   background-color: transparent;

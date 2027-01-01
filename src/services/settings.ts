@@ -1,4 +1,12 @@
 import { jsonSettings } from './jsonSettings.js'
+import {
+  normalizeOptions,
+  readProfiles,
+  styles as appearances,
+  type Appearance,
+  type AppearanceOptions,
+  type Profiles,
+} from './appearance.js'
 import { browserLocale, type Locale } from '../i18n/locale.js'
 import { create } from 'zustand'
 import {
@@ -63,6 +71,7 @@ export type { Locale } from '../i18n/locale.js'
 
 /** 主题偏好；默认跟随系统 */
 export type ThemePreference = 'light' | 'dark' | 'system'
+export type { Appearance } from './appearance.js'
 
 export type ApiKeyStorage = 'persistent' | 'session'
 
@@ -93,6 +102,8 @@ type Settings = {
   streamOutput: boolean
   locale: Locale
   themePreference: ThemePreference
+  appearance: Appearance
+  appearanceProfiles: Profiles
   location: UserLocation | null
   ttsVoice: TtsVoice
   /**
@@ -423,6 +434,8 @@ const KEYS = {
   streamOutput: 'chat-demo:stream-output',
   locale: 'chat-demo:locale',
   themePreference: 'chat-demo:theme-preference',
+  appearance: 'chat-demo:appearance',
+  appearanceProfiles: 'chat-demo:appearance-profiles',
   ttsVoice: 'chat-demo:tts-voice',
   asrChannel: 'chat-demo:asr-channel',
   ttsChannel: 'chat-demo:tts-channel',
@@ -648,7 +661,11 @@ const initialLocation = (): UserLocation | null => {
   }
 }
 
-/** 未保存过时跟随系统 */
+const initialAppearance = (): Appearance => {
+  const value = read(KEYS.appearance)
+  return appearances.find((name) => name === value) ?? 'classic'
+}
+
 const initialThemePreference = (): ThemePreference => {
   const saved = read(KEYS.themePreference)
   return saved === 'light' || saved === 'dark' ? saved : 'system'
@@ -1121,6 +1138,8 @@ export const useSettings = create<Settings>(() => ({
   locale: initialLocale(),
   location: initialLocation(),
   themePreference: initialThemePreference(),
+  appearance: initialAppearance(),
+  appearanceProfiles: readProfiles(read(KEYS.appearanceProfiles)),
   ttsVoice: initialTtsVoice(),
   asrChannel: initialServiceChannel(KEYS.asrChannel),
   ttsChannel: initialTtsChannel(),
@@ -1331,6 +1350,21 @@ export const setLocation = (value: UserLocation | null) => {
   const location = normalizeLocation(value)
   write(KEYS.location, location ? JSON.stringify(location) : null)
   useSettings.setState({ location })
+}
+
+export const setAppearance = (appearance: Appearance) => {
+  write(KEYS.appearance, appearance)
+  useSettings.setState({ appearance })
+}
+
+export const customizeAppearance = (patch: AppearanceOptions | null) => {
+  const { appearance, appearanceProfiles } = useSettings.getState()
+  const next = {
+    ...appearanceProfiles,
+    [appearance]: patch ? normalizeOptions({ ...appearanceProfiles[appearance], ...patch }) : undefined,
+  }
+  write(KEYS.appearanceProfiles, JSON.stringify(next))
+  useSettings.setState({ appearanceProfiles: next })
 }
 
 export const setThemePreference = (themePreference: ThemePreference) => {
@@ -2434,6 +2468,8 @@ export const resetSettings = () => {
     streamOutput: true,
     locale: browserLocale(),
     themePreference: 'system',
+    appearance: 'classic',
+    appearanceProfiles: {},
     location: null,
     ttsVoice: 'stella',
     asrChannel: { ...EMPTY_SERVICE_CHANNEL },

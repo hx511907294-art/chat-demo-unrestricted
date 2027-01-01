@@ -2456,3 +2456,11 @@ Android: `deepseek-unrestricted-2.7.63.apk` · versionCode 333 · 115.6 MiB · S
 - **耦合收敛**：toast 实现下沉到 `src/services/toast.ts`（services→components 倒置归零）；`inlineTextCache` 改 LRU（上限 4）；`requestDocuments*` 提示同轮只弹一次。
 - **验证**：lint 0、tsc 0、node 全量 1481 项全绿（新增 113 项回归锁，含对 HEAD 原始文件的反证）、Blood 13/13、`pnpm build` 通过。
 
+## 3.145 字符画外观与未完成回复 (2.7.84)
+
+- **设置 → 外观**：独立入口，默认「经典」。新增 Material Design 的几何色块与涟漪、Vista Aero 的极光玻璃和 Claude Design 的暖纸与衬线排版（参考 [garden-skills](https://github.com/ConardLi/garden-skills)）；也可选用灵感来自 [AsciiUI](https://asciiui.site/) 的「落日海岸」「月下雾林」。
+- **个性化**：六款分别记忆强调色、圆角、消息字号。经典以外还可调面板不透明度、模糊、动画速度，或单独关闭背景、动效。系统减弱动态效果优先。「重置当前样式」不影响其他款或全局明暗模式。
+- **添加未完成回复**（[#30](https://github.com/xiaohuangbo/chat-demo-unrestricted/issues/30)）：普通对话的输入栏（Android 应用点「+」）可直接添加用户消息和助手前缀。选「思考中」或「正文中」，填写两段文字后点「添加」。这一步只写入本地，不发送附件或请求模型；点「继续生成」才会调用模型。续写能力取决于提供商和模型。
+- **更多 → 标为未完成**：对支持续写的已完成回复生效。如果后面还有消息，会新建一个回答版本；切回原版本即可查看原有后续对话。Beta 和工具调用等不支持续写的回复不提供此操作。
+
+Android: `deepseek-unrestricted-2.7.84.apk` · versionCode 2007084 · 123.2 MiB · SHA-256 `b90fcf5560f0eaf39db3422dbfbfd658e4923602dd62fd9be9d74f6e4005a48d`

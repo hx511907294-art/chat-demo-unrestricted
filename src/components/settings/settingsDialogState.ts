@@ -5,6 +5,7 @@ import { useSettings } from '../../services/settings.js'
 export type SettingsSection =
   | 'home'
   | 'general'
+  | 'appearance'
   | 'model'
   | 'roles'
   | 'local'

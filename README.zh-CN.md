@@ -91,7 +91,7 @@ KS_PASS=<keystore口令> ./构建APK.sh   # 签名 Android APK
 ```
 
 不想动手就用 [在线版](https://chat-unrestricted.fur0.com/)：贴一个 DeepSeek API Key，开聊。
-预构建 APK：[Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) 里的 `deepseek-unrestricted-2.7.83.apk`（123.1 MiB，versionCode 2007083，SHA-256 `3788bdffe896b11dc1be8cdf3255761d4dbd7e4ce0cced3d5af546b6234f0653`，详见 [android/README.md](android/README.md)）。
+预构建 APK：`deepseek-unrestricted-2.7.84.apk`（123.2 MiB，versionCode 2007084，SHA-256 `b90fcf5560f0eaf39db3422dbfbfd658e4923602dd62fd9be9d74f6e4005a48d`，详见 [Releases](https://github.com/xiaohuangbo/chat-demo-unrestricted/releases) 和 [android/README.md](android/README.md)）。
 
 ## 🖥️ 桌面端
 
@@ -111,6 +111,7 @@ KS_PASS=<keystore口令> ./构建APK.sh   # 签名 Android APK
 
 ## 最近版本
 
+- **2.7.84** 设置 → 外观独立成页，经典、Material Design、Vista Aero、Claude Design、落日海岸与月下雾林六款外观分别保存个性化设置。普通对话支持添加未完成的思考或正文、续写历史回复（#30）— [§3.145](docs/zh/03-changes.md#3145-字符画外观与未完成回复-2784)
 - **2.7.83** 审计修复：Search API 凭据外泄（自定义提供商下把别家 Key 发往官方端点）与桌面端随机端口导致 origin 每次启动变化（历史/设置读不到）两条 P0，加上 17 条 P1（nanovm 沙箱全局遮蔽与受守卫 fetch、Worker 成功路径 terminate、disposeEngine 超时兜底、禁止裁剪压缩截止消息、pruned 不再经摘要回流、附件后缀输入框、世界书重复 uid、单行大文本拆分性能、历史附件补传失败提示、armor thin 误判、酒馆开场白、MCP 去重死循环、helm 词边界、Android 桥/端口接管/代理 token、versionCode 单调公式），以及 toast 分层、inlineTextCache LRU、提示去重等耦合收敛 — [§3.144](docs/zh/03-changes.md#3144-审计修复2-条-p0--17-条-p1-与耦合收敛-2783)
 - **2.7.82** 每轮检查全部附件：超出服务端 20 个 document 块的纯文本附件全部并入各自提问正文（issue #29）——修掉「并入正文」从未生效的根因（落库丢 `inline` 标记，附件被补传成文档块、正文从未进入请求），并把判定从「加文件时只处理新加的一个」改成「每轮按请求顺序处理全部附件」；最早的 20 个文档块不动，请求前缀跨轮逐字节稳定，缓存命中不再被打掉；加文件时的选择窗随之移除 — [§3.143](docs/zh/03-changes.md#3143-每轮检查全部附件超出文档预算的纯文本并入各自提问-2782)
 - **2.7.81** 内容安全拒答（按官方 safety.md 新规则）：`400 Content Exists Risk` 与「响应以拒答结束」两种拒答都识别，已展示内容不删除，提示「重试 / 开启输入扰动」两个选项——重试走重新生成，开启扰动则点亮扰动开关后按当前设置重发上一条提问（扰动后的文本入库，界面即下发）。顺带修掉 Responses 协议把 `content_filter` 误判成输出上限 / 流失败的缺陷；设置-破甲的防撤回与跳过安全审核说明按新规则重写（不传 `safety_check` 等同 low 档） — [§3.142](docs/zh/03-changes.md#3142-内容安全拒答保留已输出内容并给出重试与扰动选项-2781)

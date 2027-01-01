@@ -1,0 +1,189 @@
+.scene-stage,
+.scene-preview,
+.scene-stage canvas,
+.scene-preview canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+}
+
+.scene-stage {
+  z-index: -1;
+  overflow: hidden;
+  contain: strict;
+}
+
+/* Keep the desktop welcome form above the horizon. Split the spare space
+   rather than adding padding: a tall composer can still use the whole view. */
+@media (min-width: 768px) {
+  html[data-appearance='coast'] main [data-unkernel-pull]:has(> [class^='welcome-']) {
+    flex-direction: column;
+
+    &::before,
+    &::after {
+      content: '';
+      flex: 1;
+    }
+
+    &::after {
+      flex-grow: 2.5;
+    }
+    & > [class^='welcome-'] {
+      margin-block: 0;
+    }
+  }
+}
+
+html[data-appearance='coast'] body {
+  --scene-paper: #fff8f2;
+  --scene-rail: #f8e6df;
+  --scene-ink: #382533;
+  --scene-accent: #a03f36;
+  --scene-action: linear-gradient(115deg, #a43549, #bb5424);
+  --scene-radius: 26px;
+}
+
+html[data-appearance='coast'] body[data-ds-dark-theme] {
+  --scene-paper: #271e2a;
+  --scene-rail: #322333;
+  --scene-ink: #ffede1;
+  --scene-accent: #ffad87;
+  --dsw-alias-button-primary-fill: #a64c32;
+  --dsw-alias-button-primary-hover: #b45838;
+}
+
+html[data-appearance='forest'] body {
+  --scene-paper: #f3faf5;
+  --scene-rail: #dceee7;
+  --scene-ink: #16383b;
+  --scene-accent: #11695c;
+  --scene-action: linear-gradient(115deg, #145268, #10765f);
+  --scene-radius: 14px;
+}
+
+html[data-appearance='forest'] body[data-ds-dark-theme] {
+  --scene-paper: #11252d;
+  --scene-rail: #122e35;
+  --scene-ink: #e3fff2;
+  --scene-accent: #87e4c7;
+  --dsw-alias-button-primary-fill: #126858;
+  --dsw-alias-button-primary-hover: #157962;
+}
+
+/* Rspack uses [local]-[hash:6]. Match only the local part within the intended
+   component hierarchy. Never make the global base surface transparent: dialogs,
+   menus and the mobile drawer still need their own opaque backgrounds. */
+html:is([data-appearance='coast'], [data-appearance='forest']) body {
+  --scene-glass: color-mix(in srgb, var(--scene-paper) 92%, transparent);
+  --scene-edge: color-mix(in srgb, var(--scene-accent) 24%, transparent);
+  --scene-lift: 0 10px 32px #12132824, inset 0 1px #ffffff2b;
+  --dsw-alias-bg-base: var(--scene-paper);
+  --dsw-alias-bg-layer-2: var(--scene-paper);
+  --dsw-alias-bg-layer-3: var(--scene-paper);
+  --dsw-alias-label-primary: var(--scene-ink);
+  --dsw-alias-label-secondary: color-mix(in srgb, var(--scene-ink) 80%, var(--scene-paper));
+  --dsw-alias-label-tertiary: color-mix(in srgb, var(--scene-ink) 68%, var(--scene-paper));
+  --dsw-alias-brand-text: var(--scene-accent);
+  --dsw-alias-brand-primary: var(--scene-accent);
+  --dsw-alias-button-primary-fill: var(--scene-accent);
+  --dsw-alias-button-primary-hover: color-mix(in srgb, var(--scene-accent) 86%, var(--scene-ink));
+  --dsw-alias-button-ghost-active-fill: var(--dsw-specific-bubble);
+  --dsw-alias-button-ghost-active-hover: var(--dsw-specific-sidebar-nav-item-active-accent);
+  --dsw-alias-button-ghost-active-border: var(--scene-edge);
+  --dsw-alias-button-elevated-fill: var(--scene-paper);
+  --dsw-specific-sidebar-fill: var(--scene-rail);
+  --dsw-specific-sidebar-nav-item-hover: color-mix(
+    in srgb,
+    var(--scene-accent) 10%,
+    var(--scene-rail)
+  );
+  --dsw-specific-sidebar-nav-item-active-accent: color-mix(
+    in srgb,
+    var(--scene-accent) 19%,
+    var(--scene-rail)
+  );
+  --dsw-specific-bubble: color-mix(in srgb, var(--scene-accent) 14%, var(--scene-paper));
+  --dsw-specific-input-major: var(--scene-paper);
+
+  & main[class^='main-'] {
+    isolation: isolate;
+  }
+
+  & [class^='sider-'] {
+    border-color: var(--scene-edge);
+    background-image: linear-gradient(
+      165deg,
+      var(--scene-paper),
+      transparent 38%,
+      var(--scene-edge) 140%
+    );
+  }
+
+  & [class^='sider-'] [class^='newChat-'] {
+    border-color: var(--scene-edge);
+    border-radius: var(--scene-radius);
+  }
+
+  & [class^='sider-'] [class*=' newChatMain-'],
+  & main [class^='sendButton-'] {
+    background: var(--scene-action);
+    color: white;
+    box-shadow: 0 4px 12px var(--scene-edge);
+    &:hover:not(:disabled) {
+      filter: brightness(1.12);
+    }
+  }
+
+  & main [class^='wrapper-']:is([class*=' home-'], [class*=' session-']) {
+    border-radius: var(--scene-radius);
+    border: 1px solid var(--scene-edge);
+    background: var(--scene-glass);
+    box-shadow: var(--scene-lift);
+    &:focus-within {
+      border-color: var(--scene-accent);
+      box-shadow:
+        0 0 0 3px var(--scene-edge),
+        var(--scene-lift);
+    }
+  }
+
+  & [class^='welcome-'] > [class^='greeting-'] {
+    padding: 8px 20px;
+    border-radius: var(--scene-radius);
+    background: var(--scene-glass);
+    box-shadow: var(--scene-lift);
+    font-family: Georgia, 'Songti SC', 'Noto Serif CJK SC', serif;
+    letter-spacing: 0.04em;
+  }
+
+  & main [class^='scroll-'] > [class^='column-'] {
+    margin-block: 14px;
+    border-radius: var(--scene-radius);
+    background: var(--scene-glass);
+    box-shadow:
+      0 0 0 12px var(--scene-glass),
+      0 12px 36px #10112620;
+  }
+
+  & main [class^='column-'] [class^='bubble-'] {
+    border: 1px solid var(--scene-edge);
+    border-radius: var(--scene-radius) 6px var(--scene-radius) var(--scene-radius);
+  }
+
+  & main [class^='view-'] > [class^='header-'],
+  & main [data-unkernel-pull] > [class^='header-'],
+  & main [class^='promptNotice-'],
+  & main [class^='caveat-'] {
+    background: var(--scene-glass);
+  }
+
+  & main [class^='inputContainer-'] {
+    background: transparent;
+  }
+  & main [class^='caveat-'] {
+    border-radius: 12px;
+  }
+}

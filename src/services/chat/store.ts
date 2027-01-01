@@ -196,6 +196,7 @@ import {
   getContextRounds,
   getReplyAnswerText,
   getReplyThinking,
+  hasReplyContent,
   rewriteReplyBlocks,
   settleReply,
   toRequestMessages,
@@ -2263,6 +2264,86 @@ const removeSessionData = async (id: string): Promise<boolean> => {
 
 export const stopReply = (sessionId: string) => getStreamController(sessionId)?.abort()
 
+const startPendingSession = (now: number): string => {
+  const betaPending = get().pendingBetaMode
+  // 新对话预选的角色组（issue #14 后续）：多选群聊在欢迎页就已选定，建会话时一并写入，
+  // 使新会话与已有会话的角色能力一致（多选 / 静音）。未预选时回落到全局默认单角色。
+  const pendingRoles = get().pendingRoleIds
+  const pendingMuted = get().pendingMutedRoleIds
+  const initialRoleIds = pendingRoles?.length ? dedupeRoleIds(pendingRoles) : []
+  const session: Session = {
+    id: createId(),
+    title: '',
+    createdAt: now,
+    updatedAt: now,
+    messages: [],
+    rootMessageId: null,
+    roleId: initialRoleIds[0] ?? activeRole().id,
+    ...(initialRoleIds.length ? { roleIds: initialRoleIds } : {}),
+    ...(initialRoleIds.length && pendingMuted.length
+      ? { mutedRoleIds: pendingMuted.filter((m) => initialRoleIds.includes(m)) }
+      : {}),
+    ...(pendingSystemPrompt ? { systemPrompt: pendingSystemPrompt } : {}),
+    ...(betaPending ? { betaMode: betaPending } : {}),
+  }
+  pendingSystemPrompt = null
+  touchSession(session.id)
+  set((state) => ({
+    sessions: [toSessionSummary(session), ...state.sessions],
+    sessionCache: { ...state.sessionCache, [session.id]: session },
+    activeId: session.id,
+    pendingBetaMode: null,
+    pendingRoleIds: null,
+    pendingMutedRoleIds: [],
+  }))
+  return session.id
+}
+
+/** 仅写入本地前缀，不消费输入框草稿、附件或预设回答，也不发起标题请求。 */
+export const appendIncompletePair = (
+  targetSessionId: string | null,
+  userText: string,
+  assistantText: string,
+  thinking: boolean
+): boolean => {
+  const content = userText.trim()
+  if (!get().ready || get().importingHistory || !content || !assistantText.trim()) {
+    return false
+  }
+  if (targetSessionId === null && get().pendingBetaMode) {
+    return false
+  }
+  const now = Date.now()
+  const sessionId = targetSessionId ?? startPendingSession(now)
+  const current = getSession(sessionId)
+  if (
+    !current ||
+    current.betaMode ||
+    deletingSessions.has(sessionId) ||
+    getStreamController(sessionId)
+  ) {
+    return false
+  }
+  const question: UserMessage = { id: createId(), role: 'user', content, files: [], createdAt: now }
+  const reply: AssistantMessage = {
+    ...createReply(),
+    thinking,
+    status: 'stopped',
+    localReply: 'staged',
+    blocks: thinking
+      ? [{ type: 'thinking', thinking: assistantText }]
+      : [{ type: 'text', text: assistantText }],
+  }
+  const parentId = getVisibleMessages(current).at(-1)?.id ?? null
+  updateSession(sessionId, (session) => ({
+    ...appendBranch(session, parentId, [question, reply]),
+    title: session.title || content.replace(/\s+/g, ' ').slice(0, 24),
+    updatedAt: now,
+  }))
+  persist(sessionId)
+  return true
+}
+
 /**
  * 提交指定会话的最新草稿；null 表示新建会话。
  * 同步接收成功才清空草稿，附件原件由会话接管；保存失败仍通过保存入口重试。
@@ -2306,39 +2387,7 @@ export const sendMessage = (targetSessionId: string | null) => {
   ) {
     return false
   }
-  if (sessionId === null) {
-    // 新对话预选的角色组（issue #14 后续）：多选群聊在欢迎页就已选定，建会话时一并写入，
-    // 使新会话与已有会话的角色能力一致（多选 / 静音）。未预选时回落到全局默认单角色。
-    const pendingRoles = get().pendingRoleIds
-    const pendingMuted = get().pendingMutedRoleIds
-    const initialRoleIds = pendingRoles?.length ? dedupeRoleIds(pendingRoles) : []
-    const session: Session = {
-      id: createId(),
-      title: '',
-      createdAt: now,
-      updatedAt: now,
-      messages: [],
-      rootMessageId: null,
-      roleId: initialRoleIds[0] ?? activeRole().id,
-      ...(initialRoleIds.length ? { roleIds: initialRoleIds } : {}),
-      ...(initialRoleIds.length && pendingMuted.length
-        ? { mutedRoleIds: pendingMuted.filter((m) => initialRoleIds.includes(m)) }
-        : {}),
-      ...(pendingSystemPrompt ? { systemPrompt: pendingSystemPrompt } : {}),
-      ...(betaPending ? { betaMode: betaPending } : {}),
-    }
-    pendingSystemPrompt = null
-    sessionId = session.id
-    touchSession(session.id)
-    set((state) => ({
-      sessions: [toSessionSummary(session), ...state.sessions],
-      sessionCache: { ...state.sessionCache, [session.id]: session },
-      activeId: session.id,
-      pendingBetaMode: null,
-      pendingRoleIds: null,
-      pendingMutedRoleIds: [],
-    }))
-  }
+  sessionId ??= startPendingSession(now)
   const current = getSession(sessionId)
   if (!current) {
     return false
@@ -2929,6 +2978,61 @@ export const setMessagePrunedBatch = (sessionId: string, messageIds: readonly st
   return ids.size
 }
 
+/** 只改变结束状态，不解除原有的工具、模板、拒答等协议限制。 */
+export const canMarkReplyIncomplete = (message: AssistantMessage): boolean =>
+  message.status === 'done' &&
+  !message.toolCalls?.length &&
+  !message.customTool &&
+  hasReplyContent(message) &&
+  canContinueReply({ ...message, status: 'stopped' })
+
+export const markReplyIncomplete = (sessionId: string, messageId: string): boolean => {
+  if (
+    !get().ready ||
+    get().importingHistory ||
+    deletingSessions.has(sessionId) ||
+    getStreamController(sessionId)
+  ) {
+    return false
+  }
+  const session = getSession(sessionId)
+  if (!session || session.betaMode) {
+    return false
+  }
+  const path = getVisibleMessages(session)
+  const index = path.findIndex((item) => item.id === messageId)
+  const message = path[index]
+  const question = path[index - 1]
+  if (
+    question?.role !== 'user' ||
+    message?.role !== 'assistant' ||
+    !canMarkReplyIncomplete(message)
+  ) {
+    return false
+  }
+  const reply: AssistantMessage = {
+    ...message,
+    status: 'stopped',
+    stopReason: undefined,
+    stopDetails: undefined,
+  }
+  const now = Date.now()
+  // 续写只作用于末条。历史回答另起同级版本，保留原回答及完整后续分支，不重复计算用量。
+  if (index < path.length - 1) {
+    updateSession(sessionId, (state) => ({
+      ...appendBranch(state, question.id, [
+        { ...reply, id: createId(), createdAt: now, usage: undefined },
+      ]),
+      updatedAt: now,
+    }))
+  } else {
+    updateReply(sessionId, reply)
+    updateSession(sessionId, (state) => ({ ...state, updatedAt: now }))
+  }
+  persist(sessionId)
+  return true
+}
+
 /** 继续最后一条未完成的回答：保留原消息与开关，仅将新流的内容追加到原块之后。 */
 export const continueReply = (sessionId: string, messageId: string) => {
   if (get().importingHistory || deletingSessions.has(sessionId)) {
@@ -2961,6 +3065,7 @@ export const continueReply = (sessionId: string, messageId: string) => {
     customCot: previous.customCot ?? customCotSnapshot(customCotEnabled, customCot),
     search: previous.search ?? search,
     status: 'pending',
+    localReply: undefined,
     stopReason: undefined,
     stopDetails: undefined,
     error: undefined,
